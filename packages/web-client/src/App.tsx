@@ -1,0 +1,332 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Box, Check, Crosshair, Eye, Factory, Flag, History, Home, LockKeyhole, Navigation, Orbit, Radar, Radio, RotateCcw, Satellite, Shield, Users, X } from 'lucide-react';
+import type { Action, Asset, Disclosure, DraftEdit, Order, SessionPort, SessionState } from '@ghostwake/sim-core/client';
+import { chartAt, isHull, scanThresholds } from '@ghostwake/sim-core/client';
+import { StarMap } from './StarMap';
+import { Timeline } from './Timeline';
+import { missionBriefs, missionDebrief } from './debrief';
+import { buildName, classNameOf, entityName, factExplanation, factName, factTick, mapLabel, slotKey, slotOf } from './presentation';
+import './board.css';
+
+const siteOf = (fact: Disclosure) => fact.kind === 'delivery' ? fact.delivery.endpoint : fact.kind === 'wake' ? fact.endpoint : fact.site;
+const signal = (fact: Disclosure) => fact.kind === 'kill' && fact.killer.assetClass === 'Dreadnought' && fact.site === 'Home'
+  ? 'Dreadnought attacks Home' : ({ chart:'Route chart received', wake:'Wake spotted', delivery:'Scan results received', kill:'Ship engaged', capture:'Home captured', arrival:'Dreadnought at Home' })[fact.kind];
+const building = (asset: Asset) => !isHull(asset);
+const outcomeText = { plan:'Planning', 'home-lost':'Home lost', 'strike-stopped':'Strike stopped', 'survey-complete':'Survey complete', lockout:'Timeline locked out' };
+const missionNames = {1:'Survey Run',2:'The Second Signal',3:'First Contact'};
+const walkthrough = [
+  { area: '.briefing', title: 'Mission objectives', text: 'Complete these objectives to finish the mission.' },
+  { area: '.map-wrap', title: 'System chart', text: 'Click a ship for scan and move orders, or drag it to a connected planet to move.' },
+  { area: '.time-deck', title: 'Timeline', text: 'When all commands are issued, press Resolve to resolve the timeline.' },
+] as const;
+const scanModes = [
+  {name:'Scan Star', floor:3, description:'Detects large structures.'},
+  {name:'Scan Planets', floor:2, description:'Detects medium-sized structures and ships.'},
+  {name:'Scan System', floor:1, description:'Detailed scan of everything in the system.'},
+] as const;
+
+interface Playback {
+  step: number; end: number; plannedEnd: number; running: boolean; previous: readonly Disclosure[];
+  incoming: readonly Disclosure[]; received: number; stop: Disclosure | null; view: SessionState['view'];
+}
+
+function advance(play: Playback): Playback | null {
+  const next = play.incoming[play.received];
+  if (next && factTick(next) <= play.step + 1) {
+    let received = play.received + 1;
+    if (next.kind === 'chart') while (play.incoming[received]?.kind === 'chart' && factTick(play.incoming[received]!) === next.tick) received++;
+    return { ...play, step:factTick(next), received, running:false, stop:next };
+  }
+  if (play.step >= play.end) return null;
+  return { ...play, step:play.step+1, stop:null };
+}
+
+interface AppProps { readonly session: SessionPort; readonly stage?: 1 | 2 | 3; readonly onNextMission?: (() => void) | undefined; readonly onResetCampaign?: (() => void) | undefined }
+
+export function App({ session, stage = 3, onNextMission, onResetCampaign }: AppProps) {
+  const state = useSyncExternalStore(session.subscribe,session.getState,session.getState);
+  const [tour, setTour] = useState<number | null>(stage === 1 ? 0 : null);
+  return <Board key={state.attempt} session={session} state={state} stage={stage} onNextMission={onNextMission} onResetCampaign={onResetCampaign} tour={tour} setTour={setTour}/>;
+}
+
+function Board({ session, state, stage = 3, onNextMission, onResetCampaign, tour, setTour }: AppProps & { state: SessionState; tour: number | null; setTour: (step: number | null) => void }) {
+  const { view, preview, draft, attempt } = state;
+  const tourStep = tour === null ? undefined : walkthrough[tour];
+  const board = useRef<HTMLElement>(null);
+  const tourNext = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!tourStep) return;
+    board.current?.querySelector(tourStep.area)?.scrollIntoView({block:'center'});
+    tourNext.current?.focus({preventScroll:true});
+  }, [tourStep]);
+  const [play, setPlay] = useState<Playback | null>(null);
+  const [resolvedDraft, setResolvedDraft] = useState<SessionState['draft'] | null>(null);
+  const [confirm, setConfirm] = useState<'resolve' | 'retry' | 'campaign' | null>(null);
+  const [tool, setTool] = useState<string | null>(null);
+  const [site, setSite] = useState('Home');
+  const [siteMenu, setSiteMenu] = useState(false);
+  const [highlighted, setHighlighted] = useState<Order | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [selectedFact, setFact] = useState<string>();
+  const [visited, setVisited] = useState(1);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (confirm) dialog.current?.showModal(); }, [confirm]);
+  useEffect(() => {
+    if (!play?.running) return;
+    const timer = window.setTimeout(() => {
+      const next = advance(play);
+      const completed = next && next.view.outcome.kind === 'survey-complete' && next.step === next.end && next.received === next.incoming.length;
+      if (!next || completed || next.stop?.kind === 'capture') session.dispatch({kind:'resolve'});
+      setPlay(completed ? null : next);
+    }, 460);
+    return () => window.clearTimeout(timer);
+  }, [play,session]);
+
+  const tick = play?.step ?? state.tick;
+  const position = tick+1;
+  const facts = play ? [...play.previous,...play.incoming.slice(0,play.received)] : view.facts;
+  const playbackView = play?.view ?? view;
+  const chart = chartAt(playbackView.rules, facts, tick);
+  const terminal = !play && view.outcome.kind !== 'plan';
+  const complete = terminal && view.outcome.kind === 'survey-complete';
+  const checkpoint = play?.stop?.kind === 'chart' || (stage === 2 && play?.stop?.kind === 'delivery');
+  const returnToPlan = checkpoint && !(stage !== 3 && play?.stop?.kind === 'chart');
+  const editable = !play && !terminal && !confirm;
+  const mapEditable = editable && tick >= (state.checkpoint ?? 0);
+  const projected = preview.frames.find((frame) => frame.tick === tick);
+  const known = ((play || terminal) ? playbackView.settledFrames.find((frame) => frame.tick === tick) : projected) ?? view.initial;
+  const asset = known.ownAssets.find((entry) => entry.id === tool);
+  const focus = facts.find((fact) => fact.id === selectedFact);
+  const latestDraft = Math.max(0,...draft.map((order) => order.tick));
+  const plannedCompletion = Math.max(0,...preview.frames.flatMap((frame) => frame.jobs.map((job) => job.completionTick+1)));
+  const plannedEnd = Math.max(3,latestDraft+2,plannedCompletion,visited+1,position+1,...view.settledFrames.map((frame) => frame.tick+1));
+  const modes = new Set(known.ownAssets.filter((entry) => view.rules.automaticEngage && !building(entry)
+    && view.rules.classes[entry.assetClass].attack > 0).map((entry) => entry.id));
+  for (const order of [...draft].sort((first,second) => first.tick-second.tick || Number(first.kind === 'Raid')-Number(second.kind === 'Raid'))) {
+    if (order.tick > tick || (!view.rules.persistentStances && order.tick !== tick)) continue;
+    if (order.kind === 'Stance') {
+      if (order.stance === 'Engage') modes.add(order.unitId); else modes.delete(order.unitId);
+    } else if (order.kind === 'Raid' && view.rules.automaticEngage) modes.add(order.unitId);
+  }
+  const producing = new Set(known.jobs.flatMap((job) => job.status === 'active' && job.order.source.kind === 'yard' ? [job.order.source.yardId] : []));
+  const habitat = known.jobs.find((job) => job.order.assetClass === 'Habitat' && job.status === 'active');
+  const lostHome = facts.some((fact) => fact.kind === 'capture' && fact.site === 'Home');
+  const underAttack = play?.stop?.kind === 'kill' && play.stop.site === 'Home' && play.stop.killer.assetClass === 'Dreadnought';
+  const failed = lostHome || (terminal && (view.outcome.kind === 'home-lost' || view.outcome.kind === 'lockout'));
+  const debrief = missionDebrief(facts,terminal ? view.outcome.kind : undefined,stage);
+  const dispatch = debrief ?? missionBriefs[stage];
+  const end = terminal || failed ? playbackView.outcome.tick+1 : play ? Math.max(play.plannedEnd,position) : view.rules.openEnded ? plannedEnd : Math.min(view.rules.lastTick+1,plannedEnd);
+  const requestRetry = () => setConfirm('retry');
+  const delivered = new Set(facts.flatMap((fact) => fact.kind === 'delivery' && fact.delivery.endpoint === 'Home' && fact.delivery.receiver.site === 'Home'
+    ? fact.delivery.samples.filter((sample) => stage !== 3 || sample.minimumSignature === 1).map((sample) => sample.site) : []));
+  const plannedScans = new Set(preview.frames.flatMap((frame) => frame.ownAssets.flatMap((ship) => {
+    const dwell = frame.scanDwell[ship.id] ?? 0;
+    const thresholds = scanThresholds(view.rules,ship.assetClass);
+    return dwell && (stage !== 3 || thresholds[Math.min(dwell,thresholds.length)-1] === 1) ? [ship.site] : [];
+  })));
+  const homeUploadPlanned = draft.some((order) => order.kind === 'Transmit' && order.receiverId === 'home-hub'
+    && preview.frames.find((frame) => frame.tick === order.tick)?.ownAssets.some((entry) => entry.id === order.unitId && entry.site === 'Home'));
+  const surveySite = stage === 2 ? 'Glass' : 'Fork';
+  const surveyed = delivered.has(surveySite);
+  const reportReady = failed || (resolvedDraft === draft && (!play || (play.step === play.end && play.received === play.incoming.length)));
+  const scanned = new Set(reportReady ? playbackView.completedSurveySites : undefined);
+  const revealedStrike = facts.some((fact) => fact.kind === 'capture' || fact.kind === 'arrival') || !!view.echo?.capture;
+  const hint = stage === 1 ? (complete ? 'The Home Hub received the survey.' : !draft.length ? 'Select Recon, then Fork. Map numbers show positions; the spaces between them hold orders.'
+    : !plannedScans.has('Fork') ? 'At Fork, choose Scan 1.' : !homeUploadPlanned ? 'Return to Home, then transmit to the Home Hub.' : 'Resolve the flight plan to deliver the survey.')
+    : stage === 2 ? (!plannedScans.has('Glass') ? 'Fly through Fork to Glass and choose Scan 1.'
+      : !homeUploadPlanned ? 'Return to Home and transmit the Glass survey.' : 'Resolve the flight to deliver the Glass survey.')
+    : revealedStrike ? 'Scans show the Dreadnought is newer than our ships. How is that possible? Defend Home and look for its shipyard.'
+    : surveyed ? 'Survey received at Home.' : !draft.length ? 'Send Recon to Fork. Bring it back to Home to chart the onward routes.'
+    : view.rules.explorationHome && !facts.some((fact) => fact.kind === 'chart' && fact.visit.site === 'Fork') ? 'Survey Fork and bring Recon back to Home. Resolve the return flight to chart the onward routes.'
+    : !plannedScans.has('Fork') ? 'At Fork, choose Scan System for a detailed survey.'
+    : !homeUploadPlanned ? 'Return to Home, then select Recon and transmit to the Home Hub.' : 'Your flight plan is ready to resolve.';
+
+  function scrub(step: number) {
+    if (play && !failed) {
+      if (play.running || step > play.step || (step === play.step && !checkpoint)) return;
+      const result = session.dispatch({kind:'resolve',keepFacts:facts.map((fact) => fact.id)});
+      if (!result.ok) { setNote(result.issues[0]?.message ?? 'Unable to go back in this timeline.'); return; }
+      setResolvedDraft(null);
+    }
+    setPlay(null);
+    const result = session.dispatch({kind:'scrub',tick:step});
+    setVisited((previous) => Math.max(previous,result.state.tick+1)); setNote(''); setTool(null); setSiteMenu(false);
+  }
+  function edit(edits: readonly DraftEdit[], step?: number) {
+    if (!editable) return false;
+    const result = session.dispatch({kind:'edit-draft',edits,requireLegal:true});
+    if (!result.ok) { setNote(result.issues[0]?.message ?? 'This change conflicts with the timeline.'); return false; }
+    setNote(''); setTool(null); setSiteMenu(false);
+    if (step !== undefined) session.dispatch({kind:'scrub',tick:step});
+    return true;
+  }
+  function place(unit: Asset, action: Action, count=1) {
+    const step = position;
+    const orders = Array.from({length:count},(_,index) => ({...action,tick:step+index,unitId:unit.id}));
+    if (orders.some((next) => draft.some((old) => slotKey(slotOf(old)) === slotKey(slotOf(next))))) { setNote('That transition already has an order. Move or delete it first.'); return; }
+    edit(orders.map((order) => ({kind:'upsert',order})),step+count-1);
+  }
+  function selectSite(next: string) {
+    if (asset && !building(asset) && mapEditable && asset.site !== next) {
+      if (chart.edges.some(([left,right]) => (left === asset.site && right === next) || (right === asset.site && left === next))) place(asset,{kind:'Move',site:next});
+      else setNote('Ships move one jump at a time. Choose a highlighted system.');
+      return;
+    }
+    setSite(next); setTool(null); setSiteMenu(true); setNote('');
+  }
+  function begin() {
+    setConfirm(null); setTool(null); setSiteMenu(false); setFact(undefined); setNote('');
+    const result = session.dispatch({kind:'resolve',previewOnly:true});
+    if (!result.ok) { setNote(result.issues[0]?.message ?? 'Unable to resolve this plan.'); return; }
+    setResolvedDraft(result.state.draft);
+    const previous = view.facts.filter((fact) => fact.kind !== 'arrival');
+    const seen = new Set(previous.map((fact) => fact.id));
+    setPlay({step:state.checkpoint ?? 0,end:result.state.view.outcome.tick,plannedEnd:end,running:true,previous,view:result.state.view,
+      incoming:result.state.view.facts.filter((fact) => !seen.has(fact.id)).sort((a,b) => factTick(a)-factTick(b) || Number(a.kind === 'capture')-Number(b.kind === 'capture')),received:0,stop:null});
+  }
+  function transport() {
+    if (failed) { requestRetry(); return; }
+    if (!play) { setConfirm('resolve'); return; }
+    if (returnToPlan) { scrub(play.step); return; }
+    if (!play.running && play.step === play.end && play.received === play.incoming.length) { session.dispatch({kind:'resolve'}); setPlay(null); return; }
+    setPlay({...play,running:!play.running,stop:null});
+  }
+  const actionStep = position;
+  const actionFrame = tick < (state.checkpoint ?? 0) ? undefined : preview.frames.find((frame) => frame.tick === actionStep);
+  const options = actionFrame?.units.find((entry) => entry.unitId === asset?.id);
+  const uploads = options?.actions.filter(({value}) => value.kind === 'Transmit' && known.ownAssets.some((hub) =>
+    hub.id === value.receiverId && hub.assetClass === 'AnsibleHub' && hub.site === asset?.site)) ?? [];
+  const nextStance = draft.find((order) => order.kind === 'Stance' && order.unitId === asset?.id && order.tick === actionStep);
+  const nextRaid = draft.some((order) => order.kind === 'Raid' && order.unitId === asset?.id && order.tick === actionStep);
+  const nextEngaged = (view.rules.automaticEngage && nextRaid) || (nextStance?.kind === 'Stance' ? nextStance.stance === 'Engage'
+    : !!(asset && (view.rules.persistentStances || view.rules.automaticEngage) && modes.has(asset.id)));
+  const canRaid = view.rules.automaticEngage || nextEngaged;
+  const canEngage = !!asset && view.rules.classes[asset.assetClass].attack > 0;
+  const builds = actionFrame?.builds.filter(({value}) => value.source.kind === 'yard' ? value.source.yardId === tool : value.source.site === site && !tool) ?? [];
+  const siteBuilds = builds.filter(({value}) => value.source.kind === 'independent' && !draft.some((order) => order.kind === 'Build' && order.outputId === value.outputId));
+  const highlight = highlighted && draft.includes(highlighted) ? highlighted : null;
+  const yardBuilds = new Map(builds.filter(({value}) => !draft.some((order) => order.kind === 'Build' && order.outputId === value.outputId))
+    .map((option) => [option.value.outputId,option]));
+  if (asset?.assetClass === 'Shipyard') for (const frame of preview.frames) {
+    if (frame.tick <= actionStep) continue;
+    for (const option of frame.builds) {
+      const {value,issue} = option;
+      if (issue || value.source.kind !== 'yard' || value.source.yardId !== asset.id || draft.some((order) => order.kind === 'Build' && order.outputId === value.outputId)) continue;
+      const current = yardBuilds.get(value.outputId);
+      if (!current || current.issue) yardBuilds.set(value.outputId,option);
+    }
+  }
+  const hullBuilds = new Map<string, (typeof builds)[number]>();
+  for (const option of yardBuilds.values()) {
+    const current = hullBuilds.get(option.value.assetClass);
+    if (!current || (!option.issue && (current.issue || option.value.tick < current.value.tick))) hullBuilds.set(option.value.assetClass,option);
+  }
+  const buildTerms = (build: Extract<Order, {kind:'Build'}>) => {
+    if (build.assetClass === 'Dreadnought') return '';
+    const rule = view.rules.jobs[build.assetClass];
+    return rule ? `${rule.materials} materials · ${rule.workforce} workforce · ${rule.duration} rounds` : '';
+  };
+  const scheduleBuild = (build: Extract<Order, {kind:'Build'}>) => {
+    const rule = build.assetClass === 'Dreadnought' ? undefined : view.rules.jobs[build.assetClass];
+    return !!rule && edit([{kind:'upsert',order:build}],build.tick+rule.duration);
+  };
+  const inspect = (fact: Disclosure, step=factTick(fact), location=siteOf(fact)) => { scrub(step); setSite(location); setFact(fact.id); };
+
+  return <main ref={board} className="ge-board" data-tour={tour ?? undefined} aria-label="Ghostwake command board">
+    <header className="ge-header" inert={!!tourStep}><div className="ge-brand"><span className="ge-brand-icon"><Orbit size={23}/></span><div><p className="ge-kicker">Ghostwake / Mission 0{stage}</p><h1>{missionNames[stage]}</h1></div></div>
+      <div className="ge-command"><span className="ge-attempt">Cycle {String(attempt).padStart(2,'0')}</span>{failed
+        ? <button className="ge-outcome failure-action" onClick={requestRetry}>{lostHome ? 'Home lost' : outcomeText[view.outcome.kind]}</button>
+        : <span role="status" className="ge-outcome">{play ? (play.running ? 'Resolving' : 'Playback paused') : outcomeText[view.outcome.kind]}</span>}
+      <button disabled={(!!play && !failed) || !!confirm} aria-label="Reset attempt" title="Reset current mission attempt" onClick={failed ? requestRetry : () => session.dispatch({kind:'reset'})}><RotateCcw size={16}/></button>
+      {onResetCampaign && <button aria-label="Reset campaign" title="Reset campaign" onClick={() => setConfirm('campaign')}><History size={16}/></button>}</div></header>
+    <div className="operations" inert={!!tourStep}><section className="flight-board" aria-label="Flight desk">
+      <Timeline tick={position} end={end} facts={facts} draft={draft} onHighlight={setHighlighted} readOnly={!!play?.running || !!confirm || !!tourStep} ordersClosed={!editable} canNext={(terminal || failed) ? tick < playbackView.outcome.tick : !play && (!!view.rules.openEnded || tick < view.rules.lastTick)}
+        control={failed ? 'Retry' : !play ? 'Resolve' : play.running ? 'Pause' : returnToPlan ? 'Return to Plan' : 'Continue'} canResolve={failed || !!play || (!terminal && preview.canResolve && draft.some((order) => stage !== 2 || order.tick > (state.checkpoint ?? 0)))} onControl={transport} onScrub={(next) => scrub(next-1)}
+        onRemove={(orders) => edit(orders.map((order) => ({kind:'remove',slot:slotOf(order)})))} onRetime={(orders,next) => {
+          const replacements = orders.map((order): Order => ({...order,tick:next+order.tick-orders[0]!.tick}));
+          const occupied = new Set(draft.filter((other) => !orders.includes(other)).map((entry) => slotKey(slotOf(entry))));
+          if (replacements.some((order) => occupied.has(slotKey(slotOf(order))))) { setNote('Another command already occupies that slot.'); return false; }
+          return edit([...orders.map((order) => ({kind:'remove' as const,slot:slotOf(order)})),...replacements.map((order) => ({kind:'upsert' as const,order}))]);
+        }}/>
+      <div className="chart-caption"><span><Orbit size={15}/> System chart</span><span>{tick === 0 ? '1 · Starting position' : `Map ${position}`}</span></div>
+      <div className="map-wrap"><StarMap view={{...playbackView,facts}} tick={tick} ownAssets={known.ownAssets} draft={draft} selectedSite={site} selectedUnit={tool ?? undefined} selectedFact={selectedFact}
+        highlightedOrder={highlight} editable={mapEditable} engaged={modes} producing={producing} onSite={selectSite} onFact={inspect} onAsset={(next) => { setTool(next.id === tool ? null : next.id); setSite(next.site); setSiteMenu(false); setScanOpen(false); setNote(''); }}
+        onMove={(ship,destination) => place(ship,{kind:'Move',site:destination})} callout={play?.stop ? {site:siteOf(play.stop), label:signal(play.stop)} : undefined}/>
+      {asset && mapEditable && <section className="piece-menu" aria-label={`${entityName(asset.id)} orders`}><div className="ge-panel-title"><div><p className="ge-kicker">{asset.site} / {classNameOf(asset.assetClass)}</p><h2>{entityName(asset.id)}</h2></div><button title="Close orders" aria-label="Close orders" onClick={() => setTool(null)}><X size={15}/></button></div>
+        {!building(asset) && <>{canEngage && <div className="mode-switch" role="group" aria-label="Ship mode">{(['Passive','Engage'] as const).map((stance) => <button key={stance} aria-pressed={nextEngaged === (stance === 'Engage')} onClick={() => {
+          if (edit([{kind:'upsert',order:{kind:'Stance',unitId:asset.id,tick:actionStep,stance}}])) setTool(asset.id);
+        }}>{stance === 'Engage' ? <Crosshair size={15}/> : <Eye size={15}/>} {stance === 'Passive' ? 'Observe' : 'Engage'}</button>)}</div>}
+          {stage === 3 && <button aria-expanded={scanOpen} aria-controls="scan-modes" onClick={() => setScanOpen(!scanOpen)}><Radar size={16}/>Scan</button>}
+          {stage !== 3 && <button onClick={() => place(asset,{kind:'Scan'})}><Radar size={16}/>Scan 1</button>}
+          {scanOpen && stage === 3 && <div id="scan-modes" className="scan-modes" role="group" aria-label="Scan depth">{scanModes.map(({name,floor,description}) => {
+            const required = scanThresholds(view.rules,asset.assetClass).findIndex((threshold) => threshold <= floor) + 1;
+            const rounds = Math.max(1,required-(projected?.scanDwell[asset.id] ?? 0));
+            return <button key={name} aria-labelledby={`mode-${floor}`} aria-describedby={`effect-${floor}`} disabled={!required} onClick={() => place(asset,{kind:'Scan'},rounds)}>
+              <strong id={`mode-${floor}`}>{name}</strong><small>{rounds} {rounds === 1 ? 'round' : 'rounds'}</small><span id={`effect-${floor}`}>{description}</span></button>;
+          })}</div>}
+          <small>Next transition: {position} → {position+1}</small>
+          {uploads.map(({value,issue}) => value.kind === 'Transmit' && <button key={value.receiverId} disabled={!!issue} title={issue?.message} onClick={() => place(asset,value)}><Radio size={15}/>Transmit to {entityName(value.receiverId)}</button>)}
+          {canEngage && canRaid && <button title="Targets detected hostile ships first, then a shipyard located by sensors or uploaded intel." onClick={() => place(asset,{kind:'Raid'})}><Crosshair size={15}/>Raid system</button>}
+        </>}
+        {building(asset) && (hullBuilds.size ? [...hullBuilds.values()].map(({value,issue}) => <div className="site-build-option" key={value.assetClass}><button disabled={!!issue} title={issue?.message} aria-describedby={`build-terms-${value.assetClass}`} onClick={() => {
+          if (scheduleBuild(value)) setTool(asset.id);
+        }}><Navigation size={15}/>{buildName(value)}{value.tick > actionStep && <small> · Starts on Map {value.tick}</small>}</button><small id={`build-terms-${value.assetClass}`}>{buildTerms(value)}</small></div>) : <p>{asset.assetClass === 'Habitat' ? '+1 workforce per round' : asset.assetClass === 'AnsibleHub' ? 'Receives survey transmissions.' : 'No production available.'}</p>)}
+      </section>}
+      {siteMenu && editable && siteBuilds.length > 0 && <section className="piece-menu" aria-label={`${site} construction`}>
+        <div className="ge-panel-title"><h2>{site}</h2><button aria-label="Close construction" title="Close construction" onClick={() => setSiteMenu(false)}><X size={15}/></button></div>
+        {siteBuilds.map(({value,issue}) => <div className="site-build-option" key={value.outputId}>
+          <button disabled={!!issue} title={issue?.message} aria-describedby={`build-terms-${value.assetClass}${value.assetClass === 'Habitat' ? ' habitat-benefit' : ''}`} onClick={() => scheduleBuild(value)}><Factory size={15}/>Build {value.assetClass === 'Habitat' ? 'Habitat' : 'Hub'} at {site}</button>
+          <small id={`build-terms-${value.assetClass}`}>{buildTerms(value)}</small>
+          {value.assetClass === 'Habitat' && <small id="habitat-benefit">Adds 1 workforce slot per round once complete.</small>}
+        </div>)}
+      </section>}
+      </div><div className="ge-legend"><span><Navigation size={14}/>Ship</span><span><Factory size={14}/>Structure</span><span><LockKeyhole size={14} color="#ff937e"/>Locked history</span></div>
+      {note && <p className="flight-notice" role="alert">{note}</p>}
+    </section>
+    <aside className="mission-log"><section className="briefing" data-debrief={failed} aria-label={debrief ? 'Mission debrief' : 'Mission briefing'}><p className="ge-kicker">{debrief ? 'Mission debrief' : 'Mission briefing'}</p><h2><Flag size={18}/>{dispatch.title}</h2>
+      <p>{dispatch.report}</p>
+      {debrief?.discovery && <p>{debrief.discovery}</p>}
+      {debrief?.quote && <blockquote className="mission-transmission">{debrief.quote}</blockquote>}
+      <ul className="objectives">{stage === 3 && <li><Shield size={17}/><span>Control of Home</span>{lostHome ? <button className="failure-action" onClick={requestRetry}>Lost</button> : <strong>{underAttack ? 'Under attack' : 'Held'}</strong>}</li>}
+        <li>{delivered.has(surveySite) || scanned.has(surveySite) ? <Check size={17}/> : <Radar size={17}/>}<span>{stage === 3 ? 'Detailed scan' : 'Scan 1'}: {surveySite}</span>{failed && !delivered.has(surveySite) && !scanned.has(surveySite)
+          ? <button className="failure-action" aria-label={`Detailed scan: ${surveySite} failed. Retry mission`} onClick={requestRetry}>Failed</button> : <small>{delivered.has(surveySite) ? 'Received' : scanned.has(surveySite) ? 'Scanned' : reportReady ? 'Failed' : plannedScans.has(surveySite) ? 'Planned' : 'Pending'}</small>}</li>
+        <li>{surveyed ? <Check size={17}/> : <Home size={17}/>}<span>Return results to Home</span>{failed && !surveyed
+          ? <button className="failure-action" aria-label="Survey delivery failed. Retry mission" onClick={requestRetry}>Failed</button> : <small>{surveyed ? 'Delivered' : reportReady ? 'Failed' : homeUploadPlanned ? 'Planned' : 'Pending'}</small>}</li></ul>
+      {(!debrief || debrief.next) && <p className="field-tip">{debrief?.next ?? hint}</p>}{complete && onNextMission && <button className="ge-primary" onClick={onNextMission}><Flag size={15}/>Next mission</button>}{failed && debrief && <button className="failure-action" onClick={requestRetry}><RotateCcw size={15}/>Prepare next cycle</button>}</section>
+      {stage === 3 && Object.keys(view.rules.jobs).length > 0 && <div className="ge-resources"><div><Box size={16}/><span>Materials</span><strong>{known.economy.materials}</strong></div><div><Users size={16}/><span>Workforce</span><strong>{known.economy.workforceUsed}/{known.economy.workforceTotal}</strong></div></div>}
+      {habitat && <button className="habitat-completion" disabled={!editable} onClick={() => scrub(habitat.completionTick)}><Users size={15}/>Habitat: +1 workforce on map {habitat.completionTick+1}</button>}
+      <section className="ge-panel" aria-label="Evidence"><div className="ge-panel-title"><h2><Satellite size={17}/>Signal log</h2><small>{facts.length} recorded</small></div>
+        {!facts.length && <p className="ge-muted">No current evidence.</p>}
+        <ul className="ge-rows ge-facts">{facts.map((fact) => <li key={fact.id}><button onClick={() => inspect(fact)}>{fact.kind === 'arrival' ? <Eye size={13}/> : <LockKeyhole size={13}/>} {factName(fact)}</button></li>)}</ul>
+        {focus && <div className="ge-fact-detail"><strong>{factName(focus)}</strong><p>{factExplanation(focus)}</p>{focus.kind === 'delivery' && focus.delivery.samples.map((sample) => <p key={`${sample.site}-${sample.tick}`}><button disabled={!!play?.running} onClick={() => inspect(focus,sample.tick,sample.site)}>Sample at {sample.site}, {mapLabel(sample.tick)}</button><small> {sample.detected.map((detected) => classNameOf(detected.assetClass)).join(', ') || 'No contacts'} · Signature floor {sample.minimumSignature}</small></p>)}</div>}
+        {view.echo?.capture && <p className="ge-echo-list">Last cycle: {classNameOf(view.echo.capture.attacker.assetClass)} took Home, {mapLabel(view.echo.capture.tick)}.</p>}
+        {view.echo?.yardSightings.map(({asset:sighting,tick:when}) => <p key={`${sighting.id}-${when}`} className="ge-echo-list">Last cycle: yard sighted at {sighting.site}, {mapLabel(when)}</p>)}
+      </section></aside></div>
+    {tourStep && tour !== null && <section className="ge-walkthrough" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-copy" onKeyDown={(event) => {
+      if (event.key === 'Escape') setTour(null);
+      if (event.key !== 'Tab') return;
+      const buttons = event.currentTarget.querySelectorAll('button:not(:disabled)');
+      const first = buttons[0] as HTMLButtonElement;
+      const last = buttons[buttons.length - 1] as HTMLButtonElement;
+      if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }}><p className="ge-kicker">Flight orientation · {tour + 1} / {walkthrough.length}</p><h2 id="tour-title">{tourStep.title}</h2>
+      <p id="tour-copy">{tourStep.text}</p>
+      <div className="ge-tour-actions"><button onClick={() => setTour(null)}>Skip tutorial</button>
+        <button disabled={tour === 0} onClick={() => setTour(tour - 1)}>Back</button>
+        <button ref={tourNext} className="ge-primary" onClick={() => setTour(tour + 1 < walkthrough.length ? tour + 1 : null)}>{tour + 1 < walkthrough.length ? 'Next' : 'Start mission'}</button></div>
+    </section>}
+    {confirm && <dialog ref={dialog} className="resolve-dialog" aria-labelledby="flight-dialog-title" onCancel={() => setConfirm(null)}><p className="ge-kicker">Flight plan</p>
+      <h2 id="flight-dialog-title">{confirm === 'campaign' ? 'Reset the campaign?' : confirm === 'retry' ? 'Retry this mission?' : 'Resolve this timeline?'}</h2>
+      {confirm === 'retry' && failed && debrief && <><p>{debrief.discovery ?? debrief.report}</p><p>{debrief.next}</p></>}
+      <p>{confirm === 'campaign' ? 'Return to Survey Run. All mission progress, orders, charts, and evidence will be cleared.' : confirm === 'retry' ? (state.checkpoint === undefined ? 'Start a new cycle. Orders, charts, and locks reset; last-cycle evidence remains as an echo.'
+        : 'Restart this mission from its opening map. Earlier missions and their evidence stay on the timeline.')
+        : 'Disclosed evidence locks the events that produced it. You can still go back and change orders that preserve the evidence.'}</p>
+      <div><button autoFocus onClick={() => setConfirm(null)}>Cancel</button>{confirm === 'retry'
+        ? <button className="ge-primary" onClick={() => session.dispatch({kind:'reset'})}>Retry mission</button> : confirm === 'campaign'
+          ? <button className="ge-primary" onClick={onResetCampaign}>Reset campaign</button> : <button className="ge-primary" onClick={begin}>Continue</button>}</div></dialog>}
+  </main>;
+}

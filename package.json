@@ -1,0 +1,20 @@
+{
+  "name": "ghostwake",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "dev": "npm run dev --workspace @ghostwake/web-client",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/sim-core --noEmit && tsc -p tsconfig.json --noEmit",
+    "build": "npm run build --workspace @ghostwake/sim-core && npm run build --workspace @ghostwake/web-client",
+    "build:offline": "npm run build --workspace @ghostwake/sim-core && npm run build --workspace @ghostwake/web-client -- --mode offline",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^24.0.0",
+    "typescript": "latest",
+    "vitest": "^4.0.0"
+  }
+}

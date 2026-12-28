@@ -1,0 +1,63 @@
+{
+  "id": "hidden-strike",
+  "audience": "authoritative-test-only",
+  "setupTick": 0,
+  "lastTick": 18,
+  "edges": [["Home", "Fork"], ["Fork", "Glass"], ["Fork", "Reed"], ["Glass", "Anvil"], ["Reed", "Loom"]],
+  "classes": {
+    "Scout":       {"signature": 1, "attack": 0, "armor": 0, "defense": 1},
+    "Scanner":     {"signature": 2, "attack": 0, "armor": 0, "defense": 2},
+    "Interceptor": {"signature": 2, "attack": 4, "armor": 1, "defense": 3},
+    "Shipyard":    {"signature": 3, "attack": 0, "armor": 0, "defense": 4},
+    "AnsibleHub":  {"signature": 3, "attack": 0, "armor": 0, "defense": 3},
+    "Habitat":     {"signature": 3, "attack": 0, "armor": 0, "defense": 3},
+    "Dreadnought": {"signature": 4, "attack": 6, "armor": 4, "defense": 4}
+  },
+  "resources": {
+    "player": {"initialMaterials": 10, "incomeByTick": {"6": 3}, "workforcePerTick": 2},
+    "ai": {"initialMaterials": 12, "incomeByTick": {}, "workforcePerTick": 2}
+  },
+  "jobs": {
+    "Interceptor": {"materials": 5, "workforce": 2, "duration": 2, "yard": "home-yard", "startTicks": [1, 3, 6, 8]},
+    "AnsibleHub": {"materials": 3, "workforce": 1, "duration": 2, "independent": true, "sites": ["Glass", "Reed"], "startTicks": [6, 8]},
+    "Dreadnought": {"materials": 12, "workforce": 2, "duration": 14, "yard": "strike-yard", "startTicks": [1]}
+  },
+  "initial": {
+    "player": [["home-hub", "AnsibleHub", "Home"], ["home-yard", "Shipyard", "Home"], ["recon", "Scanner", "Home"]],
+    "aiCommon": [["decoy-yard", "Shipyard", "Reed"]]
+  },
+  "conventions": {
+    "unitTuple": ["entityId", "class", "site"],
+    "buildTuple": ["startTick", "class", "outputId", "yardIdOrIndependentSite"],
+    "actionTuple": ["tick", "unitId", "action", "siteOrHubIdOrStance"],
+    "default": "Unlisted action is Wait; unlisted per-tick stance is Passive. Stance is separate from the full-tick action. Newly completed units may act immediately. An unproduced or destroyed unit executes no orders.",
+    "hubRangeHops": 2,
+    "hubOverlap": "Transmit names one friendly receiver explicitly; require distance <= range and a surviving receiver. No fallback or relay chaining. Opponent sees the endpoint, not the chosen receiver.",
+    "scanMinimumByDwell": {"standard": [4, 3, 2, 1], "Scanner": [3, 2, 1]},
+    "dwell": "Only consecutive Scan and Raid actions at the same site accrue dwell, capped at the last threshold. Move, Wait and Transmit break the streak and supply no current-tick sensor contacts. Scan and Raid buffer a sample even if empty. Transmit drains the buffer on success. Structures have no sensor actions.",
+    "raid": "Raid requires Engage, is site-targeted, and scans as a stationary action. Detected hostile hulls take priority; otherwise attack the lowest-ID detected hostile yard. Structures never join the normal hull pool and one pool is spent only once. A blind Raid is a legal order even when no target exists.",
+    "terminalOrder": ["home-lost", "strike-stopped", "lockout"],
+    "homeLost": "A surviving AI strike at Home after combat captures it unless a friendly Interceptor survives there. This discloses the strike identity, class, Home and tick; not its build, route or any yard. Capture ends the attempt and is not a credited hull kill.",
+    "strikeStopped": "Credited destruction of strike, or destruction of strike-yard strictly before its scheduled completion tick. Destroying decoy-yard is never sufficient.",
+    "disclosure": "Actual kills are visible to both factions. The sender learns delivered samples and its exact receiver; the opponent learns the carrier path through delivery and endpoint, not sample contents or receiver identity. Evidence itself may imply signatures or positions independently of the upload. An ordinary hold discloses no hostile asset or combat detail absent evidence. Public entries in the replay fixture are view deltas beyond own orders/assets and mission status. Undelivered buffers are never viewed by the owning player either."
+  },
+  "branches": {"Anvil": ["Glass", "Anvil"], "Loom": ["Reed", "Loom"]},
+  "aiCommonBuilds": [[1, "Dreadnought", "strike", "strike-yard"]],
+  "variants": [
+    {"id": "anvil", "site": "Anvil", "initial": [["strike-yard", "Shipyard", "Anvil"]], "actions": [[16, "strike", "Move", "Glass"], [17, "strike", "Move", "Fork"], [18, "strike", "Move", "Home"], [18, "strike", "Stance", "Engage"]]},
+    {"id": "loom", "site": "Loom", "initial": [["strike-yard", "Shipyard", "Loom"]], "actions": [[16, "strike", "Move", "Reed"], [17, "strike", "Move", "Fork"], [18, "strike", "Move", "Home"], [18, "strike", "Stance", "Engage"]]},
+    {"id": "anvil-patrol", "site": "Anvil", "initial": [["strike-yard", "Shipyard", "Anvil"], ["patrol", "Interceptor", "Reed"]], "actions": [[6, "patrol", "Move", "Fork"], [7, "patrol", "Move", "Glass"], [8, "patrol", "Scan"], [9, "patrol", "Scan"], [10, "patrol", "Scan"], [10, "patrol", "Stance", "Engage"], [16, "strike", "Move", "Glass"], [17, "strike", "Move", "Fork"], [18, "strike", "Move", "Home"], [18, "strike", "Stance", "Engage"]]}
+  ],
+  "selector": {
+    "baselineAttemptInput": 0,
+    "orderedSeeds": ["anvil", "loom", "anvil-patrol"],
+    "reset": "Use an explicit zero-based seed index to set starting preference. Reset clears orders, locks and candidate pruning. Do not consult the next draft.",
+    "resolve": "Use crystallized facts to exclude incompatible variants. Score remaining variants 1 if prior disclosed AI kill evidence puts an enemy Interceptor at their branch's middle site, otherwise 0; prefer lower score. Break ties by cyclic order from the attempt seed. Choose before simulation, never mid-replay; draft and discarded private scans are not scoring inputs."
+  },
+  "decisionWindows": {
+    "recon": [["opening"], ["short-recon"], ["detour-recon"], ["short-recon", "late-recon"]],
+    "deployment": [["undefended"], ["hold-home"], ["hold-home", "paired-home"], ["raid-12"], ["early-raid"], ["hold-home", "raid-decoy"], ["raid-14"]],
+    "production": {"interceptorIds": ["defender", "reserve"], "hubId": "forward-hub", "allowOmission": true, "useJobStartTicks": true},
+    "lockout": "Enumerate jointly affordable combinations of authored choices and site bindings; include changed start times when they enable different deployment. Ignore syntactic no-ops. From hold, redirecting defender to the sighted yard preserves the recon corridor and is a witness against lockout."
+  }
+}

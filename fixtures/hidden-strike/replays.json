@@ -1,0 +1,126 @@
+{
+  "audience": "authoritative-test-only",
+  "expansion": "A draft concatenates its named order sets; a tuple with a class in column two is a Build, otherwise it is a unit order. Bind $site and $middle from the draft's reconSite and scenario.branches, never from hidden AI state. Each Resolve replays the whole replacement draft from tick 0 with the preceding accepted ledger in the same attempt. Plan+Resolve means Plan(draft) then Resolve. Unlisted ticks follow scenario defaults. Expand through the first terminal tick or tick 18.",
+  "orders": {
+    "opening": [],
+    "short-recon": [[2, "recon", "Move", "Fork"], [4, "recon", "Move", "$middle"], [7, "recon", "Move", "$site"], [8, "recon", "Scan"], [9, "recon", "Move", "$middle"], [10, "recon", "Transmit", "home-hub"]],
+    "detour-recon": [[2, "recon", "Move", "Fork"], [4, "recon", "Move", "$middle"], [7, "recon", "Move", "$site"], [8, "recon", "Scan"], [9, "recon", "Move", "$middle"], [10, "recon", "Move", "Fork"], [11, "recon", "Transmit", "home-hub"]],
+    "late-recon": [[11, "recon", "Move", "$site"], [12, "recon", "Scan"], [13, "recon", "Scan"], [14, "recon", "Scan"], [15, "recon", "Scan"], [16, "recon", "Move", "$middle"], [17, "recon", "Transmit", "home-hub"]],
+    "build-one": [[1, "Interceptor", "defender", "home-yard"]],
+    "build-two": [[3, "Interceptor", "reserve", "home-yard"]],
+    "undefended": [],
+    "hold-home": [[18, "defender", "Scan"], [18, "defender", "Stance", "Engage"]],
+    "paired-home": [[18, "reserve", "Scan"], [18, "reserve", "Stance", "Engage"]],
+    "raid-12": [[3, "defender", "Move", "Fork"], [9, "defender", "Move", "$middle"], [10, "defender", "Move", "$site"], [11, "defender", "Scan"], [12, "defender", "Raid"], [12, "defender", "Stance", "Engage"]],
+    "early-raid": [[3, "defender", "Move", "Fork"], [4, "defender", "Move", "$middle"], [5, "defender", "Move", "$site"], [6, "defender", "Scan"], [7, "defender", "Raid"], [7, "defender", "Stance", "Engage"]],
+    "raid-decoy": [[5, "reserve", "Move", "Fork"], [10, "reserve", "Move", "Reed"], [11, "reserve", "Scan"], [12, "reserve", "Raid"], [12, "reserve", "Stance", "Engage"]],
+    "raid-14": [[3, "defender", "Move", "Fork"], [9, "defender", "Move", "$middle"], [12, "defender", "Move", "$site"], [13, "defender", "Scan"], [14, "defender", "Raid"], [14, "defender", "Stance", "Engage"]]
+  },
+  "eventTuples": {
+    "sample": ["tick", "observerId", "site", "minimumSignature", "enemyIds"],
+    "upload": ["tick", "carrierId", "endpoint", "receiverId", "sampleTicks"],
+    "wake": ["tick", "carrierId", "endpoint", "orderSetForPath"],
+    "kill": ["tick", "killerId", "victimId", "site"],
+    "capture": ["tick", "attackerId", "class", "site"]
+  },
+  "expected": {
+    "routeAndEconomy": {
+      "strikeIfUnstopped": [[15, "$site"], [16, "$middle"], [17, "Fork"], [18, "Home"]],
+      "materialDeltas": {"ai": [[1, -12]], "build-one": [[1, -5]], "build-two": [[3, -5]], "playerIncome": [[6, 3]]},
+      "jobOccupancyInclusive": {"strike": [1, 14], "defender": [1, 2], "reserve": [3, 4]},
+      "cancelledStrikeOccupancy": "For a winning raid truncate strike occupancy after the raid tick, with no material refund. Jobs and movement scheduled after terminal are not executed."
+    },
+    "opening": {
+      "result": ["home-lost", 18],
+      "private": {"launchTick": 15, "kills": [], "uploads": [], "playerSurvivors": ["home-hub", "home-yard", "recon"]},
+      "public": {"bothCapture": [18, "strike", "Dreadnought", "Home"], "playerYardSightings": [], "aiWakes": []},
+      "afterReset": {"playerEcho": {"capture": [18, "strike", "Dreadnought", "Home"], "yardSightings": []}, "locks": [], "draft": [], "candidateCount": 3}
+    },
+    "intel": {
+      "private": {"sample": [8, "recon", "$site", 3, ["strike-yard"]], "shortUpload": [10, "recon", "$middle", "home-hub", [8]], "detourUpload": [11, "recon", "Fork", "home-hub", [8]]},
+      "public": {"player": "Exact delivered sample (including class Shipyard), own path and home-hub at delivery.", "aiShortWake": [10, "recon", "$middle", "short-recon"], "aiDetourWake": [11, "recon", "Fork", "detour-recon"], "aiSampleContents": [], "aiDisclosedReceiver": null},
+      "locks": "Exact tick-8 detected set and depth, recon path and survival through upload, and functioning home-hub at delivery. Does not constrain the yard after tick 8 or exclude undetected signature-2 traffic."
+    },
+    "hold": {
+      "result": ["plan", 18],
+      "private": {"launchTick": 15, "homeTick": 18, "homeSurvivors": ["defender", "strike"], "defenderSample": [18, "defender", "Home", 4, ["strike"]], "playerAttack": 4, "aiArmor": 4, "playerDamage": 0, "aiAttack": 0, "kills": []},
+      "publicBeyondIntel": {"player": [], "ai": []},
+      "noLocksOn": ["strike", "defender"],
+      "unlockedAlternative": "raid-12"
+    },
+    "raid": {
+      "result": ["strike-stopped", 12],
+      "private": {"raidMinimumSignature": 3, "outgoingDamage": 4, "launchTick": null, "cancelledOutput": "strike"},
+      "publicBeyondIntel": {"bothKills": [[12, "defender", "strike-yard", "$site"]]},
+      "preserveIntel": true,
+      "appendKillLock": true
+    },
+    "earlyRaid": {
+      "candidateKill": [7, "defender", "strike-yard", "$site"],
+      "result": "reject-without-commit",
+      "missingSampleIdentityAtTick": 8,
+      "publicReason": "The delivered sighting requires the shipyard here at tick 8.",
+      "newPublicEvents": []
+    },
+    "decoy": {
+      "result": ["plan", 18],
+      "private": {"launchTick": 15, "homeSurvivors": ["defender", "strike"], "raidMinimumSignature": 3, "raidDamage": 4},
+      "publicBeyondIntel": {"bothKills": [[12, "reserve", "decoy-yard", "Reed"]]}
+    },
+    "direct": {
+      "result": ["strike-stopped", 18],
+      "private": {"launchTick": 15, "playerAttack": 8, "aiArmor": 4, "playerDamage": 4, "aiDefense": 4, "aiAttack": 0, "homeSurvivors": ["defender", "reserve"]},
+      "publicBeyondIntel": {"bothKills": [[18, "defender", "strike", "Home"]]},
+      "note": "Both Interceptors detect the arriving signature-4 strike and tie on Attack; defender has the lower stable ID. The moving strike has no sensor contacts."
+    },
+    "failedUpload": {
+      "result": ["plan", 18],
+      "private": {"bufferedPlayerSample": [8, "recon", "Anvil", 3, ["strike-yard"]], "patrolSample": [10, "patrol", "Glass", 2, ["recon"]], "patrolDamage": 4, "discardedBufferFor": "recon", "uploads": [], "homeSurvivors": ["defender", "strike"]},
+      "public": {"bothKills": [[10, "patrol", "recon", "Glass"]], "playerSamples": [], "aiSamples": [], "wakes": [], "yardEchoOnReset": null},
+      "onlyNewLock": "tick-10 kill, not the prior route or any sample"
+    },
+    "lateIntel": {
+      "result": ["plan", 18],
+      "privateSamples": [[12, "recon", "$site", 3, ["strike-yard"]], [13, "recon", "$site", 2, ["strike-yard"]], [14, "recon", "$site", 1, ["strike-yard"]], [15, "recon", "$site", 1, ["strike", "strike-yard"]]],
+      "upload": [17, "recon", "$middle", "home-hub", [12, 13, 14, 15]],
+      "publicBeyondIntel": {"player": "All four late samples; actual strike exists at tick 15.", "aiWake": [17, "recon", "$middle", "short-recon+late-recon"], "aiSampleContents": [], "aiDisclosedReceiver": null},
+      "nextRaid14": {"result": "reject-without-commit", "missingSampleIdentitiesAtTick": 15, "publicReason": "The delivered tick-15 sample requires the yard and the completed strike.", "newPublicEvents": []}
+    }
+  },
+  "mainRuns": [
+    {"seed": 0, "variant": "anvil", "reconSite": "Anvil", "recon": "short-recon"},
+    {"seed": 1, "variant": "loom", "reconSite": "Loom", "recon": "short-recon"},
+    {"seed": 2, "variant": "anvil-patrol", "reconSite": "Anvil", "recon": "detour-recon"}
+  ],
+  "mainSequence": [
+    {"command": "Plan+Resolve", "initialSeed": 0, "draft": ["opening"], "expect": ["opening"]},
+    {"command": "Reset", "seed": "$seed", "expect": "opening.afterReset"},
+    {"command": "Plan+Resolve", "draft": ["$recon", "build-one", "hold-home"], "expect": ["intel", "hold"]},
+    {"command": "Plan+Resolve", "draft": ["$recon", "build-one", "raid-12"], "expect": ["intel", "raid"]}
+  ],
+  "counterexamples": [
+    {"seed": 0, "reconSite": "Anvil", "from": "main hold", "draft": ["short-recon", "build-one", "early-raid"], "expect": ["earlyRaid"]},
+    {"runs": "mainRuns", "from": "main hold", "draft": ["$recon", "build-one", "hold-home", "build-two", "raid-decoy"], "expect": ["intel", "decoy"]},
+    {"runs": "mainRuns", "from": "main hold", "draft": ["$recon", "build-one", "hold-home", "build-two", "paired-home"], "expect": ["intel", "direct"]},
+    {"seed": 2, "reconSite": "Anvil", "from": "fresh", "draft": ["short-recon", "build-one", "hold-home"], "expect": ["failedUpload"]},
+    {"seed": 0, "reconSite": "Anvil", "from": "main hold", "draft": ["short-recon", "late-recon", "build-one", "hold-home"], "expect": ["intel", "lateIntel"], "next": {"draft": ["short-recon", "late-recon", "build-one", "raid-14"], "expect": ["lateIntel.nextRaid14"]}}
+  ],
+  "retryPair": {
+    "prior": {"seed": 0, "reconSite": "Anvil", "draft": ["short-recon"], "expect": ["intel", "opening.result", "opening.public.bothCapture"]},
+    "sequence": ["Resolve prior once and fork the defeated state", "Reset(resetSeed)", "Compare beforeFreshIntel using freshDraft without resolving", "Plan(freshDraft), then Resolve"],
+    "beforeFreshIntel": {
+      "playerEcho": {"capture": [18, "strike", "Dreadnought", "Home"], "yardSightings": [[8, "strike-yard", "Shipyard", "Anvil"]]},
+      "yardEchoLabel": "Last cycle: yard sighted here, tick 8.",
+      "locks": [], "draft": [], "candidateCount": 3,
+      "compare": ["player echoes", "player previewKnown for the same draft at every tick", "player available orders and validation reasons"],
+      "neverExpose": ["starting variant", "current yard marker", "Loom clue", "hidden variant pruning or score"]
+    },
+    "freshDraft": ["short-recon", "build-one", "hold-home"],
+    "freshReconSite": "Anvil",
+    "cases": [
+      {"id": "same-site", "resetSeed": 0, "privateStartingSite": "Anvil", "expectedDeliveredSample": [8, "recon", "Anvil", 3, ["strike-yard"]], "privatePrunedBySample": ["loom"], "result": ["plan", 18]},
+      {"id": "changed-site", "resetSeed": 1, "privateStartingSite": "Loom", "expectedDeliveredSample": [8, "recon", "Anvil", 3, []], "privatePrunedBySample": ["anvil", "anvil-patrol"], "result": ["plan", 18]}
+    ],
+    "freshCommon": {"privateUpload": [10, "recon", "Glass", "home-hub", [8]], "aiWake": [10, "recon", "Glass", "short-recon"], "publicKills": [], "extraPlayerEnemySightings": []}
+  }
+}

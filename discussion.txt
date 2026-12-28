@@ -1,0 +1,533 @@
+Ghostwake is a space 4x game. What sets it apart from the 4X genre is it's time-loop nature. There is no classic "current state" of the game - there is a timeline slider, and at any point in time, the player can make a choice to build or send ships and then sliding the slider further see the outcomes, slide back to undo choices, etc. The game is thus a conflict between players/factions that all have this time-control capability. The limitation - the time-control gets disabled, if interaction happens with another player. A bit like Schroedingers cat - until an observer locks in the state, it could be anything. This means that all other parts of the players "empire" can pivot and disappear/reform, with different units, different planets getting built out depending on infromations about the other players, their locations, technologies and units. As the game progresses, more and more of it gets locked down, and it ends when one player has no time warp capability - all of their state is locked. Do an analysis of the game, based on novelty, current gaming tastes and complexity. At thi spoint, focus on the game mechanics and any precedents
+
+Here's my plan to tackle that topic. Let me know if you need to make changes.
+
+ Ghostwake 4X Mechanics Analysis 
+Research Websites
+(1) Inspect any provided notebook sources and check for public documentation or prototypes of Ghostwake to establish the complete baseline specification of its mechanics, including timeline-scrubbing rules, observer-triggered state locking, retroactive empire reconfiguration, multiplayer turn/pacing structure, and the total-lockout win condition.
+(2) Conduct a formal mechanical and game-theoretic analysis of the core quantum-timeline 4X loop:
+   (a) trace causal dependency propagation (how locking an encounter at a given timestamp retroactively locks prerequisite ships, production queues, planets, and resources) and identify paradox, partial-lockout, or shared-resource edge cases
+   (b) examine how the mechanic reshapes traditional 4X pillars (eXplore, eXpand, eXploit, eXterminate), particularly the tension where scouting locks enemy states while freezing one's own causal history
+   (c) evaluate emergent strategic behaviors, counter-play, and potential degenerate tactics (such as avoiding contact to preserve flexibility, hyper-optimal retroactive counter-building, or induced stalemates) alongside the pacing of the total-lockout defeat condition.
+(3) Survey and analyze direct and adjacent mechanical precedents across video games and tabletop strategy to benchmark design lineage and known solutions:
+   (a) multiplayer time-manipulation and paradox-resolution strategy games (such as Achron, 5D Chess with Multiverse Time Travel, Lemnis Gate, and Quantum League)
+   (b) timeline-scrubbing, deterministic prediction, and simultaneous-execution (WEGO) tactics and strategy titles (such as Phantom Brigade, Frozen Synapse, Into the Breach, and Tactical Breach Wizards)
+   (c) quantum-superposition, deferred-state, and imperfect-information games (such as Quantum Chess, Kriegspiel, and hidden-state deduction mechanics) as well as streamlined or experimental space 4X designs (such as Slipways, Neptune's Pride, and Sins of a Solar Empire II).
+(4) Assess the mechanical novelty of Ghostwake against these precedents, distinguishing between novel recombinations of established mechanics (timeline editing, deterministic previews, fog-of-war) and genuinely unprecedented elements (combining macro-scale 4X economic retconning with observer-collapsed state permanence and temporal-freedom exhaustion as a victory condition).
+(5) Evaluate the multi-layered complexity profile of the design:
+   (a) player cognitive load, onboarding friction, and analysis paralysis—specifically the retroactive re-optimization burden triggered each time new opponent intelligence is revealed
+   (b) UI/UX and information-visualization challenges of representing spatial galaxy maps alongside branching, mutable, and causally locked historical timelines
+   (c) architectural and systemic complexity, including multiplayer pacing models (real-time meta-time versus asynchronous or simultaneous meta-turns), state-history computation, and the feasibility of building competent AI opponents.
+(6) Analyze alignment with current 2025-2026 gaming tastes and market dynamics in the 4X and indie strategy sectors:
+   (a) review commercial outcomes, player sentiment, and developer post-mortems of high-concept time-manipulation strategy and multiplayer games to identify common retention pitfalls versus cult-hit success factors
+   (b) examine current strategy-audience trends—including fatigue with traditional 4X late-game micromanagement, appetite for compact or puzzle-like systemic 4X hybrids, and demand for solo or asynchronous play versus competitive multiplayer—to evaluate likely audience appeal and design trade-offs.
+Analyze Results
+Create Report
+Ready in a few mins
+Start research
+
+I've completed your research. Feel free to ask me follow-up questions or request changes.
+
+Ghostwake 4X Mechanics Analysis
+Dec 22, 12:36 PM
+I think the potential here is primarily single player - as there is no classic passage of time, the amount of "check" depends on the amount of clicking (send scout to A, then rewind and send it to B, etc), which seems to reward fast clickers, so at least initially I would focus on single player scenarios. For the lock exposure there is a little more that can prevent scout barrage - one, the information has to make it back to the player (so a typical counter would be to destroy a scout before it could escape and relay observed information - the player would only get info about the destroyed scout). This might play also well with the "action/resolve" angle of meta-time synchronization.
+
+
+
+Empty space paradox I'm OK with - because it works two ways, on one hand it gives you a floor (you can only start building the moment the scout left the system), but at the same time the "temporal wake" means your scout is now also locked in - it has to have gone through that system at that moment because the other player knows they cannot temporal shift back to prior of that moment.
+
+
+
+agree on the determinism. Because there is a lot of rewind here, the actual combat/unit mechanic has to be simple and deterministic, the "braning" happens on the temporal dimension, not at units.
+
+Focusing on single-player scenarios paired with Action/Resolve meta-turns, relay-gated observation, and ultra-clean deterministic combat solves almost every major failure mode in the concept—and turns scouting from an exploit into a rich game of cat-and-mouse.
+
+Single-Player & Action/Resolve: Eliminating Click-Probing
+Your instinct about "click-checking" exposes a subtle rule requirement: timeline scrubbing during planning must only simulate against already locked information, never live hidden enemy states.
+
+If scrubbing the slider forward during planning lets you see whether a scout hits an enemy at System A, then rewind and test System B, the game collapses into brute-force scanning. Pairing single-player with an Action/Resolve loop fixes this cleanly:
+
+Plan (Free Rewind): Scrub freely across the epoch, rearrange unlocked build queues and routes, and preview deterministic outcomes against known locked events and negative locks.
+
+Resolve (Commit): The simulation runs forward across the epoch. New sensor contacts, interceptions, and relay transmissions occur simultaneously.
+
+Crystallize: Any completed observations lock permanently into the shared timeline, and the next Meta-Turn begins.
+
+In single-player, this also unlocks a huge design advantage over symmetric PvP: you don't need a grandmaster AI on day one. You can build handcrafted temporal scenarios where the AI runs a hidden deterministic doctrine (e.g., an expanding empire with 2–3 scripted reactive pivots when locked), turning each mission into an Into the Breach-style strategic puzzle spread across space and time.
+
+Relay-Gated Locks: The "Wigner's Friend" Counter to Scout Spam
+Requiring observed intel to physically return (or reach a comms relay) before locking the opponent's state is a brilliant mechanic. In quantum physics terms, it shifts the game from Schrödinger's Cat to Wigner's Friend: a scout witnessing a fleet doesn't collapse reality for the enemy empire until that observation reaches the enemy's home network.
+
+This immediately creates a tactical role for border picket ships and hunter-killers—your goal during the Resolve phase isn't just to hide, it's to ensure intruding scouts never make it home.
+
+When a scout is destroyed before relaying, you have a crisp design choice for what locks:
+
+Scout Outcome During Resolve	What the Scout's Owner Learns	What Locks for the Defender	What Locks for the Attacker (Temporal Wake)
+Sees Fleet & Reaches Relay	Full fleet composition, position, and tick	Observed fleet + launch/resource constraints	Scout's entire outbound & return path up to relay tick
+Sees Empty Space & Reaches Relay	System was empty at tick t	Negative lock (cannot enter/build there through tick t)	Scout's entire flight path (committed resource + vector)
+Destroyed Before Relay (Option A: Black-Box Lock)	Only that the scout died (at tick t or simply "overdue")	Only the death event locks (any valid defender unit can fulfill the kill); observed backline stays unlocked	Scout's flight up to its death tick
+Destroyed Before Relay (Option B: Hard Collision Lock)	Location/time of death + identity of the killer unit	Only the killer unit locks; anything else the scout saw before dying stays unlocked	Scout's flight up to its death tick
+Option A (Black-Box Lock) is the purest expression of your premise: if your Heavy Cruiser vaporizes an enemy scout before it transmits, the enemy only knows something killed their probe at System Y, tick 11. Later, you can even rewind and swap that Cruiser for a cheaper Interceptor (leaving the Cruiser free to appear on another front), so long as the scout still dies at tick 11. Option B is slightly easier for players to read on the UI while still neutering kamikaze scouting, since dead scouts can never lock your shipyards or backline fleets.
+
+Temporal Wake & One Causality Trap to Watch
+Treating empty-space scans as a two-way Temporal Wake is great design—it turns every reconnaissance sweep into a genuine trade-off. You establish a floor on when your opponent can claim System X, but you simultaneously nail your own scout to that spacetime coordinate and lose the ability to reallocate its cost elsewhere.
+
+There is one grandfather-paradox edge case to guard against when combining Temporal Wake with Relay-Gated Locks:
+
+Suppose in Meta-Turn 1, the AI's scout flies Home (t=8) → System Y (t=9) → System X (t=10, empty) → System Y (t=11) → Home (t=12, relays).
+
+On Meta-Turn 2, you see the empty-space wake at System X (t=10). Can you rewind to t=9 and send an interceptor to System Y at t=11 to kill the returning scout before it reaches home?
+
+No—that creates a grandfather paradox. If you kill it at t=11, it never relays the empty-space scan at t=12, meaning you never should have received the wake that tipped you off.
+
+The clean rule is automatic if relay completion locks the scout's entire return corridor: once a scout successfully delivers intel at t=12, its safe passage through System Y at t=11 is also crystallized as an empty-space corridor for you. You cannot retroactively erase a delivered message; instead, you use the wake to build right on the t=11 floor, ambush the scout after t=12, or deduce the origin vector of the enemy's relay network.
+
+Minimalist Deterministic Combat: Putting the Brainpower in Time
+Keeping combat dead simple and 100% deterministic is the right call. When the real puzzle is four-dimensional causality, unit mechanics shouldn't be about managing armor penetration formulas—they should exist specifically to create temporal leverage.
+
+A 4-class deterministic roster built around temporal traits rather than stat bloat could look like this:
+
+Scout (Fast, Fragile, Long Sensor): Minimal build time (tiny causal footprint). Fast enough to outrun heavy ships, exists to force locks and lay Temporal Wakes.
+
+Interceptor (Fast, Light Combat): Hard-counters Scouts and Bombers. Designed to patrol border lanes and deny relay returns without requiring expensive early tech.
+
+Cruiser (Medium, Frontline): Beats Interceptors and holds territory. Moderate build tail—locking one early costs meaningful flexibility.
+
+Dreadnought / Siege (Slow, Heavy, Long Build Tail): Crushes Cruisers and cracks fortified worlds, but requires early tech and long shipyard lead times. High risk, high reward: if spotted early, its long causal tail locks a huge chunk of your economy; if kept in superposition until late, it's a checkmate hammer.
+
+With simple deterministic resolution (for example, strict strength numbers with a clean 2× hard-counter bonus and simultaneous damage), a player scrubbing the slider can instantly read every battle outcome in half a second and spend 100% of their mental energy on the real question: "Where do I force reality to harden, and where do I stay a ghost?"
+
+Since you are leaning toward single-player scenarios first, how do you picture the AI opponent's time-control working—should the AI actively rewind and counter-pivot against you on every Resolve turn like a mirror opponent, or should early scenarios pit you against a mostly fixed, hidden enemy timeline that you gradually expose and dismantle like a temporal heist?
+
+I would go for option B on destruction - "how" it was destroyed might matter later (the weapons and attack are specific for the units, so later follow-ups would reveal that this was not destroyed by a ship with the right weapons, and I don't want to mental-overload the player into matching weapon systems to maintain the lock).
+
+
+
+For the relay, I would use the relay completion locks corridor rule.
+
+
+
+Here's another idea - I would also make scanner ships a core mechanic of the game. A ship needs to spend time to detect the presence of other players - two tiny robotic scouts in one solar sistem might never notice each other. The mechanic here is - the more time a ship spends in the system, the smaller ships/structures it can detect, and dedicated ships/tech can scan faster.
+
+Progressive, dwell-based scanning turns your ruleset from a collection of clever safeguards into a single self-balancing ecosystem. Most importantly, it solves the kamikaze scout spam problem organically through physics rather than artificial action caps: a cheap robotic probe flying through a system for one tick simply lacks the sensor dwell time to see anything smaller than a capital fleet or a developed colony.
+
+Pairing Option B (Hard Collision Lock) with Relay Corridor Locking and Progressive Scanning also creates three emergent mechanics that fit the 4X space fantasy naturally.
+
+Layered Negative Locks: The Signature Ceiling
+With time-based detection, an "empty space" scan is no longer binary. Instead of locking a system completely empty, a completed relay stamps a Signature Ceiling onto that system for each tick the scanner was present.
+
+If every unit and structure has a discrete Signature Size (1–4) and scanners ramp up their Scan Depth over consecutive ticks in a system, the table looks clean and deterministic:
+
+Signature Size	Example Units / Structures	Standard Ship Dwell to Detect	Dedicated Scanner Dwell to Detect	Resulting Negative Lock if Nothing Found
+Size 4 (Massive)	Dreadnoughts, Fortified Starbases, Core Colonies	1 tick (Instant)	1 tick (Instant)	"No Size 4 assets here at tick t"
+Size 3 (Large)	Cruisers, Shipyards, Mining Outposts	2 ticks	1 tick	"No Size 3+ assets here at tick t"
+Size 2 (Medium)	Interceptors, Scanner Ships, Cloaked Transports	3 ticks	2 ticks	"No Size 2+ assets here at tick t"
+Size 1 (Tiny)	Robotic Scouts, Recon Probes, Relay Beacons	4 ticks (or never)	3 ticks	Full Sterilization (system truly empty at tick t)
+This makes rewinding dramatically richer without adding UI clutter:
+
+Slipping Under the Ceiling: If an enemy cruiser zips through System X on tick 8 for a single tick and relays home, System X only gets a Size-4 negative lock at tick 8. On your next planning pass, you still cannot retroactively put a Dreadnought or Starbase there at tick 8—but you can retroactively slip a Size-2 Interceptor or Size-1 Scout right through that same tick without causing a paradox.
+
+Timing the Ramp-Up: If an enemy Scanner arrives at tick 5 and takes until tick 8 to reach Size-1 resolution, its own locked corridor tells you the exact window (ticks 5–6) where you can retroactively thread smaller ships through the system before the scanner finishes calibrating.
+
+True Sterilization Costs Time: Completely locking out an enemy's retroactive options in a system requires parking a dedicated Scanner there for multiple ticks—creating a long, predictable Temporal Wake that exposes the scanner to ambush.
+
+How Option B and Progressive Scanning Interact in Combat
+Option B (locking the exact killer unit on destruction) eliminates the bookkeeping headache of swapping weapon types to fake a past kill, and it meshes cleanly with asymmetric detection:
+
+Asymmetric Shadowing: A tiny Size-1 Scout entering a system spots an enemy Size-4 Dreadnought on tick 1, while the Dreadnought won't detect the Scout until tick 4 (or never, without an escort). The Scout can spot the fleet and bolt immediately to relay.
+
+Pre-Relay Assassination: To stop that Scout, the Dreadnought needs a Scanner + Interceptor escort (or an upgraded sensor tech) to spot the Scout fast and kill it before it reaches a relay. Under Option B, killing the Scout locks the Interceptor (and reveals its weapon/class at that tick), but the Scout's observation of the Dreadnought dies with it—leaving the Dreadnought completely unlocked and free to vanish into superposition on the next Meta-Turn.
+
+The Scanner Ship Dilemma: Giving dedicated Scanner Ships a Size 2 or 3 signature (because active high-power sensor arrays are noisy) forces an awesome tactical trade-off. Robotic Scouts are quiet (Size 1) but too slow to find hidden fleets; Scanner Ships crack open a system quickly, but light up early to anyone defending it.
+
+Two Rules Edge Cases to Lock Down Early
+Transit vs. Dwell Reset: Scan depth should be per continuous stay in a system (resetting to 0 when the ship leaves) rather than permanently accumulating across brief drive-bys. Otherwise, players will bounce a cheap scout in and out of a border system to farm free Size-1 sterilization without ever risking an ambush.
+
+Passive Sighting vs. Weapon Lock: Confirm that detecting an enemy does not automatically force combat—only engaging does. That way, a stealthy Scanner can spot a stronger fleet, hold fire, and escape to lock the fleet via relay, whereas a patrol ship hunting scouts chooses to open fire, trading its own Option-B lock to wipe the scout's memory before it escapes.
+
+How are you envisioning relays working physically on the star map—does a ship have to fly all the way back to a homeworld/colony to lock its observations, or can players build comms relay stations / chain ships to shorten the return corridor (and turn enemy relay networks into prime sabotage targets)?
+
+Players should be able to build comms stations. The catch here is - since the comm stations are the source/end of superposition wakes, they can get locked in fast (if I see a wake ceiling for a moment - I know not just there was a ship gone by, but by the wake how far the relay could haver been). Let's think about how that affects the mechanics
+
+Adding buildable Comms Stations turns reconnaissance from a simple border patrol into an electronic warfare and triangulation game—essentially WWII radio direction-finding ("Huff-Duff") mapped onto a 4D timeline. Every time a player uses a forward relay to crystallize enemy space faster, they leak geometric proof of where their own hidden infrastructure sits.
+
+Solving the Wake Leak: Physical Docking vs. Reception Radius
+There is an important rules edge case hidden in the interaction between corridor locking and relay deduction:
+
+If a scout must physically dock at a Comms Station to upload intel, the corridor-lock rule creates a dilemma. Showing the locked return corridor openly on the map immediately reveals the exact system holding the Comms Station (killing the deduction game). Hiding the corridor lets the opponent "click-probe" neighboring systems during planning to see which tiles throw a paradox error, revealing the path anyway.
+
+Giving Comms Stations a Reception Radius (for example, 1–2 hops) resolves this cleanly. A scout scanning deep in enemy space only needs to fly back until it crosses the edge of the relay's reception bubble, then beams its data packet across the remaining gap.
+
+Because an enemy Interceptor cannot shoot down an already-transmitted signal, only the scout's physical flight path locks into a visible corridor—and that corridor abruptly terminates at the boundary of the relay's reception range.
+
+Relay Mechanic	What the Opponent Sees	Tactical Consequence
+Physical Docking (0-hop range)	Locked scout corridor terminates directly on the station's system	Instant location reveal on first use; relays must be heavily fortified from the start
+Signal Bubble (1–2 hop range)	Locked scout corridor ends mid-space at tick t, with no station visible there	Draws a deduction ring around the endpoint; 2–3 separate wakes triangulate the exact hidden station without ever scanning it
+With a 1–2 hop signal bubble, you get zero click-probing (every physical corridor lock is 100% visible) while preserving the exact deduction loop you described: seeing a wake cut off two jumps past the border immediately tells you a forward Comms Station sits inside that ring, even before your own scanners reach it.
+
+The "Pinned Anchor" Cascade: How Relays Accelerate Lockout
+Using a Comms Station creates a sharp two-sided temporal vulnerability that fits your endgame condition directly:
+
+The Self-Locking Tax (Ghost vs. Solid): You can build speculative Comms Stations across the frontier in superposition. If no scout ever uploads through a station during Resolve, it stays a ghost—you can rewind and turn those minerals into a Cruiser instead. The instant a single scout completes a relay through it at tick 
+t
+t, that station, its construction ticks, and its resource cost freeze permanently through tick 
+t
+t.
+
+The 
+t
++
+1
+t+1 Raid Window: Under the corridor rule, your opponent cannot rewind to 
+t
+−
+1
+t−1 and blow up the station to erase an already-delivered scan (grandfather paradox). However, because the station is now causally bolted to that system at tick 
+t
+t, it cannot vanish into superposition afterward. Once the opponent triangulates it, they can schedule a Cruiser strike to hit the system at 
+t
++
+1
+t+1.
+
+Forced Escalation: A 
+t
++
+1
+t+1 raid doesn't undo the past scan, but it shatters your relay network for the entire second half of the epoch (
+t
++
+1
+…
+T
+max
+⁡
+t+1…T 
+max
+​
+ ). To save the station, you have to rewind and park a defense fleet there by 
+t
++
+1
+t+1—which forces you to lock combat ships you wanted to keep fluid, accelerating your own collapse.
+
+You can sharpen this even further with Active Transmission Spikes: a dormant Comms Station might be a tiny Size-2 signature (hard for passing ships to spot), while the tick it actively receives/relays intel spikes it to Size 3 or 4—turning an active relay into a brief lighthouse if an enemy ship happens to be passing nearby.
+
+Network Topology: Instant Uplinks vs. Relay Chains
+How a Comms Station gets data back to your Homeworld sets the macro-scale pace of the map:
+
+Direct Ansible Hubs (Independent Nodes): Expensive, higher signature (Size 3), and instantly crystallize intel the tick a scout hits their reception bubble. Simple to read on the UI; each hub is a high-value local anchor that shortens return runs in one sector.
+
+Multi-Hop Relay Chains (Line-of-Sight Mesh): Cheap, low-signature beacons (Size 1–2) that pass packets hop-by-hop back to the Homeworld (e.g., 2 hops per tick). This introduces supply-line sabotage: if the opponent triangulates and destroys a middle relay node at 
+t
++
+1
+t+1, every outer station downstream of it goes dark simultaneously, stranding deep-space scouts with no way to lock their sightings.
+
+Relay chains also make counter-intel positioning intuitive in single-player scenarios: the AI's hidden relay spine naturally forms an invisible nervous system radiating from its Homeworld, and cutting that spine at the right tick paralyzes its ability to lock your late-epoch Dreadnought push.
+
+Between independent Ansible Hubs (cleaner math, single high-value targets) and multi-hop Relay Chains (cheaper nodes, deeper supply-line sabotage), which model feels like the right level of complexity alongside your progressive scanner system?
+
+For now, I would go with ansible hub. Relay chains worry me in making the cognitive load for the players too much. I would make the scout transmission an "action" so the transmission becomes a choice.
+
+
+
+In terms of ships - I would have a simple tech tree, where the player would choose, based on resources, a class of ships + area of improvement (say - scouts, propulsion, which results in a Mark II scout that moves faster). The research would be tied to a moment (when there were enough resources to complete it) and, like the other aspects of the game, can be superposed - UNTIL it has been locked in by a discovery. (you can undo orbital defense research if nobody ever saw the defense station, but if someone saw or got destroyed by a Mark V destroyer - all the resources that were spent for researching Mark V destroyers are now locked in)
+
+Sticking with independent Ansible Hubs is the right call for keeping cognitive load manageable, and making both scout transmission and unit research deliberate, superposable choices interlocks cleanly with everything you have designed so far.
+
+Explicit "Transmit" Actions: Tactical Levers & One Rule Constraint
+Turning transmission into a deliberate action adds real decision-making to reconnaissance—but under an Action/Resolve loop, it requires one strict rule to prevent free information leaks:
+
+The Blind-Buffer Rule: A scout's onboard sensor log must stay hidden from you (the player) until a Transmit action succeeds inside an Ansible Hub's radius during Resolve. If you could read what the scout saw before deciding whether to hit Transmit, you would gain the enemy's secret positions for free while keeping your scout and Hub completely unlocked.
+
+With that rule intact, making Transmit a queued action during the Plan phase unlocks three crisp tactics:
+
+Intel Batching vs. Interception Risk: You can order a scout to scan three systems in a row and only Transmit at the end. You hide your Ansible Hub longer and avoid locking an empty first pass, at the risk of losing all three scans if an Interceptor catches the scout before the burst tick.
+
+Deceptive Triangulation: Instead of beaming the instant a scout crosses the edge of your Hub's reception bubble, you can fly it to an off-axis corner of the bubble before queuing Transmit. The opponent's deduction ring centers on the transmission tick, throwing off their guess about where the Hub actually sits.
+
+Conditional Triggers (Optional QoL): Allowing simple standing orders like "Transmit at tick 9 only if Size 3+ detected" prevents wasted locks on empty space without leaking hidden info—if the scout stays silent through tick 9, you only learn "nothing Size 3+ was there," and your Hub remains a ghost.
+
+Transmission Window: Making Transmit consume the scout's action for 1 tick (pausing movement/scanning and spiking its signature by +1 while beaming) gives defending hunter-killers a clear window to catch scouts mid-upload.
+
+Superposed Tech ("Quantum R&D"): The Strategic Payoff
+Your "Class + Improvement Axis" (Mark I, II, III...) system fits Ghostwake remarkably well because it turns technology from a static build order into stored strategic flexibility.
+
+Because unseen research stays completely fluid, hiding your tech commitments becomes just as important as hiding your fleets:
+
+The Quantum Tech Bank: Early in an epoch, if you only ever expose Mark I Scouts and Mark I Interceptors, your locked tech footprint is tiny. Meanwhile, the rest of your resource pool acts as an uncommitted Quantum Tech Bank. The moment an enemy reveals Heavy Armor Cruisers, you can scrub back to tick 4, erase your speculative Orbital Defense research, and materialize Mark IV Anti-Armor Destroyers that were "always" in your hidden shipyards.
+
+Forced Tech Burn: Conversely, forcing an opponent to deploy an upgraded ship early is devastating. If your border raid pressures the AI into unveiling a Mark III Interceptor at tick 7 to stop your scout, they haven't just locked one ship—they have permanently burned the research budget for Mark II and III Interceptors, shrinking the resources available to counter your late-epoch Dreadnoughts.
+
+Readable Silhouette Escalation: Tying every upgrade to a discrete Mark number keeps the UI dead simple. Players don't need to inspect a 12-stat spreadsheet on every enemy ship—seeing "Destroyer Mk V" immediately communicates both its combat tier and the heavy locked research cost behind it.
+
+Three Tech-Locking Rules to Pin Down
+To keep superposed research completely free of paradoxes and bookkeeping bloat, three edge cases need clean defaults:
+
+Design Choice	Option 1 (Cleaner / Lower Cognitive Load)	Option 2 (More Granular)	Recommendation
+What locks when a Mark V ship is observed?	Full Blueprint Lock: Sighting or fighting a Mark V locks all upgrades baked into that Mark (all resources spent reaching Mark V).	Trait-Only Lock: Only the specific stat witnessed (e.g., Propulsion if seen moving fast, Weapons if seen firing) locks.	Option 1. Matches your Option-B philosophy—zero mental overhead tracking partial specs per ship.
+How does research apply to existing hulls?	New Builds Only: A Mark I Scout launched at tick 4 stays Mark I forever; Mark II only applies to Scouts built after research completes.	Instant Fleet Retrofit: Completing Scout Propulsion at tick 8 upgrades every Scout in space to Mark II at tick 8.	Option 1. Prevents messy retroactive cascade locks where upgrading a class alters previously locked Mark I units.
+How does the research timestamp lock?	Causal Deadline (≤t): Locking a Mark V Destroyer built at tick 12 only locks "enough cumulative resources existed by tick 12 to buy Mark V," letting you slide the exact research tick earlier/later.	Hard Timestamp (=t): Research freezes on the exact tick you originally placed it on the slider.	Option 1. Feels much better to play—shifting an unlocked colony's build timing won't randomly throw paradox errors as long as your total income still clears the Mark V deadline.
+One neat consequence of Full Blueprint Lock + New Builds Only: you can intentionally keep a cheap Mark I patrol fleet on your borders even after you've researched Mark IV in secret, strictly to avoid revealing and locking your high-tier tech until the decisive strike.
+
+Since research completion is tied directly to "when there were enough resources," are you picturing a single unified resource (so every mineral spent on a locked Mark V Destroyer directly cannibalizes ships, colonies, and Ansible Hubs), or two separate pools (like Minerals for physical hulls/stations and Research for Marks)?
+
+I would go for Blueprint lock, and new builds only, with causal deadline (to match the superposition wake idea). I would separate resources out, and not overdo resources, again, because it's not the focus of the game and it's easy to lose to micromanagement there. Hence - raw materials, people. Shipyards turn raw+people into ships, Research building turn people into tech. My initial thinking is that research should not be a spendable resource in itself, but just like shipyards, a lab "produces" the Destroyer Mk 5 blueprint. This makes the superposition collapse similar (if a ship exists, the shipyard that made it must exist - if a tech exists, the lab that made it must exist). 
+
+Physicalizing blueprints as the output of Research Labs is a huge win for cognitive load. It eliminates abstract "science points" entirely and gives the entire game one unified causal rule: every observed unit or blueprint requires a physical production slot (Shipyard or Lab) to have existed long enough to build it, backed by the required Raw Materials and People.
+
+That symmetry creates three interesting ripples across both strategy and math.
+
+The Quantum Shell Game: Shipyards vs. Labs on the Map
+Even though Shipyards and Labs obey the exact same production and causal-deadline rules, they collapse differently in space—which creates a great contrast on the star map:
+
+Shipyards are spatially bounded. If an enemy spots your Destroyer Mk V at System X on tick 14, its movement speed draws a hard travel-range ring around System X. Even if the enemy has never seen your Shipyard, your causal constraint pins it inside that ring prior to launch.
+
+Labs are empire-wide until eliminated. Assuming blueprints share digitally across your empire once finished, spotting a Destroyer Mk V at tick 14 proves "a Lab operated for 
+N
+N ticks before launch," without revealing which planet hosted it.
+
+Combined with your progressive scanner system, this turns hidden Labs into a deduction squeeze. Suppose you control three planets and your spotted Destroyer Mk V forces "1 Lab existed from ticks 3–9." That Lab stays in spatial superposition across all three worlds. If an enemy scanner sweeps Planet A at tick 6 (Size-3 dwell) and finds only Mines, Planet A is ruled out. Sweep Planet B and find only Shipyards, and the Lab mathematically snaps onto Planet C—telling the enemy exactly where to raid next to cut off your Mk VI follow-up.
+
+Raw Materials vs. People: One Fork to Decide
+Splitting the economy into Raw Materials (hulls, buildings) and People (ship crews + lab researchers) creates a sharp strategic lever: People force a direct trade-off between fleet size and tech tier. Investing People into a Lab to push Destroyer Mk V literally starves your Shipyards of crews for Mk I swarms.
+
+Because you are using Causal Deadlines, there is one clean mechanical fork to choose for how People behave:
+
+People Model	How It Works	Causal-Lock Math & Feel	Strategic Implication
+Consumable Manpower (Spent on build)	Building a ship or completing a blueprint permanently spends People from a growing pool.	Ultra-clean cumulative check (People generated≥People spent by tick t).	Losing a ship hurts permanently; rushing Mk V tech locks away Manpower you never get back.
+Workforce Slots (Assigned per tick)	Each planet provides N active People; a Lab occupies e.g. 2 People while researching, then frees them when done.	Interval check (each tick's active Labs + Shipyards ≤ total People).	Rewards careful timeline scheduling: run Labs early (ticks 1–6), then shift those same People into Shipyards (ticks 7–12).
+Workforce Slots pair naturally with a timeline slider (moving workers from Labs to Shipyards mid-epoch feels tactile and prevents you from having to "spend" scientists like ammunition), while Consumable Manpower makes the causal-deadline UI simpler to verify at a glance. If ships also occupy a small slice of Workforce while active (a classic fleet-cap mechanic), Workforce Slots double as your anti-spam limiter automatically.
+
+Two Clean Boundaries for Lab Superposition
+To keep physicalized blueprints rock-solid against edge cases:
+
+1 Lab = 1 Active Project (No Fractional Research Rates): Mirroring Shipyards directly—each Lab works on one Mark upgrade at a time for a fixed tick duration (e.g., Mk II takes 2 ticks, Mk III takes 3 ticks). Building a second Lab lets you research two tracks in parallel (e.g., Scout Propulsion + Destroyer Weapons), rather than multiplying fractional percentages. That keeps every causal deadline an exact whole number of ticks.
+
+The Lab Lock Ends at Blueprint Completion: If a Destroyer Mk V is observed at tick 14 and its blueprint had to finish by tick 10, the Lab is only causally bolted into existence through tick 10. From tick 11 onward, that Lab is back in superposition—you can leave it running to chase Mk VI, shut it down to reallocate People to Shipyards, or even lose it to an enemy raid at tick 11 without causing a paradox for the already-built Destroyer.
+
+At this point, your core loop—single-player Action/Resolve meta-turns, progressive Signature-Ceiling scanning, explicit Ansible Hub transmissions, Option-B combat locks, and physicalized Shipyard/Lab causal deadlines—is remarkably tight and self-consistent.
+
+To round out the playable prototype picture, how do you envision victory and the AI opponent working in a single-player scenario—are you picturing an enemy AI that actively rewinds and counter-pivots against you on every Resolve turn (a mirror duel toward total state lockout), or asymmetric puzzle-like campaigns where the AI runs a fixed hidden plan with scripted reactive pivots?
+
+Campaigns. Once the mechanic is set it, I would write a story on the other player(s) (alien(s)?) and their motivation. Think "edge of tomorrow", but on a galactic scale. After each victory/defeat there is a reset (if you lost, it's the human player that wants to "try again", if it's the NPC, then "they reset for a bigger map/scheme, with a smarter strategy"). My current "endgame" is that after each cycle, there would be a residual (you can keep one researched tech etc), and ultimately you develop a ship/tech that can end superposition, delivering that to a collapsed state enemy is the victory condition for the overall game. 
+
+Framing the campaign as a galactic-scale Edge of Tomorrow turns your mechanical ruleset into the story itself. Instead of bolting a narrative onto disconnected skirmish maps, every structural quirk of single-player 4X design now has a diegetic explanation: why the first map is small, why the enemy gets smarter, why losing feels like progress, and why a military victory alone isn't enough to end the war.
+
+The Two-Layer Time Loop: Tactical Scrub vs. Strategic Reset
+You now have two nested loops that reinforce each other without adding UI complexity during a mission:
+
+Loop Layer	Scope	What Resets	What Persists	Narrative Meaning
+Micro-Loop (In-Mission)	Single bounded epoch (0…T 
+max
+​
+ )	Unlocked fleets, shipyards, labs, and routes	Locked observations, negative locks, Ansible wakes	Both sides probing and countering inside one timeline
+Macro-Loop (Campaign)	Across missions / cycles	The entire epoch and galaxy state	Residual tech/blueprints + player knowledge + enemy counter-adaptation	Whichever side loses pulls the emergency reset before total collapse
+The asymmetric reset trigger is the strongest storytelling engine here:
+
+When you lose a cycle: You pull the ripcord. You replay the same scenario (or a slight variant), armed with two Edge of Tomorrow advantages: memory of the alien's hidden traps/Ansible placements from the failed run, and the option to swap your Residual to hard-counter what killed you. Losing stops feeling like a Game Over screen and becomes an intentional reconnaissance run.
+
+When the alien loses a cycle: They pull the ripcord right before total collapse. The next mission isn't a random new sector—it's the same enemy rewinding further back with a wider operational footprint (bigger map, more planets, nastier doctrines) specifically adapted to beat whatever you used to corner them last time.
+
+This also quietly solves the single-player AI problem. Because each cycle is a handcrafted escalation by a recurring antagonist, the AI doesn't need to be a general-purpose grandmaster—it just needs a sharp, memorable Cycle Doctrine (e.g., Cycle 2: aggressive Scout swarms; Cycle 3: hidden Ansible Hubs with Interceptor traps; Cycle 4: ghost-space Dreadnought fake-outs) that forces you to master one new layer of your own mechanics per mission.
+
+Designing the "Residual" System Without Snowballing
+Carrying a researched tech across resets creates a huge tactical hook: starting Cycle 4 with a Scanner Mk III or Interceptor Mk III blueprint already in memory lets you skip early Lab investment, freeing up People and ticks right out of the gate.
+
+Three guardrails keep residuals exciting across an entire campaign without making late missions trivial:
+
+Fixed Residual Slots (Loadout, Not Infinite Accumulation): Instead of keeping every tech permanently, give the player a strict number of Chronal Residual Slots (e.g., 1 slot in Act I, 2 slots in Act II, 3 slots in Act III). Choosing what to smuggle through the reset becomes a pre-mission puzzle: Do I bring Scout Propulsion to map their bigger border faster, or Destroyer Weapons to crack their forward Hubs?
+
+Residual Lock Immunity (or Signature Trade-off): A residual blueprint exists before tick 0, meaning it requires no Lab on the map to justify it. That makes your residual ship doubly dangerous—even if the enemy sees your Mk IV Interceptor on tick 3, they cannot deduce where your Labs are, because no Lab built it.
+
+Enemy Residual Escalation (Mirror Memory): Any tech the alien observed you using before they reset can inform their next cycle's counter-doctrine—or even let them carry a residual counter of their own. Winning a cycle while keeping a trick hidden (or pivoting away from your usual opener) becomes a meta-game layer of its own.
+
+The Finale: Delivering the "Superposition Ender"
+Your endgame victory condition—building an anti-superposition device/ship (call it a Decoherence Anchor or Phase-Lock Warhead) and delivering it to a collapsed-state enemy—ties every single system you've designed into one climactic checkmate.
+
+Why this works so well mechanically:
+
+Why you can't rush it on Cycle 1: Researching the Anchor requires multi-cycle breakthroughs—maybe each victorious cycle lets you lock in one permanent campaign-level Anchor component (forcing you to beat the alien across escalating maps just to finish the blueprint).
+
+Why brute military force isn't enough: Even once you have the Anchor blueprint, launching it at an uncollapsed alien Homeworld fails—the alien either shifts out of the way in ghost space or triggers a macro-reset the moment it sees the warhead coming.
+
+The Ultimate 4D Heist: In the final mission, you have to execute two opposing strategies simultaneously:
+
+Total Exposure (Offense): Use progressive Scanners, Ansible Hubs, and combat traps to pin the enemy's economy, fleets, and Command Core into a 100% collapsed state at tick 
+T
+T—removing their legal ability to reset or pivot.
+
+Total Stealth (The Anchor): Because the Anchor requires massive Raw Materials, People, and Lab time—and carries a Size 4 Signature once built—you must hide its Labs and Shipyard in superposition until the very last possible causal deadline. If an enemy scout spots and transmits the Anchor's construction early, the alien knows what's coming and throws everything at intercepting it.
+
+Everything clicks: progressive scanning, Ansible triangulation, Option-B scout assassinations, Blueprint Lab superposition, and the two-resource economy all converge on that single moment where the warhead arrives at a fully crystallized target.
+
+How are you picturing failure and progression inside a lost cycle—if the player gets beaten on Cycle 3 and resets, should the alien's hidden plan stay mostly deterministic on the retry (so your Edge of Tomorrow memory of their hidden Hubs and fleets lets you outsmart them on attempt #2), or should the alien slightly remix their layout so you can't memorize exact coordinates?
+
+What game engine would be a good match for this style of game? I would largely vibe-code it using agents, with targeted hand optimizations.
+
+For a UI-heavy, deterministic 2D/2.5D space 4X built primarily with coding agents, the two clear standouts are a TypeScript Web Stack (React + PixiJS + Electron) or Godot 4.
+
+Because Ghostwake has zero need for 3D physics or complex animation rigs—its real technical weight is deterministic causal math and a dense "Map of Time" interface—picking a text-first stack that coding agents can compile, inspect, and test in seconds matters far more than traditional game engine features.
+
+Engine Matchup for Agentic Development
+Engine / Stack	Agent Fluency & Loop Speed	Strategy UI & "Map of Time"	Headless Sim Testing	Hand-Optimization Path	Desktop / Steam Shipping
+TypeScript + React + PixiJS + Electron	Best. Massive LLM training corpus; instant HMR; Playwright visual checks	Best. HTML/CSS/SVG excels at timeline sliders, nested tooltips, and overlays	Best. Vitest runs thousands of paradox checks in milliseconds	Pure TS on V8 is already fast; drop in a Rust/WASM module for heavy solvers	Mature via Electron + Steamworks (reliable Steam Overlay)
+Godot 4 (GDScript or C#)	Strong. Plain-text .tscn/.gd files and fast CLI launch	Good. Solid Control nodes, though slower for agents to wire than CSS	Good. Headless CLI runner (or dotnet test if using C#)	Native C# library or GDExtension (C++/Rust) for hot paths	Native builds + GodotSteam; C# cannot export to web
+Rust + Bevy	Mixed. 100% code-first, but fast API churn causes agent hallucinations	Weak. Complex 4X timelines and lockable tooltips are painful in Bevy UI	Best. cargo test + strict compiler catches state bugs early	Native Rust everywhere (zero ceiling)	Native builds; Steamworks crates available
+Unity (C#)	Friction-heavy. Editor-bound loop, slow domain reloads, GUID fragility	Mixed. Agents frequently mix legacy uGUI and UI Toolkit patterns	Good. NUnit via EditMode tests (requires editor/CLI overhead)	Burst/Jobs/native C#	Best-in-class Steam & multi-platform
+Unreal Engine 5	Poor. Binary Blueprints and C++ reflection macros trip up agents	Overkill. UMG/Slate is heavyweight for 2D vector strategy	Slow. Heavy build times stall agentic iteration	Native C++	Native Steam, massive overkill
+The Two Best Choices
+1. Best Overall for Vibe-Coding Velocity: TypeScript + React + PixiJS (+ Electron)
+Ghostwake is roughly 70% information design (timeline scrubbing, translucent ghost layers, Signature Ceiling rings, Ansible deduction circles, causal dependency lines) and 30% pure logic. That is home turf for web tech.
+
+Unmatched UI Iteration: Coding agents write React, Tailwind, and SVG/Canvas layouts at a completely different level of competence than Godot Control trees or Unity UI. Iterating on Old World-style lockable tooltips or Subterfuge-style timeline dials takes minutes instead of hours.
+
+Closed-Loop Agent Verification: Agents can run Vitest to verify your simulation rules after every edit and spin up Playwright to render the star map, scrub the slider, and inspect screenshots for layout bugs.
+
+Instant Playtesting: You get a zero-friction browser URL to share campaign prototypes on itch.io or with playtesters immediately.
+
+Targeted Hand Optimization: For a compact map (8–16 systems × 24 ticks), TypeScript prefix-sum validation runs in microseconds. If your campaign AI's constraint-repair search ever becomes a bottleneck, you can compile a single hot-path Rust solver to WebAssembly without touching the rest of the codebase.
+
+Electron over Tauri for Steam: Tauri is tempting for tiny binaries, but Steam's Shift+Tab overlay still struggles to hook WebView2 natively without custom wgpu swapchain workarounds. Electron (used by plenty of indie Steam hits) handles the Steam Overlay reliably out of the box.
+
+2. Best Traditional Game Engine: Godot 4
+If you want the game to feel unmistakably like a native desktop title from day one—with custom 2D shaders (holographic scan sweeps, ghost-space distortion, bloom), spatial audio, smooth camera zoom, and clean Steam Deck support—Godot 4 is the strongest traditional engine for agents.
+
+Agent-Friendly File Format: Every scene (.tscn), resource (.tres), and script (.gd) is human-readable plain text. Agents can edit them directly and you can review clean Git diffs.
+
+GDScript vs. C# Trade-off:
+
+GDScript has tighter agent fluency and lets you export web prototypes (via the Compatibility renderer).
+
+Godot 4 + C# lets you put your entire temporal engine into a standalone .NET class library—giving you strict static typing, blazing-fast dotnet test loops outside the editor, and easy hand optimization—at the cost of losing Godot web exports.
+
+One Essential Guardrail: Pin a concise AGENTS.md / CLAUDE.md file specifying your exact Godot 4.x version and naming conventions, as agents still occasionally slip into deprecated Godot 3 APIs.
+
+The Architecture Rule That Matters More Than the Engine
+Whichever option you pick, the single biggest failure mode when vibe-coding a deep strategy game is logic/UI coupling—where an agent "fixes" a visual glitch on the timeline slider by mutating simulation state directly, quietly introducing grandfather paradoxes.
+
+Protect the project with a hard Core / Shell split from commit #1:
+
+sim-core/ (Zero Engine Imports, 100% Pure Logic): Holds the galaxy graph, tick state, progressive Signature Ceilings, Corridor Locking, Option-B combat resolution, Shipyard/Lab causal deadlines, and AI doctrines. Takes an initial map seed + array of timestamped commands, outputs an immutable state snapshot for every tick 
+0
+…
+T
+max
+⁡
+0…T 
+max
+​
+ .
+
+Invariant Test Suite (Your Agent's Guardrails): Before building any UI, have your agent write automated property tests that assert your core laws on random timelines:
+
+No Grandfather Paradoxes: Editing unlocked ticks can never invalidate a completed Ansible relay or its locked corridor.
+
+Causal Deadlines: Cumulative Raw Materials and Workforce Slots never dip below locked Shipyard/Lab requirements at any tick.
+
+Bit-for-Bit Determinism: Replaying the same command log always produces the exact same JSON hash.
+
+client/ (Dumb Presentation Shell): Simply renders whatever tick the slider points to, draws the four layers (Locked, Ghost, Signature Ceiling, Dependencies), and dispatches player edits back to sim-core/ for instant legality checks.
+
+With this split, you can even prototype the entire game loop and balance the first three Edge of Tomorrow campaign missions in TypeScript + React + PixiJS—and if you ever decide a year later that you want Godot shaders for a commercial Steam push, porting a cleanly tested, pure-data sim-core is straightforward.
+
+Are you aiming for a crisp, minimalist vector/tactical UI look (closer to Slipways or Subterfuge), or do you picture heavier 2D visual effects, animated ships, and Steam Deck controller support?
+
+Yes, minimalist, Slipways is probably closest I can think of, I see this as cute-but-brainy indie.
+
+That aesthetic locks in the tech choice: TypeScript + React + Tailwind + SVG (with an optional PixiJS upgrade path) wrapped in Vite for instant browser playtesting and Electron when you are ready for Steam.
+
+For a minimalist, Slipways-inspired "cute-but-brainy" indie, skipping a traditional 3D/2D game engine altogether isn't a compromise—it is a massive multiplier for both agentic coding speed and visual clarity.
+
+Why React + SVG Beats Even PixiJS for Your Prototype
+On a compact 8–16 star system map, you will rarely have more than 100–250 visual elements on screen at once. At that scale, rendering the star map directly as interactive SVG inside React gives coding agents superpowers that Canvas/WebGL engines can't match:
+
+Crisp Toy-Box Vector Art: Geometric ship silhouettes (Scout triangles, Interceptor darts, chunky Dreadnought hexagons), rounded planet badges, and clean curved star lanes stay razor-sharp at every zoom level and monitor DPI without managing sprite atlases.
+
+Trivial Hit-Testing & Hover Links: Hovering a locked Destroyer Mk V and lighting up its causal tether back to its Shipyard, Lab deadline, and Ansible deduction ring is just standard React state + SVG <path> elements—zero custom raycasting or scene-graph sync bugs.
+
+Effortless "Ghost vs. Solid" Styling: CSS animations, dashed stroke-dasharray borders, subtle opacity shifts, and tactile spring animations (via Framer Motion or CSS transitions) make the difference between superposed ghosts and crystallized reality instantly readable—and agents write them cleanly on the first try.
+
+Clean Escape Hatch: If you later want soft bloom, twinkling starfields, or hundreds of animated particles, you only swap the star-map <svg> component for a PixiJS canvas while keeping 100% of your sim-core logic, timeline scrubber, and HUD untouched.
+
+Translating Your Mechanics Into a "Cute-but-Brainy" Visual Language
+A playful, minimalist look (Slipways, Mini Metro, Into the Breach) does serious cognitive heavy lifting here. Instead of drowning players in dark sci-fi spreadsheets, every temporal rule becomes a clean geometric signifier:
+
+Ghost vs. Crystallized: Superposed ships and buildings appear as pastel blueprint silhouettes (soft translucent fill + gently marching dashed outlines). The moment an observation crystallizes them during Resolve, they snap into solid, high-contrast ink with a crisp tactile stamp sound effect—physically communicating "this is now bolted to history."
+
+Signature Ceilings (Negative Locks): When an enemy scanner sweeps an empty system, stamp concentric radar-ring pip badges around the star for those ticks (showing e.g. ≤3, ≤2, or a tiny padlock for full Size-1 sterilization). As you scrub the timeline slider, those rings expand and fade tick-by-tick so you can literally see the gaps where a Size-1 Scout can slip underneath.
+
+Ansible Triangulation Rings: When an enemy wake cuts off mid-space at tick 
+t
+t, draw a soft dotted compass ring at the Ansible Hub's reception radius. When two or three wakes overlap, shade the lens where they intersect—turning WWII radio direction-finding into a cozy visual logic puzzle.
+
+Physicalized Labs & Causal Tethers: On the bottom timeline bar, display a clean horizontal swimlane for Raw Materials and Workforce Slots, with locked causal deadlines marked as little anchor pins. Dragging an unlocked Lab or Shipyard smoothly shifts your ghost economy in real time and gently bumps/shakes the exact pin if an edit would violate a downstream locked Destroyer Mk V.
+
+Agent-Ready Repo Layout & First Vertical Slice
+To keep coding agents fast and prevent them from accidentally smuggling simulation bugs into UI components, structure the repo cleanly from day one:
+
+Directory tree
+
+Tree
+
+Code
+
+ghostwake/
+
+Copy path
+
+AGENTS.md
+Hard ruleset invariants & tick-resolution order
+
+Copy path
+
+packages/
+
+Copy path
+
+sim-core/
+Pure TypeScript (zero React/DOM imports)
+
+Copy path
+
+model.ts
+Galaxy graph, Units (Sizes 1–4), Labs, Hubs
+
+Copy path
+
+resolve.ts
+Deterministic tick engine + Corridor/Option-B locks
+
+Copy path
+
+validate.ts
+Causal deadline & Workforce/Material legality checks
+
+Copy path
+
+*.test.ts
+Vitest property tests (paradox & determinism guards)
+
+Copy path
+
+web-client/
+Vite + React + Tailwind + SVG star map & scrubber
+
+Copy path
+
+package.json
+Monorepo workspace scripts (`npm test`, `npm run dev`)
+
+Copy path
+Before building campaigns, Residuals, or full tech trees, have your agent build Vertical Slice 0—a single playable browser sandbox designed to test whether the core temporal toy feels good in the hands:
+
+Map: 6 connected star systems, 12 ticks per epoch, 1 handcrafted AI hidden script (e.g., an AI building a hidden Dreadnought behind a forward Ansible Hub).
+
+Units: Just Scout (Size 1), Scanner (Size 2), Interceptor (Size 2), and Ansible Hub (Size 3).
+
+Core Loop Only: Free timeline scrubbing during Plan → Transmit action button → Resolve button → visible Signature Ceilings, Corridor Locks, and Option-B kill locks.
+
+If catching an AI scout one tick before it beams home—and then scrubbing back to move your hidden fleet—already triggers an "aha!" grin in a bare-bones 6-system SVG prototype, you know the core game is gold before writing a single line of campaign content.
+
+Would you like me to draft a tight AGENTS.md + core technical spec (exact data schema, deterministic tick-resolution order, and the Vitest invariant list) that you can drop straight into a fresh repo to kick off Vertical Slice 0 with your coding agents?

@@ -1,0 +1,259 @@
+:root { color-scheme: light; }
+body { margin: 0; }
+
+.ge-board {
+	--ink: #233a43;
+	--muted: #52666e;
+	--paper: #f9fcfa;
+	--edge: #cbd8d4;
+	--accent: #147268;
+	--focus: #0c7163;
+	--mint: #e1f2e8;
+	min-height: 100dvh;
+	padding: 20px max(18px, calc((100% - 1320px) / 2));
+	box-sizing: border-box;
+	color: var(--ink);
+	background: repeating-linear-gradient(0deg, #edf3f0 0 23px, #e7efec 23px 24px);
+	font: 15px/1.45 'Trebuchet MS', Verdana, sans-serif;
+}
+
+.ge-board *, .ge-board *::before, .ge-board *::after { box-sizing: border-box; }
+.ge-board h1, .ge-board h2, .ge-board h3, .ge-board p { margin: 0; }
+.ge-board h1 { font-size: 26px; line-height: 1.13; }
+.ge-board h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.ge-board h3 { font-size: 14px; margin-block: 10px 5px; }
+.ge-board small { font-size: 12px; color: var(--muted); }
+.ge-board svg { flex-shrink: 0; }
+.ge-kicker, .ge-attempt, .ge-timeline output, .ge-ticks, .ge-resources strong {
+	font-family: 'Cascadia Mono', Consolas, monospace;
+	font-variant-numeric: tabular-nums;
+}
+.ge-kicker { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; overflow-wrap: anywhere; }
+.ge-board button, .ge-board select {
+	min-height: 35px;
+	max-width: 100%;
+	padding: 5px 9px;
+	border: 1px solid var(--edge);
+	border-radius: 5px;
+	background: #fff;
+	color: var(--ink);
+	font: inherit;
+	font-size: 13px;
+	line-height: 1.25;
+}
+.ge-board button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.ge-board button:hover:not(:disabled) { border-color: var(--accent); background: var(--mint); }
+.ge-board button[aria-pressed='true'], .ge-board button[aria-current='step'] { border-color: var(--accent); background: var(--mint); font-weight: 700; }
+.ge-board button:disabled { cursor: not-allowed; background: #eff1ef; color: #5c6a6d; }
+.ge-board :is(button, select, input):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ge-board .ge-primary:not(:disabled) { background: #176859; border-color: #176859; color: white; }
+.ge-board .ge-primary:hover:not(:disabled) { background: #0c514a; }
+.ge-header, .ge-brand, .ge-command, .ge-hint, .ge-panel-title { display: flex; align-items: center; gap: 10px; }
+.ge-header { justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid #a9c1bd; margin-bottom: 14px; }
+.ge-brand-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border: 1px solid #94bdb0; border-radius: 8px; background: #d4e8df; color: #226d64; }
+.ge-command { justify-content: flex-end; flex-wrap: wrap; }
+.ge-attempt { font-size: 12px; color: var(--muted); }
+.ge-outcome { font-weight: 700; font-size: 13px; padding-inline: 8px; border-left: 2px solid #65a38d; }
+.ge-home-lost, .ge-lockout { border-color: #bc6856; color: #8a3d2e; }
+.ge-strike-stopped { color: #12604f; }
+.ge-hint { flex-wrap: wrap; margin-bottom: 12px; padding: 8px 12px; border-left: 3px solid #ad7334; background: #f8eed9; color: #61451e; }
+.ge-hint div { flex: 1; min-width: min(190px, 100%); }
+.ge-hint span { display: block; font-size: 13px; }
+
+.ge-workspace { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(285px, 1fr); grid-template-areas: 'map console' 'evidence console' 'queue console'; gap: 12px; align-items: start; align-content: start; grid-template-rows: auto auto 1fr; }
+.ge-cartography { grid-area: map; min-width: 0; background: var(--paper); border: 1px solid var(--edge); border-radius: 8px; }
+.ge-cartography > .ge-panel-title { padding: 9px 12px; }
+.ge-console { grid-area: console; display: grid; gap: 12px; min-width: 0; }
+.ge-panel { min-width: 0; border-top: 2px solid #9ab8ae; background: var(--paper); padding: 10px 12px 12px; }
+.ge-panel-title { justify-content: space-between; margin-bottom: 7px; }
+.ge-cartography > .ge-panel-title { margin: 0; }
+.ge-panel-title h2 svg, .ge-resources svg { color: var(--accent); }
+.ge-resources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--edge); background: var(--edge); }
+.ge-resources > div { display: grid; min-width: 0; grid-template-columns: auto 1fr; gap: 0 7px; align-items: center; background: var(--paper); padding: 7px 9px; }
+.ge-resources span { font-size: 12px; color: var(--muted); }
+.ge-resources strong { grid-column: 2; font-size: 20px; line-height: 1.2; }
+.ge-site-assets, .ge-muted { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.ge-site-assets strong { color: var(--ink); margin-right: 5px; }
+.ge-board .ge-field { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 9px; margin-block: 8px 4px; font-weight: 700; font-size: 13px; }
+.ge-field select { width: 100%; }
+.ge-board fieldset { border: 0; border-top: 1px solid var(--edge); padding: 4px 0 0; margin: 8px 0 0; min-width: 0; }
+.ge-board legend { padding: 0 6px 0 0; color: var(--muted); font-weight: 700; font-size: 12px; }
+.ge-rows { list-style: none; margin: 0; padding: 0; }
+.ge-options, .ge-facts { display: flex; flex-wrap: wrap; gap: 5px; }
+.ge-options li, .ge-facts li { min-width: 0; }
+.ge-template { display: flex; flex-wrap: wrap; gap: 5px; margin-block: 4px; }
+.ge-builds > li, .ge-jobs > li { padding-block: 5px; border-bottom: 1px solid var(--edge); }
+.ge-builds small { display: block; margin-top: 3px; }
+.ge-chronicle { grid-area: evidence; }
+.ge-queue { grid-area: queue; }
+.ge-queue-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; margin-block: 4px; }
+.ge-queue-row > button:first-child { justify-content: flex-start; }
+.ge-queue-row strong { font-family: Consolas, monospace; color: var(--accent); }
+.ge-fact-detail, .ge-echo-list { margin-top: 10px; padding: 8px 10px; border-left: 3px solid #6cae9a; background: #edf6f0; }
+.ge-fact-detail p { margin-block: 3px; font-size: 13px; }
+.ge-fact-detail li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; padding: 5px; }
+.ge-fact-detail .ge-active-sample { background: #d6ede1; }
+.ge-echo-list { border-left-style: dotted; border-left-color: #8b689e; background: #f4eff7; }
+.ge-echo-list small { display: block; }
+.ge-issue { font-size: 12px; border-left: 2px solid #b47c43; padding: 4px 7px; background: #fff5e3; margin-block: 4px; overflow-wrap: anywhere; }
+.ge-issue button { display: flex; margin-top: 4px; }
+
+.ge-map { display: block; width: 100%; height: auto; background: #142832; }
+.ge-map-code { fill: #94b7bc; font: 11px 'Cascadia Mono', Consolas, monospace; }
+.ge-lane, .ge-lane-exit { stroke: #67848f; stroke-width: 1.5; }
+.ge-chart-enter { animation: chart-fade-in 250ms ease-out both; }
+.ge-chart-exit { animation: chart-fade-out 250ms ease-out both; }
+@keyframes chart-fade-in { from { opacity:0; } to { opacity:1; } }
+@keyframes chart-fade-out { from { opacity:1; } to { opacity:0; } }
+.ge-route, .ge-wake { fill: none; stroke: #8cdec1; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 6; }
+.ge-wake { stroke: #ffdc95; stroke-width: 4; stroke-dasharray: 1 7; }
+.ge-site, .ge-map-fact { cursor: pointer; outline: none; }
+.ge-site-hit { fill: transparent; }
+.ge-orbit { stroke: #72909a; stroke-width: 1; fill: #192e3a; }
+.ge-site:hover .ge-orbit, .ge-site:focus-visible .ge-orbit { stroke: #f6dc9b; stroke-width: 3; }
+.ge-site[aria-pressed='true'] .ge-orbit { stroke: #f6dc9b; stroke-width: 2; stroke-dasharray: 3 3; }
+.ge-planet-body { transition:transform .18s ease, opacity .18s ease; }
+.ge-site[data-move-target=true] .ge-planet-body { transform:scale(1.18); }
+.ge-site[data-move-target=true] .ge-orbit { stroke:#ffdf99; stroke-width:3; }
+.ge-site[data-move-target=false] .ge-planet-body { opacity:.45; }
+.ge-planet-body[data-uncharted=true] { opacity:.38; }
+.ge-uncharted { fill:#fff; font-size:19px; font-weight:700; paint-order:stroke; stroke:#142832; stroke-width:3px; }
+.ge-site-name { fill: #f4f7f4; text-anchor: middle; font-size: 18px; font-weight: 700; }
+.ge-glyph { color: #a5e4da; stroke: currentColor; stroke-width: 1.5; fill: #28545e; }
+.ge-glyph-selected { color: #fff0b9; fill: #7c5c42; }
+.ge-echo-mark { fill: #263640; stroke: #cfb3de; stroke-width: 1.5; }
+.ge-echo-mark circle { stroke-dasharray: 1.5 2; }
+.ge-map-fact { stroke: #ffdc95; stroke-width: 1.7; }
+.ge-contact { color: #ffdc95; fill: #514636; }
+.ge-map-fact:hover circle, .ge-map-fact:focus-visible circle { stroke: white; stroke-width: 3; }
+.ge-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; background: #203842; color: #edf6f3; font-size: 12px; }
+.ge-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.ge-legend i { width: 16px; border-top: 2px dashed #8cdec1; }
+.ge-legend .ge-line-wake { border-top: 2px dotted #ffdc95; }
+.ge-legend .ge-line-echo { width: 11px; height: 11px; border: 2px dotted #cfb3de; border-radius: 50%; }
+.ge-timeline { padding: 9px 12px 12px; }
+.ge-timeline output { color: var(--muted); font-size: 13px; }
+.ge-scrub { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; align-items: center; gap: 8px; }
+.ge-scrub input { width: 100%; margin: 0; min-height: 32px; accent-color: var(--accent); }
+.ge-ticks { display: grid; grid-template-columns: repeat(19, minmax(0, 1fr)); gap: 3px; list-style: none; margin: 6px 0 0; padding: 0; }
+.ge-ticks button { width: 100%; min-height: 34px; padding: 1px; display: grid; grid-template-rows: 16px 9px; gap: 0; justify-items: center; font: inherit; font-size: 12px; }
+.ge-ticks span { color: #806329; font-size: 9px; }
+
+@media (max-width: 850px) {
+	.ge-workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'map' 'console' 'evidence' 'queue'; grid-template-rows: auto; }
+	.ge-console { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+	.ge-resources { grid-column: 1 / -1; }
+}
+@media (max-width: 550px) {
+	.ge-board { padding: 10px; }
+	.ge-header { align-items: flex-start; flex-direction: column; gap: 8px; }
+	.ge-command { justify-content: flex-start; gap: 6px; }
+	.ge-board h1 { font-size: 23px; }
+	.ge-console { grid-template-columns: minmax(0, 1fr); }
+	.ge-board button, .ge-board select { min-height: 40px; }
+	.ge-ticks { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+	.ge-site-name { font-size: 23px; }
+	.ge-site-hit { r: 42px; }
+}
+
+.operations { display:grid; grid-template-columns:minmax(0, 2.4fr) minmax(245px, .85fr); gap:20px; align-items:start; }
+.flight-board,.mission-log { min-width:0; }
+.mission-log { display:grid; gap:16px; }
+.ge-board[data-tour] { padding-bottom:190px; }
+.ge-board[data-tour='0'] .briefing,
+.ge-board[data-tour='1'] .map-wrap,
+.ge-board[data-tour='2'] .time-deck { position:relative; z-index:20; outline:2px solid #76e6bc; background:var(--paper, #f5f8f6); box-shadow:0 0 0 150vmax #08181bba; scroll-margin-bottom:175px; }
+.ge-board[data-tour='2'] .transport .ge-primary { outline:2px solid #279577; outline-offset:2px; }
+.ge-walkthrough { position:fixed; z-index:21; inset:auto 12px max(12px, env(safe-area-inset-bottom)); width:min(390px, calc(100% - 24px)); margin-inline:auto; padding:14px; border:1px solid #467e71; border-radius:6px; background:#f5f8f6; box-shadow:0 8px 28px #08181b55; }
+.ge-walkthrough h2 { margin-block:4px; }
+.ge-walkthrough #tour-copy { font-size:14px; }
+.ge-tour-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin-top:10px; }
+.briefing { border-top:3px solid #467e71; padding:12px 2px; }
+.briefing[data-debrief=true] { border-color:#b65d56; }
+.briefing h2 { font-size:19px; margin:5px 0 9px; }
+.mission-transmission { margin:10px 0; padding:4px 0 4px 12px; border-inline-start:3px solid #467e71; font-size:14px; }
+.briefing > p:not(.ge-kicker) { font-size:14px; }
+.objectives { list-style:none; padding:0; margin:15px 0; }
+.objectives li { display:grid; grid-template-columns:18px 1fr auto; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--edge); font-size:13px; }
+.objectives li svg { color:var(--accent); }
+.objectives li:first-child { border-top:1px solid var(--edge); }
+.objectives strong { color:#22705b; }
+.ge-board .failure-action { color:#9b2829; border-color:#b65d56; background:#fff0ee; animation:failure-pulse 1.4s ease-in-out infinite; }
+.objectives .failure-action { min-height:25px; padding:2px 7px; font-size:12px; }
+@keyframes failure-pulse { 50% { background:#ffc0b8; border-color:#a63530; } }
+.field-tip { border-left:2px solid #b38845; padding:5px 10px; color:#69512e; }
+.time-deck { padding:12px 14px 8px; background:#fbfdfa; border-top:2px solid #477d73; }
+.time-head,.transport,.chart-caption,.chart-caption span,.mode-switch,.chip-inspect { display:flex; align-items:center; gap:8px; }
+.time-head,.chart-caption { justify-content:space-between; }
+.time-head h2 { font-size:18px; margin:0; }
+.transport { gap:4px; }
+.transport button { min-width:34px; }
+.transport .ge-primary { min-width:93px; margin-left:4px; }
+.time-scroll { overflow-x:auto; margin-top:6px; scrollbar-width:thin; }
+.time-rail { position:relative; }
+.grooves,.command-track { display:flex; }
+.grooves span,.command-slot { flex:0 0 48px; }
+.grooves { cursor:ew-resize; touch-action:none; }
+.grooves span { display:grid; place-items:center; height:34px; font:14px/1.5 Consolas,monospace; color:#657b73; position:relative; }
+.grooves span:not(:last-child)::after { content:''; position:absolute; top:5px; right:0; bottom:0; width:1px; background:#789285; }
+.grooves span[data-active=true] { color:#084e46; font-weight:bold; background:#ddede3; box-shadow:inset 0 -2px #126859; }
+.grooves span[data-drop=true],.command-slot[data-drop=true] { background:#d9eee2; }
+.ruler-input { position:absolute; left:0; top:0; width:1px; height:1px; margin:0; opacity:0; pointer-events:none; }
+.time-rail:focus-within .grooves span[data-active=true] { outline:1px dotted var(--focus); outline-offset:-1px; }
+.command-track { min-height:30px; padding-left:24px; }
+.command-slot { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; padding:3px 0; }
+.command-slot::before { content:''; position:absolute; top:0; left:50%; height:3px; border-left:1px solid #789285; }
+.ge-board .command-chip { height:25px; min-height:25px; width:31px; padding:0; background:#e6f4ed; color:#236b5e; border-color:#b4cfc1; cursor:grab; touch-action:none; }
+.ge-board .command-chip[data-locked=true],.rail-lock { color:#a6332c; border-color:#cf958a; }
+.flight-icon { width:22px; height:20px; position:relative; display:grid; place-items:center; }
+.flight-icon svg:last-child { position:absolute; right:-1px; bottom:0; background:#e6f4ed; }
+.chip-inspect { flex-wrap:wrap; padding-top:7px; border-top:1px solid var(--edge); font-size:12px; }
+.chip-inspect input { width:48px; padding:4px; color:var(--ink); border:1px solid var(--edge); border-radius:3px; font:inherit; }
+.chart-caption { background:#213b45; color:#deeee9; padding:7px 12px; font:12px Consolas,monospace; }
+.map-wrap { position:relative; background:#142832; }
+.ge-map { aspect-ratio:670/428; }
+.ge-piece { transition:transform .38s cubic-bezier(.3,.1,.2,1); touch-action:none; cursor:grab; outline:none; }
+.ge-piece:active { cursor:grabbing; }
+.piece-base { fill:#234952; stroke:#729a97; stroke-width:1; }
+.ge-piece:focus-visible .piece-base,.ge-glyph-selected .piece-base { stroke:#ffdf99; stroke-width:2; }
+.ge-piece[data-locked=true],.enemy-piece,.ge-map .ge-contact { color:#ff9887; fill:#6c353a; }
+.enemy-piece[data-last-known=true] { opacity:.45; }
+.ge-piece[data-locked=true] .piece-base { stroke:#ff9887; fill:#62353c; }
+.enemy-lock-in { pointer-events:none; animation:enemy-lock-in .95s cubic-bezier(.2,.68,.32,1) both; }
+@keyframes enemy-lock-in {
+	from { transform:scale(5); opacity:0; }
+	to { transform:scale(1); opacity:1; }
+}
+.ship-stats { pointer-events:none; }
+.ship-stats rect { fill:#182f39; stroke:#8eada8; }
+.ship-stats text { font:12px 'Trebuchet MS',sans-serif; fill:#e3f4ee; }
+.ship-stats text:first-of-type { font-weight:bold; fill:#fff3cf; }
+.piece-badge { color:#ffe59d; stroke:currentColor; fill:#233c45; pointer-events:none; }
+.map-callout { pointer-events:none; }
+.map-callout rect { fill:#fff2d1; stroke:#9c7548; }
+.map-callout text { font:bold 12px 'Trebuchet MS',sans-serif; fill:#694327; }
+.piece-menu { position:absolute; z-index:2; left:12px; bottom:10px; min-width:200px; max-width:calc(100% - 24px); display:grid; gap:6px; padding:10px; border:1px solid #a5bfb4; border-radius:5px; background:#f9fcf7; box-shadow:0 3px 12px #14283245; }
+.piece-menu .ge-panel-title { margin:0; }
+.piece-menu .ge-panel-title button { margin-left:auto; }
+.piece-menu .mode-switch button { flex:1; }
+.scan-modes { display:grid; gap:3px; }
+.ge-board .scan-modes button { display:grid; grid-template-columns:1fr auto; gap:2px 12px; text-align:left; padding:5px 9px; }
+.scan-modes button span { grid-column:1 / -1; font-size:12px; }
+.scan-modes small { color:var(--accent); }
+.ge-board .habitat-completion { justify-content:flex-start; color:var(--accent); text-align:left; }
+.site-build-option { display:grid; gap:4px; }
+.site-build-option small { color:var(--muted); }
+.command-hover { display:grid; }
+.command-hover button:disabled { pointer-events:none; }
+[data-command-highlight=true] { animation:command-pulse .85s ease-in-out infinite; }
+[data-command-highlight=true] .piece-base,[data-command-highlight=true] .ge-orbit { stroke:#ffdf99; stroke-width:3; }
+@keyframes command-pulse { 50% { transform:scale(1.28); } }
+.flight-notice { padding:8px 12px; background:#faead8; color:#733e2a; }
+.resolve-dialog { width:min(365px,90vw); padding:20px; border:1px solid #84aa9a; border-radius:7px; color:var(--ink); background:#fbfdfa; }
+.resolve-dialog::backdrop { background:#0e252c77; }
+.resolve-dialog h2 { margin:5px 0 10px; font-size:20px; }
+.resolve-dialog > div { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+@media (max-width:800px) { .operations { grid-template-columns:1fr; gap:12px; } .mission-log { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); } .briefing { grid-row:span 2; } }
+@media (max-width:550px) { .mission-log { grid-template-columns:1fr; } .briefing { grid-row:auto; } .piece-menu { position:static; width:100%; max-width:none; border-radius:0; } .ge-header { flex-direction:row; align-items:center; } .ge-command { justify-content:flex-end; } .ge-command .ge-attempt { display:none; } .time-deck { padding:8px; } .time-head small { display:none; } .operations { gap:6px; } }
+@media (prefers-reduced-motion:reduce) { .ge-piece,.ge-planet-body { transition:none; } .enemy-lock-in,.ge-board .failure-action,[data-command-highlight=true],.ge-chart-enter,.ge-chart-exit { animation:none; } .ge-chart-exit { display:none; } }
+

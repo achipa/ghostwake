@@ -1,0 +1,49 @@
+import { createRoot } from 'react-dom/client';
+import type { Asset, Disclosure, PlanIssue, SessionCommand, SessionPort } from '@ghostwake/sim-core/client';
+import { App } from '../src/App';
+import { slotKey, slotOf } from '../src/presentation';
+import { shellState } from './redacted-shell';
+
+const recon = shellState.view.initial.ownAssets.find((asset) => asset.id === 'recon')!;
+const receiver = shellState.view.initial.ownAssets.find((asset) => asset.id === 'home-hub')!;
+const yard: Asset = { id: 'disclosed-yard', faction: 'ai', assetClass: 'Shipyard', site: 'Anvil' };
+const capture = { tick: 18, site: 'Home', attacker: { id: 'disclosed-attacker', faction: 'ai', assetClass: 'Dreadnought' } } as const;
+const upload: Disclosure = { kind: 'delivery', id: 'upload', delivery: { tick: 10, carrier: recon, endpoint: 'Fork', receiver,
+  path: [{ site: 'Home', tick: 0 }, { site: 'Anvil', tick: 8 }, { site: 'Fork', tick: 10 }],
+  samples: [{ site: 'Anvil', tick: 8, minimumSignature: 3, detected: [yard], observer: recon }],
+} };
+const blocked: PlanIssue = { code: 'locked-fact', tick: 8, slot: { kind: 'action', tick: 8, unitId: recon.id }, factId: upload.id, message: 'This edit would erase the delivered sample.' };
+const mode = new URLSearchParams(location.search).get('mode');
+let state = mode === 'evidence' ? { ...shellState, tick: 8, view: { ...shellState.view, facts: [upload] }, preview: {
+  ...shellState.preview, frames: shellState.preview.frames.map((frame) => frame.tick !== 8 ? frame : { ...frame, units: frame.units.map((unit) => ({ ...unit, actions: unit.actions.map((option) => option.value.kind === 'Move' ? { ...option, issue: blocked } : option) })) }),
+} } : shellState;
+const commands: SessionCommand[] = [];
+Object.assign(window, { boardCommands: commands });
+const listeners = new Set<() => void>();
+const session: SessionPort = {
+  getState: () => state,
+  subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  dispatch(command) {
+    commands.push(command);
+    switch (command.kind) {
+      case 'scrub': state = { ...state, tick: command.tick }; break;
+      case 'edit-draft': {
+        const slots = new Map(state.draft.map((order) => [slotKey(slotOf(order)), order]));
+        for (const edit of command.edits) {
+          if (edit.kind === 'upsert') slots.set(slotKey(slotOf(edit.order)), edit.order);
+          else slots.delete(slotKey(edit.slot));
+        }
+        state = { ...state, draft: [...slots.values()] };
+        break;
+      }
+      case 'resolve': state = { ...state, tick: 18, view: { ...state.view, outcome: { kind: 'home-lost', tick: 18 }, facts: [{ ...capture, kind: 'capture', id: 'capture' }] } }; break;
+      case 'reset': state = { ...shellState, attempt: state.attempt + 1, view: { ...shellState.view, echo: { capture, yardSightings: mode === 'evidence' ? [{ tick: 8, asset: yard }] : [] } } }; break;
+      case 'apply-template': return { ok: false, state, issues: [{ code: 'invalid-template', message: 'Template rejected by the component fixture.', tick: null, slot: null, factId: null }] };
+      case 'plan': state = { ...state, draft: command.draft }; break;
+    }
+    listeners.forEach((listener) => listener());
+    return { ok: true, state };
+  },
+};
+
+createRoot(document.getElementById('root')!).render(<App session={session}/>);

@@ -1,0 +1,239 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import type { Asset, AssetClass, Disclosure, FactionView, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
+import { chartAt, isHull } from '@ghostwake/sim-core/client';
+import { classNameOf, entityName, factName, mapLabel } from './presentation';
+import { pinned } from './Timeline';
+import { Crosshair, Navigation } from 'lucide-react';
+
+const positions: Readonly<Record<string, readonly [number, number]>> = {
+  Home: [89, 210], Fork: [245, 210], Glass: [401, 106], Reed: [401, 310], Anvil: [578, 86], Loom: [578, 332],
+};
+
+function planet(site: SiteId): ReactNode {
+  switch (site) {
+    case 'Home': return <><circle r="23" fill="#70cfad"/><path d="M-21-8Q-7-18 0-10T21-5L21 5Q7 1 4 10T-16 15L-22 6Z" fill="#347e8c"/><path d="M-10-19Q-15-5-9 8M3-21Q-1-11 1-4" stroke="#c2f2bb" fill="none" opacity=".65"/></>;
+    case 'Fork': return <><ellipse rx="24" ry="8" transform="rotate(-24)" fill="none" stroke="#ebc98d" strokeWidth="2"/><circle r="14" fill="#d7a374"/><path d="M-20 11Q1 13 20-11M-13 2L12-4" stroke="#ffdfa1" fill="none" strokeWidth="2"/></>;
+    case 'Glass': return <><path d="M-20 4-9-18 11-15 20 0 9 17-10 19Z" fill="#8ed7eb"/><path d="M-9-18 0 1 11-15M0 1-10 19M0 1 9 17M0 1 20 0M0 1-20 4" stroke="#43798e" fill="none"/><path d="M-9-18 0 1-20 4Z" fill="#c4f5ef"/></>;
+    case 'Reed': return <><circle r="18" fill="#a8c77c"/><path d="M-15-7Q-3-2 1 15M-6-16Q4-5 4 14M12-12Q7 0 7 12" fill="none" stroke="#547555" strokeWidth="2.5"/><circle cx="14" cy="-17" r="3" fill="#f4dbaa"/></>;
+    case 'Anvil': return <><path d="M-20-9-6-21 13-18 22-4 16 14-3 20-19 8Z" fill="#dc8879"/><path d="M-19 8-6 1 1-12 13-18M-6 1 4 9 16 14M4 9 16-4 22-4" stroke="#844f61" fill="none" strokeWidth="2"/><circle cx="-8" cy="-10" r="3" fill="#f3bd9b"/></>;
+    case 'Loom': return <><circle r="16" fill="#baa8d5"/><path d="M-25 3Q-17-8 6-7T25 0Q15 11-7 10T-25 3Z" fill="none" stroke="#d9c7ed" strokeWidth="2" transform="rotate(24)"/><path d="M-10-9Q1-14 10-5M-3 5Q4 3 11 7" stroke="#78678f" fill="none"/></>;
+    default: return <circle r="17" fill="#80abba"/>;
+  }
+}
+
+export function AssetGlyph({ assetClass }: { readonly assetClass: AssetClass }) {
+  switch (assetClass) {
+    case 'Shipyard': return <path d="M-8-6H-3V-2H3V-6H8V6H3V2H-3V6H-8Z"/>;
+    case 'AnsibleHub': return <><path d="M0-8 7 0 0 8-7 0Z"/><circle r="2" fill="currentColor" stroke="none"/></>;
+    case 'Habitat': return <path d="M-9 6V2a9 9 0 0 1 18 0v4ZM-3 6V1H3V6M0-7V-10"/>;
+    case 'Scanner': return <><path d="M-8 5 0-7 8 5 0 2Z"/><path d="M-5-3Q0-9 5-3" fill="none"/></>;
+    case 'Interceptor': return <path d="M0-9 9 7 3 4 0 7-3 4-9 7Z"/>;
+    case 'Dreadnought': return <path d="M-7-4-3-8H3L7-4 9 6H-9Z"/>;
+    default: return <path d="M0-8 8 6 0 3-8 6Z"/>;
+  }
+}
+
+function activate(event: KeyboardEvent<SVGGElement>, callback: () => void) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    callback();
+  }
+}
+
+interface MapProps {
+  readonly view: FactionView;
+  readonly tick: Tick;
+  readonly ownAssets: readonly Asset[];
+  readonly draft: readonly Order[];
+  readonly selectedSite: SiteId | undefined;
+  readonly selectedUnit: string | undefined;
+  readonly selectedFact: string | undefined;
+  readonly highlightedOrder?: Order | null;
+  readonly onSite: (site: SiteId) => void;
+  readonly onFact: (fact: Disclosure, tick?: Tick, site?: SiteId) => void;
+  readonly onAsset?: (asset: Asset) => void;
+  readonly onMove?: (asset: Asset, target: SiteId) => void;
+  readonly editable?: boolean;
+  readonly engaged?: ReadonlySet<string>;
+  readonly producing?: ReadonlySet<string>;
+  readonly callout?: { site: string; label: string } | undefined;
+}
+
+export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUnit, selectedFact, highlightedOrder, onSite, onFact, onAsset, onMove, editable, engaged, producing, callout }: MapProps) {
+  const gridId = useId();
+  const svg = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ asset: Asset; x: number; y: number } | null>(null);
+  const ignoreClick = useRef(false);
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const animated = useRef(new Set<string>());
+  const [hover, setHover] = useState<{id: string; label: string; assetClass: AssetClass; x: number; y: number; tick: Tick} | null>(null);
+  const { sites, edges, explored } = chartAt(view.rules, view.facts, tick);
+  const previousChart = useRef({ sites, edges });
+  const [leaving, setLeaving] = useState<typeof previousChart.current | null>(null);
+  const edgeKey = (edge: readonly SiteId[]) => JSON.stringify(edge);
+  useLayoutEffect(() => {
+    const previous = previousChart.current;
+    const currentEdges = new Set(edges.map(edgeKey));
+    if (previous.sites.length === sites.length && previous.sites.every((site) => sites.includes(site)) &&
+      previous.edges.length === edges.length && previous.edges.every((edge) => currentEdges.has(edgeKey(edge)))) return;
+    previousChart.current = { sites, edges };
+    const exits = { sites: previous.sites.filter((site) => !sites.includes(site)), edges: previous.edges.filter((edge) => !currentEdges.has(edgeKey(edge))) };
+    if ((exits.sites.length || exits.edges.length) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setLeaving(exits);
+  });
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => setLeaving(null),250);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
+  const point = (site: SiteId) => positions[site] ?? [90 + (sites.indexOf(site) % 4) * 155, 100 + Math.floor(sites.indexOf(site) / 4) * 150] as const;
+  const polyline = (path: readonly { readonly site: SiteId }[]) => path.map(({ site }) => point(site).join(',')).join(' ');
+  const isWake = (fact: Disclosure): fact is Extract<Disclosure, { kind: 'wake' | 'delivery' }> => fact.kind === 'wake' || fact.kind === 'delivery';
+  const selected = ownAssets.find((asset) => asset.id === selectedUnit);
+  const moving = editable ? (pointer ? drag.current?.asset : selected && isHull(selected) ? selected : undefined) : undefined;
+  const neighbors = (origin: SiteId) => edges.flatMap(([left,right]) => left === origin ? [right] : right === origin ? [left] : []);
+  const chartedPath = (path: readonly { readonly site: SiteId }[]) => path.every(({ site }, index) => sites.includes(site)
+    && (index === 0 || path[index - 1]!.site === site || neighbors(path[index - 1]!.site).includes(site)));
+  const destinations = moving ? new Set(neighbors(moving.site)) : null;
+  const highlightAsset = highlightedOrder?.kind === 'Build' ? (highlightedOrder.source.kind === 'yard' ? highlightedOrder.source.yardId : undefined) : highlightedOrder?.unitId;
+  const highlightSite = highlightedOrder?.kind === 'Build' && highlightedOrder.source.kind === 'independent' ? highlightedOrder.source.site : undefined;
+  const route = selected ? [{ site: selected.site }, ...draft.flatMap((order) => order.kind === 'Move' && order.unitId === selectedUnit && order.tick > tick ? [order] : []).sort((first, second) => first.tick - second.tick)] : [];
+  const evidence = view.facts.flatMap<{ fact: Disclosure; site: SiteId; label: string; shape: 'lock' | 'wake' }>((fact) => {
+    if (fact.kind === 'delivery') {
+      const { delivery } = fact;
+      return [
+        ...(delivery.tick === tick ? [{ fact, site: delivery.endpoint, label: factName(fact), shape: 'lock' as const }] : []),
+        ...delivery.samples.filter((sample) => sample.tick === tick).map((sample) => ({ fact, site: sample.site, label: `Sample at ${sample.site}, map ${sample.tick+1}`, shape: 'lock' as const })),
+      ];
+    }
+    if (fact.tick !== tick) return [];
+    if (fact.kind === 'arrival') return [];
+    return [{ fact, site: fact.kind === 'wake' ? fact.endpoint : fact.site, label: factName(fact), shape: fact.kind === 'wake' ? 'wake' : 'lock' }];
+  });
+  const contacts = new Map<string, { asset: Pick<Asset,'id' | 'assetClass' | 'faction'>; site: SiteId; seenAt: Tick }>();
+  const recordContact = (asset: Pick<Asset,'id' | 'assetClass' | 'faction'>, site: SiteId, seenAt: Tick) => {
+    if (!sites.includes(site) || asset.faction === view.faction || (contacts.get(asset.id)?.seenAt ?? -Infinity) > seenAt) return;
+    contacts.set(asset.id,{asset,site,seenAt});
+  };
+  const destroyed = new Set<string>();
+  for (const fact of view.facts) {
+    if (fact.kind === 'delivery') {
+      for (const sample of fact.delivery.samples) if (sample.tick <= tick) {
+        for (const asset of sample.detected) recordContact(asset,sample.site,sample.tick);
+      }
+    } else if (fact.kind === 'wake') {
+      for (const step of fact.path) if (step.tick === tick) recordContact(fact.carrier,step.site,tick);
+    } else if (fact.kind === 'kill') {
+      if (fact.tick < tick || (fact.tick === tick && fact.victim.assetClass === 'Shipyard')) destroyed.add(fact.victim.id);
+      if (fact.tick === tick) {
+        recordContact(fact.killer,fact.site,tick);
+        recordContact(fact.victim,fact.site,tick);
+      }
+    } else if (fact.kind !== 'chart' && fact.tick === tick) recordContact(fact.attacker,fact.site,tick);
+  }
+  for (const victim of destroyed) contacts.delete(victim);
+
+  const structure = (asset: Asset) => !isHull(asset);
+  const statTarget = (asset: Pick<Asset,'id' | 'assetClass'>, label: string, x: number, y: number) => {
+    if (!isHull(asset)) return {};
+    const {attack,defense,armor} = view.rules.classes[asset.assetClass];
+    const show = () => setHover({id:asset.id,label,assetClass:asset.assetClass,x,y,tick});
+    const hide = () => setHover((previous) => previous?.id === asset.id ? null : previous);
+    return {'aria-description':`${attack} attack, ${defense} defense, ${armor} armor`,onPointerEnter:show,onPointerLeave:hide,onFocus:show,onBlur:hide};
+  };
+  const assetPosition = (asset: Asset) => {
+    const siblings = ownAssets.filter((other) => other.site === asset.site && structure(asset) === structure(other));
+    const [x,y] = point(asset.site);
+    return [x + (siblings.findIndex((other) => other.id === asset.id) - (siblings.length - 1) / 2) * 32, y + (structure(asset) ? 70 : -44)] as const;
+  };
+  const coordinates = (x: number, y: number) => {
+    const matrix = svg.current?.getScreenCTM();
+    return matrix ? new DOMPoint(x,y).matrixTransform(matrix.inverse()) : null;
+  };
+  const lane = ([start,end]: readonly [SiteId,SiteId], exiting = false) => {
+    const [startX,startY] = point(start), [endX,endY] = point(end);
+    return <line key={edgeKey([start,end])} x1={startX} y1={startY} x2={endX} y2={endY} className={exiting ? 'ge-lane-exit' : 'ge-lane ge-chart-enter'}/>;
+  };
+  return <svg ref={svg} className="ge-map" viewBox="0 0 670 428" role="group" aria-label="Star map">
+    <defs><pattern id={gridId} width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#243b47" strokeWidth=".6"/><circle cx="0" cy="0" r="1" fill="#42606a"/></pattern></defs>
+    <rect width="670" height="416" fill="#142832"/><rect width="670" height="416" fill={`url(#${gridId})`}/>
+    <path d="M22 48V23H47M623 23H648V48M22 368V393H47M623 393H648V368" fill="none" stroke="#55727b"/>
+    <text x="33" y="39" className="ge-map-code">SYSTEM CHART / {String(tick).padStart(2, '0')}</text>
+    {leaving && <g aria-hidden="true" className="ge-chart-exit" pointerEvents="none">
+      {leaving.edges.filter((edge) => !edges.some((current) => edgeKey(current) === edgeKey(edge))).map((edge) => lane(edge,true))}
+      {leaving.sites.filter((site) => !sites.includes(site)).map((site) => {
+        const [x,y] = point(site);
+        return <g key={site} transform={`translate(${x} ${y})`}><circle r="30" className="ge-orbit"/>{planet(site)}
+          <text textAnchor="middle" y="48" className="ge-site-name">{site}</text></g>;
+      })}
+    </g>}
+    <g aria-hidden="true">{edges.map((edge) => lane(edge))}
+    {route.length > 1 && chartedPath(route) && <polyline points={polyline(route)} className="ge-route"/>}
+    {view.facts.filter(isWake).filter((fact) => fact.id === selectedFact || (fact.kind === 'delivery' ? fact.delivery.tick : fact.tick) === tick).map((fact) => {
+      const path = fact.kind === 'delivery' ? fact.delivery.path : fact.path;
+      return chartedPath(path) && <polyline key={fact.id} points={polyline(path)} className="ge-wake"/>;
+    })}</g>
+    {sites.map((site) => {
+      const [x, y] = point(site);
+      const echoes = view.echo?.yardSightings.filter((sighting) => sighting.asset.site === site) ?? [];
+      const capture = view.echo?.capture?.site === site ? view.echo.capture : null;
+      return <g key={site} transform={`translate(${x} ${y})`}>
+        <g role="button" tabIndex={0} aria-label={`Select ${site}`} aria-pressed={selectedSite === site} data-move-target={destinations?.has(site)} onClick={() => onSite(site)} onKeyDown={(event) => activate(event, () => onSite(site))} className="ge-site ge-chart-enter">
+          <circle r="35" className="ge-site-hit"/><g className="ge-planet-body" data-uncharted={!explored.has(site)}><g data-command-highlight={highlightSite === site}><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
+          {!explored.has(site) && <text className="ge-uncharted" textAnchor="middle" y="6" aria-label="System uncharted"><title>System uncharted</title>?</text>}
+          <text textAnchor="middle" y="48" className="ge-site-name">{site}</text>
+        </g>
+        {echoes.length > 0 && <g transform="translate(-36 -20)" role="img" aria-label={echoes.map((sighting) => `Last cycle: yard sighted here, map ${sighting.tick+1}.`).join(' ')} className="ge-echo-mark"><title>{echoes.map((sighting) => `Last cycle: yard sighted here, map ${sighting.tick+1}.`).join(' ')}</title><circle r="8"/><path d="M-3-2H3V3H-3Z"/></g>}
+        {capture && <g transform="translate(-36 20)" role="img" aria-label={`Last cycle: ${site} captured, map ${capture.tick+1}.`} className="ge-echo-mark"><title>Last cycle: {site} captured, map {capture.tick+1}.</title><circle r="8"/><path d="M-3 4V-4H4L2-1H-3" fill="none"/></g>}
+        {evidence.filter((marker) => marker.site === site).map(({ fact, label, shape }, index) => <g key={`${fact.id}-${index}`} transform={`translate(${37 + (index % 2) * 25} ${-22 + Math.floor(index / 2) * 25})`} role="button" tabIndex={0} aria-label={`${label} on map`} onClick={() => onFact(fact, tick, site)} onKeyDown={(event) => activate(event, () => onFact(fact, tick, site))} className="ge-map-fact"><title>{label}</title><circle r="12" fill="#142832"/><path d={shape === 'lock' ? 'M-5-1H5V6H-5ZM-3-1V-4Q0-8 3-4V-1' : 'M0-6 6 0 0 6-6 0Z'} fill="none"/></g>)}
+      </g>;
+    })}
+    {ownAssets.filter((asset) => sites.includes(asset.site)).map((asset) => {
+      const [x,y] = assetPosition(asset);
+      const label = `${entityName(asset.id)} (${classNameOf(asset.assetClass)}) at ${asset.site}`;
+      return <g key={asset.id} className={`ge-piece ge-glyph${selectedUnit === asset.id ? ' ge-glyph-selected' : ''}`} style={{transform:`translate(${x}px, ${y}px)`}}
+        data-asset={asset.id} data-site={asset.site} data-locked={pinned(asset.id,tick,view.facts)} role="button" aria-label={label} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,entityName(asset.id),x,y)}
+        onClick={() => { if (!ignoreClick.current) onAsset?.(asset); ignoreClick.current = false; }} onKeyDown={(event) => activate(event,() => onAsset?.(asset))}
+        onPointerDown={(event) => { ignoreClick.current = false; if (!editable || structure(asset) || event.button !== 0) return;
+          drag.current = {asset,x:event.clientX,y:event.clientY}; event.currentTarget.setPointerCapture(event.pointerId); }}
+        onPointerMove={(event) => { if (drag.current?.asset.id !== asset.id || Math.hypot(event.clientX-drag.current.x,event.clientY-drag.current.y) < 4) return;
+          ignoreClick.current = true; setHover(null); setPointer(coordinates(event.clientX,event.clientY)); }}
+        onPointerCancel={() => { drag.current = null; setPointer(null); }}
+        onPointerUp={(event) => { if (!drag.current || drag.current.asset.id !== asset.id) return;
+          if (Math.hypot(event.clientX-drag.current.x,event.clientY-drag.current.y) > 4) {
+            ignoreClick.current = true; const drop = coordinates(event.clientX,event.clientY);
+            const target = drop && sites.find((site) => { const [px,py] = point(site); return Math.hypot(px-drop.x,py-drop.y) <= 45; });
+            if (target && neighbors(asset.site).includes(target)) onMove?.(asset,target);
+          } drag.current = null; setPointer(null); }}>
+        <title>{label}</title><g data-command-highlight={highlightAsset === asset.id}><circle r="15" className="piece-base"/><AssetGlyph assetClass={asset.assetClass}/></g>
+        {engaged?.has(asset.id) && <Crosshair x={4} y={-16} width={13} height={13} className="piece-badge" aria-label="Engage mode"/>}
+        {producing?.has(asset.id) && <Navigation x={5} y={-16} width={14} height={14} className="piece-badge" aria-label="Building a ship"/>}
+      </g>;
+    })}
+    {[...contacts.values()].map(({asset,site,seenAt},index,entries) => {
+        const inRow = entries.slice(0,index).filter((other) => other.site === site && isHull(other.asset) === isHull(asset)).length;
+        const [siteX,siteY] = point(site), x = siteX+35+(inRow % 2)*29, y = siteY+(isHull(asset) ? -44 : 70)-Math.floor(inRow/2)*29;
+        const name = classNameOf(asset.assetClass);
+        const lastKnown = seenAt < tick;
+        const arrivalOnly = view.facts.some((fact) => fact.kind === 'arrival' && fact.tick === tick && fact.attacker.id === asset.id) && !pinned(asset.id,tick,view.facts);
+        const label = lastKnown ? `Last known ${name} at ${site}, ${mapLabel(seenAt)}` : `${arrivalOnly ? '' : 'Locked '}${name} at ${site}`;
+        return <g key={asset.id} role="img" aria-label={label} data-last-known={lastKnown} className="ge-glyph enemy-piece" transform={`translate(${x} ${y})`}
+          tabIndex={isHull(asset) ? 0 : undefined} {...statTarget(asset,lastKnown ? `Last known ${name}` : name,x,y)}>
+          <title>{label}</title>
+          <circle r="13" fill="transparent" stroke="none"/>
+          <g className={!lastKnown && isHull(asset) && !animated.current.has(asset.id) ? 'enemy-lock-in' : undefined} onAnimationEnd={() => animated.current.add(asset.id)}><AssetGlyph assetClass={asset.assetClass}/></g>
+        </g>;
+      })}
+    {pointer && drag.current && <g pointerEvents="none" aria-hidden="true" transform={`translate(${pointer.x} ${pointer.y}) scale(1.3)`} className="ge-glyph ge-glyph-selected ge-drag-ship"><circle r="15" className="piece-base"/><AssetGlyph assetClass={drag.current.asset.assetClass}/></g>}
+    {callout && sites.includes(callout.site) && <g className="map-callout" role="status" transform={`translate(${Math.max(90,Math.min(580,point(callout.site)[0]))} ${point(callout.site)[1]-68})`}><rect x="-80" y="-15" width="160" height="24" rx="3"/><text textAnchor="middle" y="2">{callout.label}</text></g>}
+    {hover && hover.tick === tick && !pointer && (() => {
+      const {attack,defense,armor} = view.rules.classes[hover.assetClass];
+      const x = hover.x > 480 ? hover.x-155 : hover.x+16;
+      const y = Math.min(360,Math.max(4,hover.y-20));
+      return <g className="ship-stats" aria-hidden="true" transform={`translate(${x} ${y})`}>
+        <rect width="139" height="60" rx="4"/><text x="9" y="16">{hover.label}</text>
+        <text x="9" y="34">Attack {attack} · Defense {defense}</text><text x="9" y="51">Armor {armor}</text>
+      </g>;
+    })()}
+  </svg>;
+}

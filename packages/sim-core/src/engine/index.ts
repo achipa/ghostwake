@@ -1,0 +1,278 @@
+import type { ResolveEpoch } from '../contracts.js';
+import { isHull, scanThresholds, workforceCapacity } from '../model.js';
+import type {
+  Action, Asset, BuildOrder, EngineEvent, EntityId, Faction, JobState, Order, OrderIssue, OrderSlot, PathStep,
+  Sample, SiteId, Snapshot, Tick,
+} from '../model.js';
+import { byId, bySite, compare, factions, identity, resolveCombat } from './combat.js';
+
+const slotsFor = (order: Order): OrderSlot => order.kind === 'Build' ? { kind: 'build', outputId: order.outputId }
+  : { kind: order.kind === 'Stance' ? 'stance' : 'action', tick: order.tick, unitId: order.unitId };
+
+export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lockedDeliveries = [] }) => {
+  const assets = new Map(setup.initialAssets.map(asset => [asset.id, { ...asset }]));
+  const materials = { player: setup.resources.player.initialMaterials, ai: setup.resources.ai.initialMaterials };
+  const jobs = { player: new Map<EntityId, JobState>(), ai: new Map<EntityId, JobState>() };
+  const buildSites = new Map<EntityId, SiteId>();
+  const reservedIds = new Set(assets.keys());
+  const paths = new Map<EntityId, PathStep[]>();
+  const buffers = new Map<EntityId, Sample[]>();
+  const yardSightings = { player: new Map<string, Tick>(), ai: new Map<string, Tick>() };
+  const yardKey = (id: EntityId, site: SiteId) => JSON.stringify([id,site]);
+  const rememberYards = (faction: Faction, samples: readonly Sample[]) => {
+    if (!setup.raidUsesSurveyIntel) return;
+    for (const sample of samples) for (const contact of sample.detected) {
+      if (contact.assetClass !== 'Shipyard') continue;
+      const key = yardKey(contact.id,sample.site);
+      yardSightings[faction].set(key,Math.min(sample.tick,yardSightings[faction].get(key) ?? Infinity));
+    }
+  };
+  for (const delivery of lockedDeliveries) rememberYards(delivery.carrier.faction,delivery.samples);
+  const dwell = new Map<EntityId, number>();
+  const edges = new Map<SiteId, Set<SiteId>>();
+  for (const [first, second] of setup.edges) {
+    for (const [from, to] of [[first, second], [second, first]] as const) {
+      const adjacent = edges.get(from) ?? new Set<SiteId>();
+      adjacent.add(to);
+      edges.set(from, adjacent);
+    }
+  }
+  const inRange = (start: SiteId, end: SiteId): boolean => {
+    const visited = new Set([start]);
+    let frontier = [start];
+    for (let hops = 0; hops <= setup.hubRangeHops && frontier.length; hops++) {
+      if (frontier.includes(end)) return true;
+      const next: SiteId[] = [];
+      for (const site of frontier) for (const neighbor of edges.get(site) ?? []) {
+        if (visited.has(neighbor)) continue;
+        visited.add(neighbor);
+        next.push(neighbor);
+      }
+      frontier = next;
+    }
+    return false;
+  };
+  const snapshots: Snapshot[] = [];
+  const events: EngineEvent[] = [];
+  const orderIssues: OrderIssue[] = [];
+  const issue = (faction: Faction, order: Order, code: OrderIssue['code']) => {
+    orderIssues.push({ faction, slot: slotsFor(order), tick: order.tick, code });
+  };
+  const scheduled = { player: new Map<Tick, Order[]>(), ai: new Map<Tick, Order[]>() };
+  for (const faction of factions) {
+    const seen = new Set<string>();
+    for (const order of orders[faction]) {
+      if (!Number.isInteger(order.tick) || order.tick <= setup.setupTick || order.tick > setup.lastTick) {
+        issue(faction, order, 'invalid-tick');
+        continue;
+      }
+      const slot = JSON.stringify(slotsFor(order));
+      if (seen.has(slot)) {
+        issue(faction, order, 'duplicate-slot');
+        continue;
+      }
+      seen.add(slot);
+      const atTick = scheduled[faction].get(order.tick) ?? [];
+      atTick.push(order);
+      scheduled[faction].set(order.tick, atTick);
+    }
+  }
+  const sortedAssets = () => [...assets.values()].sort(byId);
+  const sortedJobs = (faction: Faction) => [...jobs[faction].values()].sort((left, right) => compare(left.order.outputId, right.order.outputId));
+  const capacity = (faction: Faction) => workforceCapacity(setup.resources[faction].workforcePerTick, assets.values(), faction);
+  const frame = (faction: Faction, workforceUsed: number) => ({ materials: materials[faction], workforceUsed, workforceTotal: capacity(faction) });
+  const snapshot = (tick: Tick, workforce: Readonly<Record<Faction, number>>): Snapshot => ({
+    tick, assets: sortedAssets(),
+    economy: { player: frame('player', workforce.player), ai: frame('ai', workforce.ai) },
+    jobs: { player: sortedJobs('player'), ai: sortedJobs('ai') },
+  });
+  const buildSite = (order: BuildOrder) => order.source.kind === 'independent' ? order.source.site : assets.get(order.source.yardId)?.site;
+  const compareJobs = (left: BuildOrder, right: BuildOrder) => compare(
+    buildSites.get(left.outputId) ?? buildSite(left) ?? '', buildSites.get(right.outputId) ?? buildSite(right) ?? '',
+  ) || compare(left.outputId, right.outputId);
+  const activeJobs = () => factions.flatMap(faction => sortedJobs(faction).filter(job => job.status === 'active').map(job => ({ faction, job })));
+  const recordJob = (kind: 'job-started' | 'job-completed' | 'job-cancelled', tick: Tick, faction: Faction, job: JobState) => {
+    jobs[faction].set(job.order.outputId, job);
+    events.push({ kind, tick, faction, job });
+  };
+  const recordPositions = (tick: Tick) => {
+    for (const asset of assets.values()) if (isHull(asset)) {
+      const path = paths.get(asset.id) ?? [];
+      path.push({ tick, site: asset.site });
+      paths.set(asset.id, path);
+    }
+  };
+  const stats = (asset: Asset) => setup.classes[asset.assetClass];
+  recordPositions(setup.setupTick);
+  snapshots.push(snapshot(setup.setupTick, { player: 0, ai: 0 }));
+
+  const engaged = new Set<EntityId>();
+  const engageOnSpawn = (asset: Asset) => {
+    if (setup.automaticEngage && isHull(asset) && stats(asset).attack > 0) engaged.add(asset.id);
+  };
+  for (const asset of assets.values()) engageOnSpawn(asset);
+  for (let tick = setup.setupTick + 1; tick <= setup.lastTick; tick++) {
+    const workforce = { player: 0, ai: 0 };
+    const active = activeJobs().sort((left, right) => compareJobs(left.job.order, right.job.order));
+    for (const { faction, job } of active) {
+      const { order } = job;
+      if (job.completionTick === tick) {
+        const site = buildSites.get(order.outputId)!;
+        const asset = { id: order.outputId, assetClass: order.assetClass, faction, site };
+        assets.set(asset.id, asset);
+        engageOnSpawn(asset);
+        recordJob('job-completed', tick, faction, { ...job, status: 'completed' });
+      } else {
+        workforce[faction] += setup.jobs[order.assetClass]!.workforce;
+      }
+    }
+    const current = factions.flatMap(faction => (scheduled[faction].get(tick) ?? []).map(order => ({ faction, order })));
+    const starts = current.flatMap(({ faction, order }) => order.kind === 'Build' ? [{ faction, order }] : []);
+    const occupied = new Set(active.flatMap(({ job }) => job.completionTick > tick && job.order.source.kind === 'yard' ? [job.order.source.yardId] : []));
+    for (const faction of factions) materials[faction] += setup.resources[faction].incomeByTick[tick] ?? 0;
+    for (const { faction, order } of starts.sort((left, right) => compareJobs(left.order, right.order))) {
+      const rule = setup.jobs[order.assetClass];
+      const source = order.source;
+      const yard = source.kind === 'yard' ? assets.get(source.yardId) : undefined;
+      const site = buildSite(order);
+      const validSource = rule && (source.kind === 'yard'
+        ? 'yard' in rule && rule.yard === source.yardId && yard?.assetClass === 'Shipyard' && yard.faction === faction
+        : 'independent' in rule && rule.sites.includes(source.site));
+      if (!rule || !validSource || site === undefined || !rule.startTicks.includes(tick) || reservedIds.has(order.outputId)) {
+        issue(faction, order, 'illegal-job');
+      } else if (source.kind === 'yard' && occupied.has(source.yardId)) {
+        issue(faction, order, 'yard-occupied');
+      } else if (materials[faction] < rule.materials) {
+        issue(faction, order, 'materials');
+      } else if (workforce[faction] + rule.workforce > capacity(faction)) {
+        issue(faction, order, 'workforce');
+      } else {
+        materials[faction] -= rule.materials;
+        workforce[faction] += rule.workforce;
+        buildSites.set(order.outputId, site);
+        reservedIds.add(order.outputId);
+        if (source.kind === 'yard') occupied.add(source.yardId);
+        recordJob('job-started', tick, faction, { order, completionTick: tick + rule.duration, status: 'active' });
+      }
+    }
+
+    if (!setup.persistentStances) engaged.clear();
+    const actions = new Map<EntityId, Action>();
+    for (const { faction, order } of current) {
+      if (order.kind === 'Build') continue;
+      const asset = assets.get(order.unitId);
+      if (!asset || asset.faction !== faction) continue;
+      if (!isHull(asset)) {
+        if (order.kind !== 'Wait') issue(faction, order, 'invalid-action');
+      } else if (order.kind === 'Stance') {
+        if (order.stance === 'Engage' && stats(asset).attack > 0) engaged.add(asset.id);
+        else engaged.delete(asset.id);
+      } else {
+        actions.set(asset.id, order);
+      }
+    }
+    const moves: Extract<EngineEvent, { kind: 'move' }>[] = [];
+    for (const asset of sortedAssets()) {
+      const action = actions.get(asset.id);
+      if (action?.kind !== 'Move') continue;
+      if (!edges.get(asset.site)?.has(action.site)) {
+        issue(asset.faction, { ...action, tick, unitId: asset.id }, 'invalid-move');
+        continue;
+      }
+      assets.set(asset.id, { ...asset, site: action.site });
+      moves.push({ kind: 'move', tick, unit: identity(asset), from: asset.site, to: action.site });
+    }
+    events.push(...moves.sort((left, right) => compare(left.to, right.to) || byId(left.unit, right.unit)));
+    recordPositions(tick);
+
+    const localAssets = sortedAssets().sort(bySite);
+    const sensors = new Map<EntityId, { sample: Sample; engage: boolean; raid: boolean }>();
+    for (const asset of localAssets) {
+      if (!isHull(asset)) continue;
+      const action = actions.get(asset.id);
+      const raid = action?.kind === 'Raid';
+      if (raid && setup.automaticEngage && stats(asset).attack > 0) engaged.add(asset.id);
+      const engage = engaged.has(asset.id);
+      if (raid && !engage) issue(asset.faction, { kind: 'Raid', tick, unitId: asset.id }, 'invalid-action');
+      if (asset.assetClass === 'Dreadnought' && asset.site === setup.dreadnoughtAssaultSite && engage &&
+        moves.some((move) => move.unit.id === asset.id)) {
+        const detected = localAssets.filter((target) => target.site === asset.site && target.faction !== asset.faction && target.assetClass === 'Interceptor').map(identity);
+        sensors.set(asset.id, { sample: { tick, observer: identity(asset), site: asset.site, minimumSignature: 2, detected }, engage, raid: false });
+      }
+      if (action?.kind !== 'Scan' && !(raid && engage)) {
+        dwell.delete(asset.id);
+        continue;
+      }
+      const thresholds = scanThresholds(setup, asset.assetClass);
+      const depth = Math.min((dwell.get(asset.id) ?? 0) + 1, thresholds.length);
+      const minimumSignature = thresholds[depth - 1];
+      if (minimumSignature === undefined) continue;
+      dwell.set(asset.id, depth);
+      const detected = localAssets.filter(target => target.site === asset.site && target.faction !== asset.faction
+        && stats(target).signature >= minimumSignature).map(identity);
+      const sample: Sample = { tick, observer: identity(asset), site: asset.site, minimumSignature, detected };
+      const buffer = buffers.get(asset.id) ?? [];
+      buffer.push(sample);
+      buffers.set(asset.id, buffer);
+      sensors.set(asset.id, { sample, engage, raid });
+      events.push({ kind: 'sample', ...sample });
+    }
+
+    const { combat, kills } = resolveCombat(tick, localAssets, sensors, asset => setup.classes[asset.assetClass],
+      (faction,yard) => (yardSightings[faction].get(yardKey(yard.id,yard.site)) ?? Infinity) < tick);
+    events.push(...combat, ...kills);
+    for (const { victim } of kills) {
+      assets.delete(victim.id);
+      buffers.delete(victim.id);
+      paths.delete(victim.id);
+      dwell.delete(victim.id);
+    }
+    for (const { faction, job } of activeJobs().sort((left, right) => compareJobs(left.job.order, right.job.order))) {
+      const { source } = job.order;
+      if (source.kind === 'yard' && !assets.has(source.yardId)) recordJob('job-cancelled', tick, faction, { ...job, status: 'cancelled' });
+    }
+
+    for (const carrier of localAssets) {
+      const action = actions.get(carrier.id);
+      if (action?.kind !== 'Transmit' || !assets.has(carrier.id)) continue;
+      const receiver = assets.get(action.receiverId);
+      if (!receiver || receiver.faction !== carrier.faction || receiver.assetClass !== 'AnsibleHub' || !inRange(carrier.site, receiver.site)) {
+        issue(carrier.faction, { ...action, tick, unitId: carrier.id }, 'invalid-receiver');
+        continue;
+      }
+      const samples = buffers.get(carrier.id);
+      if (!samples?.length) continue;
+      events.push({ kind: 'delivery', tick, carrier: identity(carrier), endpoint: carrier.site, receiver, path: paths.get(carrier.id)!.slice(), samples });
+      rememberYards(carrier.faction,samples);
+      buffers.delete(carrier.id);
+    }
+
+    const home = setup.explorationHome;
+    if (home) for (const move of moves) {
+      if (move.unit.faction !== 'player' || move.to !== home || !assets.has(move.unit.id)) continue;
+      const path = paths.get(move.unit.id)!.slice(0, -1);
+      let departure = path.length;
+      while (departure > 0 && path[departure - 1]!.site !== home) departure--;
+      const visits = new Map<SiteId, PathStep>();
+      const firstAwayTick = path[departure]?.tick ?? tick;
+      for (const event of events) {
+        if (event.kind === 'sample' && event.observer.id === move.unit.id && event.tick >= firstAwayTick && !visits.has(event.site)) {
+          visits.set(event.site, {site:event.site,tick:event.tick});
+        }
+      }
+      for (const visit of visits.values()) {
+        const chartEdges = setup.edges.filter((edge) => edge.includes(visit.site));
+        events.push({ kind: 'chart', tick, site: home, carrier: move.unit, visit, edges: chartEdges });
+      }
+    }
+
+    const settled = snapshot(tick, workforce);
+    snapshots.push(settled);
+    const terminal = evaluateTerminal?.({ snapshots: snapshots.slice(), events: events.slice() }, settled);
+    if (terminal) {
+      if (terminal.kind === 'home-lost') events.push({ kind: 'capture', ...terminal.capture });
+      return { snapshots, events, orderIssues, outcome: { kind: terminal.kind, tick } };
+    }
+  }
+  return { snapshots, events, orderIssues, outcome: { kind: 'plan', tick: setup.lastTick } };
+};
