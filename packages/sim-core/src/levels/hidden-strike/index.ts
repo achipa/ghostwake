@@ -5,16 +5,14 @@ import { createAlternativeSearch, orderSlot } from './decisions.js';
 import { createVariants, expandReplay } from './fixture.js';
 
 const labels: Record<OrderSetName, string> = {
-  opening: 'No recon', 'short-recon': 'Short recon', 'detour-recon': 'Detour recon', 'late-recon': 'Late recon',
-  undefended: 'Clear deployment', 'hold-home': 'Hold Home', 'paired-home': 'Paired Home defense',
-  'raid-12': 'Raid at tick 12', 'early-raid': 'Raid at tick 7', 'raid-decoy': 'Raid Reed with reserve',
-  'raid-14': 'Raid at tick 14', 'build-one': 'Build defender', 'build-two': 'Build reserve',
+  opening: 'No recon', 'short-recon': 'Survey and upload', unescorted: 'Unescorted survey',
+  undefended: 'Leave Home undefended', escort: 'Escort the survey', 'hold-home': 'Escort and hold Home',
+  raid: 'Escort, then raid', 'early-raid': 'Raid before upload', 'build-one': 'Build Destroyer',
 };
 
 export const createHiddenStrike: CreateHiddenStrike = (scenario, replays) => {
   const variants = createVariants(scenario);
   const variantIds = [...scenario.selector.orderedSeeds];
-  const middleByVariant = new Map(scenario.variants.map(({ id, site }) => [id, scenario.branches[site][0]]));
   const strikeSites = Object.keys(scenario.branches) as StrikeSite[];
   const expand: ReturnType<CreateHiddenStrike>['expandReplayDraft'] = (names, site, recon) =>
     expandReplay(scenario, replays, names, site, recon);
@@ -41,9 +39,13 @@ export const createHiddenStrike: CreateHiddenStrike = (scenario, replays) => {
     ...(scenario.conventions.movementCooldowns !== undefined && {movementCooldowns:scenario.conventions.movementCooldowns}),
     ...(scenario.conventions.minimumVolleyDamage !== undefined && {minimumVolleyDamage:scenario.conventions.minimumVolleyDamage}),
     hubRangeHops: scenario.conventions.hubRangeHops, classes: scenario.classes, economy: scenario.resources.player,
-    jobs: { Interceptor: scenario.jobs.Interceptor, AnsibleHub: scenario.jobs.AnsibleHub },
+    arrivalCombat: scenario.conventions.arrivalCombat ?? false,
+    automaticEngage: scenario.conventions.automaticEngage ?? false,
+    persistentStances: scenario.conventions.persistentStances ?? false,
+    jobs: { Destroyer: scenario.jobs.Destroyer, AnsibleHub: scenario.jobs.AnsibleHub },
     buildOutputIds: {
-      Interceptor: scenario.decisionWindows.production.interceptorIds,
+      Destroyer: scenario.decisionWindows.production.destroyerIds,
+      Interceptor: [],
       AnsibleHub: [scenario.decisionWindows.production.hubId],
       Habitat: [],
       Scanner: [],
@@ -54,27 +56,21 @@ export const createHiddenStrike: CreateHiddenStrike = (scenario, replays) => {
     new Set(choices.flatMap((names) => expand(names, strikeSites[0]!).map(orderSlot)));
   const reconSlots = slotsFor(reconChoices);
   const deploymentSlots = slotsFor(deploymentChoices);
-  const defaultBuilds = expand(['build-one', 'build-two'], strikeSites[0]!).filter((order) => order.kind === 'Build');
 
   return {
     publicRules, baselineSeed: scenario.selector.baselineAttemptInput, variantIds,
     getVariant: (id) => variants.get(id) ?? null,
     expandReplayDraft: expand,
-    selectVariant({ seed, compatibleIds, priorAiFacts }) {
+    selectVariant({ seed, compatibleIds }) {
       if (variantIds.length === 0) return null;
-      const threatened = new Set(priorAiFacts.flatMap((fact) => fact.kind === 'kill' &&
-        [fact.killer, fact.victim].some((asset) => asset.faction === 'player' && asset.assetClass === 'Interceptor')
-        ? [fact.site] : []));
       const first = ((seed % variantIds.length) + variantIds.length) % variantIds.length;
-      let fallback = null;
       for (let offset = 0; offset < variantIds.length; offset++) {
         const id = variantIds[(first + offset) % variantIds.length]!;
         const variant = variants.get(id);
         if (!variant || !compatibleIds.includes(id)) continue;
-        if (!threatened.has(middleByVariant.get(id)!)) return variant;
-        fallback ??= variant;
+        return variant;
       }
-      return fallback;
+      return null;
     },
     applyTemplate(_view, draft, selection) {
       const template = templates.find(({ id }) => id === selection.id);
@@ -89,10 +85,6 @@ export const createHiddenStrike: CreateHiddenStrike = (scenario, replays) => {
       const orders = expand(names, site ?? strikeSites[0]!);
       const replaces = reconChoices.some((choice) => choice === names) ? reconSlots : deploymentSlots;
       const result: Order[] = draft.filter((order) => !replaces.has(orderSlot(order)));
-      for (const build of defaultBuilds) {
-        if (orders.some((order) => order.kind !== 'Build' && order.unitId === build.outputId)
-          && !result.some((order) => orderSlot(order) === orderSlot(build))) result.push(build);
-      }
       return { ok: true, draft: [...result, ...orders] };
     },
     pruneVariants: (ids, acceptedDraft, ledger, replay, check) => ids.filter((id) => {

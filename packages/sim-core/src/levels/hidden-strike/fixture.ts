@@ -5,7 +5,7 @@ import type {
 } from '../../model.js';
 
 const isBuild = (tuple: OrderTuple): tuple is BuildTuple =>
-  tuple[1] === 'Interceptor' || tuple[1] === 'AnsibleHub' || tuple[1] === 'Dreadnought';
+  tuple[1] === 'Destroyer' || tuple[1] === 'AnsibleHub' || tuple[1] === 'Dreadnought';
 
 function decodeOrder(tuple: OrderTuple, branch?: readonly [string, string]): Order {
   if (isBuild(tuple)) {
@@ -31,7 +31,7 @@ function decodeOrder(tuple: OrderTuple, branch?: readonly [string, string]): Ord
 
 export function expandReplay(
   scenario: ScenarioFixture, replays: ReplayFixtures, names: ReplayDraft, site: StrikeSite,
-  recon?: 'short-recon' | 'detour-recon',
+  recon?: 'short-recon' | 'unescorted',
 ): Draft {
   return names.flatMap((name) => {
     const orderSet = name === '$recon' ? recon : name;
@@ -46,7 +46,8 @@ function assets(tuples: readonly UnitTuple[], faction: Faction): Asset[] {
 
 export function createVariants(scenario: ScenarioFixture): ReadonlyMap<string, VariantPlan> {
   const { setupTick, lastTick, edges, classes, jobs, resources } = scenario;
-  const { hubRangeHops, scanMinimumByDwell, passiveScanning, movementCooldowns, minimumVolleyDamage } = scenario.conventions;
+  const { hubRangeHops, scanMinimumByDwell, passiveScanning, movementCooldowns, minimumVolleyDamage,
+    arrivalCombat, automaticEngage, persistentStances, raidUsesSurveyIntel } = scenario.conventions;
   const strikeBuilds = scenario.aiCommonBuilds.map((tuple) => decodeOrder(tuple));
   const strikeBuild = scenario.aiCommonBuilds.find((tuple) => tuple[1] === 'Dreadnought');
   if (!strikeBuild) throw new Error('Hidden Strike requires an authored Dreadnought build');
@@ -56,7 +57,7 @@ export function createVariants(scenario: ScenarioFixture): ReadonlyMap<string, V
   function evaluateTerminal(trace: EpochTrace, settled: Snapshot): PhysicalTerminal | null {
     const strike = settled.assets.find((asset) => asset.id === strikeId && asset.faction === 'ai');
     if (strike?.site === 'Home' && !settled.assets.some((asset) =>
-      asset.faction === 'player' && asset.assetClass === 'Interceptor' && asset.site === 'Home')) {
+      asset.faction === 'player' && asset.assetClass === 'Destroyer' && asset.site === 'Home')) {
       const { id, faction, assetClass, site } = strike;
       return { kind: 'home-lost', capture: { tick: settled.tick, attacker: { id, faction, assetClass }, site } };
     }
@@ -73,6 +74,10 @@ export function createVariants(scenario: ScenarioFixture): ReadonlyMap<string, V
       ...(passiveScanning !== undefined && {passiveScanning}),
       ...(movementCooldowns !== undefined && {movementCooldowns}),
       ...(minimumVolleyDamage !== undefined && {minimumVolleyDamage}),
+      ...(arrivalCombat !== undefined && {arrivalCombat}),
+      ...(automaticEngage !== undefined && {automaticEngage}),
+      ...(persistentStances !== undefined && {persistentStances}),
+      ...(raidUsesSurveyIntel !== undefined && {raidUsesSurveyIntel}),
       initialAssets: [
         ...assets(scenario.initial.player, 'player'), ...assets(scenario.initial.aiCommon, 'ai'),
         ...assets(variant.initial, 'ai'),

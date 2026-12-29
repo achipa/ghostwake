@@ -8,8 +8,8 @@ import { App } from './App';
 
 const base = createHiddenStrike(scenario as unknown as ScenarioFixture, replays as unknown as ReplayFixtures);
 const retryEntropy = crypto.getRandomValues(new Uint32Array(1))[0]!;
-function startMission(stage: 1 | 2 | 3, continueFrom?: SessionPort) {
-  const level = stage === 3 ? firstContact(base,true,!!continueFrom) : tutorialLevel(base,stage,!continueFrom);
+function startMission(stage: 1 | 2, continueFrom?: SessionPort) {
+  const level = stage === 2 ? firstContact(base) : tutorialLevel(base);
   const session = createSession({
     level,
     continueFrom,
@@ -27,7 +27,7 @@ function Campaign() {
   const [restart, setRestart] = useState(0);
   const [mission,setMission] = useState(() => {
     const requested = new URLSearchParams(location.search).get('mission');
-    return startMission(requested === '3' ? 3 : requested === '2' ? 2 : 1);
+    return startMission(requested === '2' || requested === '3' ? 2 : 1);
   });
   return <App key={`${mission.stage}:${restart}`} session={mission.session} stage={mission.stage}
     onResetCampaign={() => {
@@ -37,7 +37,7 @@ function Campaign() {
       setMission(startMission(1));
       setRestart((previous) => previous + 1);
     }}
-    onNextMission={mission.stage === 3 ? undefined : () => setMission(startMission(mission.stage === 1 ? 2 : 3,mission.session))}/>;
+    onNextMission={mission.stage === 2 ? undefined : () => setMission(startMission(2,mission.session))}/>;
 }
 
 createRoot(document.getElementById('root')!).render(<Campaign />);

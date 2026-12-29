@@ -1,4 +1,5 @@
 import type { PlanIssue, SessionResult, SessionState } from '../client.js';
+import { isPlayerBuildClass } from '../client.js';
 import type { CreateSession, DecisionInput, HistoryLedger, VariantPlan } from '../contracts.js';
 import type { AttemptSeed, Draft, EpochResult, Order, OrderSlot, VariantId } from '../model.js';
 import { isHull } from '../model.js';
@@ -20,15 +21,15 @@ const replay = (variant: VariantPlan, player: Draft, lastTick: number, ledger: H
   lockedDeliveries: ledger.locks.flatMap((lock) => lock.kind === 'delivery' ? [lock.delivery] : []),
 });
 
-function replayConflictIssues(view: SessionState['view']): readonly PlanIssue[] {
+function replayConflictIssues(view: SessionState['view'], missingLockIds: readonly string[]): readonly PlanIssue[] {
   const issues = view.facts.flatMap((fact): PlanIssue[] => {
-    if (fact.kind === 'capture') return [];
+    if (!missingLockIds.includes(fact.id) || fact.kind === 'capture' || fact.kind === 'arrival') return [];
     const message = fact.kind === 'delivery' ? 'The replay must preserve this upload, its route, and all delivered sightings.'
       : fact.kind === 'chart' ? 'The replay must preserve this charted visit and the return to Home.'
-        : fact.kind === 'kill' ? 'The replay must preserve this disclosed kill.' : 'The replay must preserve this disclosed wake.';
+        : fact.kind === 'kill' ? `The ${fact.victim.assetClass}'s destruction at ${fact.site} on tick ${fact.tick} is locked.` : 'The replay must preserve this disclosed wake.';
     return [{ code: 'locked-fact', message, tick: fact.kind === 'delivery' ? fact.delivery.tick : fact.tick, slot: null, factId: fact.id }];
   });
-  return [{ code: 'locked-fact', message: 'This replay could not preserve established history.', tick: null, slot: null, factId: null }, ...issues];
+  return issues.length ? issues : [{ code: 'locked-fact', message: 'This replay could not preserve established history.', tick: null, slot: null, factId: null }];
 }
 
 export const createSession: CreateSession = ({ level, initialSeed, seedForReset, continueFrom }) => {
@@ -110,13 +111,11 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset,
   const extend = (view: SessionState['view'], tick: number) => view.rules.openEnded && tick > view.rules.lastTick
     ? { ...view, rules: { ...view.rules, lastTick: tick } } : view;
   const replayEnd = (variant: VariantPlan, draft: Draft) => level.publicRules.openEnded
-    ? Math.max(variant.setup.lastTick+checkpoint, ...draft.map((order) => order.tick + (order.kind === 'Build' ? variant.setup.jobs[order.assetClass]?.duration ?? 0 : 0))) : variant.setup.lastTick;
+    ? Math.max(variant.setup.lastTick+checkpoint, ...draft.map((order) => order.tick + (order.kind === 'Build' ? variant.setup.jobs[order.assetClass]?.duration ?? 0 : 0))) : variant.setup.lastTick+checkpoint;
   const plan = (replacement: Draft, requireLegal = false): SessionResult => {
     const draft = immutableCopy(replacement);
     const view = extend(cycle.state.view, Math.max(1, ...draft.map((order) => {
-      if (order.kind !== 'Build' || !(
-        order.assetClass === 'Interceptor' || order.assetClass === 'Scanner'
-        || order.assetClass === 'AnsibleHub' || order.assetClass === 'Habitat')) return order.tick + 1;
+      if (order.kind !== 'Build' || !isPlayerBuildClass(order.assetClass)) return order.tick + 1;
       return order.tick + (cycle.state.view.rules.jobs[order.assetClass]?.duration ?? 1);
     })));
     if (history && (pastDraft.some((order) => !draft.some((entry) => JSON.stringify(entry) === JSON.stringify(order)))
@@ -127,9 +126,18 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset,
     const locked = preview.issues.filter((issue) => requireLegal || issue.code === 'locked-fact');
     if (locked.length) return reject(locked);
     if (requireLegal && cycle.ledger.locks.length) {
-      const variant = select(cycle.seed, cycle.ids, cycle.ledger);
-      const trial = replayFromCheckpoint(variant, draft, Math.max(replayEnd(variant, draft), ...view.facts.map((fact) => fact.kind === 'delivery' ? fact.delivery.tick : fact.tick)), cycle.ledger);
-      if (!replaySatisfiesLocks(cycle.ledger, trial).ok) return reject(replayConflictIssues(view));
+      // Planning may reject only conflicts that do not depend on the current hidden variant.
+      const evidenceEnd = Math.max(checkpoint, ...view.facts.map((fact) => fact.kind === 'delivery' ? fact.delivery.tick : fact.tick));
+      let commonConflicts: readonly string[] | undefined;
+      for (const id of cycle.ids) {
+        const variant = level.getVariant(id);
+        if (!variant) throw new Error('Missing compatible Hidden Strike variant.');
+        const trial = replayFromCheckpoint(variant, draft, Math.max(replayEnd(variant, draft), evidenceEnd), cycle.ledger);
+        const result = replaySatisfiesLocks(cycle.ledger, trial);
+        if (result.ok) { commonConflicts = undefined; break; }
+        commonConflicts = commonConflicts?.filter((factId) => result.missingLockIds.includes(factId)) ?? result.missingLockIds;
+      }
+      if (commonConflicts) return reject(replayConflictIssues(view, commonConflicts));
     }
     return commit({ ...cycle, state: Object.freeze({ ...cycle.state, view, draft, preview }) });
   };
@@ -175,9 +183,8 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset,
           const variant = select(seed, ids, ledger);
           const last = Math.max(replayEnd(variant, state.draft), ...state.view.facts.map((fact) => fact.kind === 'delivery' ? fact.delivery.tick : fact.tick));
           const epoch = replayFromCheckpoint(variant, state.draft, last, ledger);
-          if (ledger.locks.length && !replaySatisfiesLocks(ledger, epoch).ok) {
-            return reject(replayConflictIssues(state.view));
-          }
+          const locked = replaySatisfiesLocks(ledger, epoch);
+          if (!locked.ok) return reject(replayConflictIssues(state.view, locked.missingLockIds));
           const nextLedger = crystallizeHistory(ledger, epoch, command.keepFacts && new Set(command.keepFacts));
           const nextIds = [...level.pruneVariants(ids, state.draft, nextLedger,
             (candidate, draft) => candidate.id === variant.id ? epoch : replayFromCheckpoint(candidate, draft, Math.max(last, replayEnd(candidate, draft)), ledger), replaySatisfiesLocks)];
@@ -189,7 +196,7 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset,
           }
           const view = extend(project(initial, nextLedger, state.view.echo, epoch), Math.max(last, state.view.rules.lastTick));
           let nextView = view;
-          if (epoch.outcome.kind === 'plan') {
+          if (epoch.outcome.kind === 'plan' && level.findAlternative) {
             const nextVariant = select(seed, nextIds, nextLedger);
             const isLegal: DecisionInput['isLegal'] = (candidate, locks) => {
               const horizon = Math.max(last,replayEnd(nextVariant,candidate));

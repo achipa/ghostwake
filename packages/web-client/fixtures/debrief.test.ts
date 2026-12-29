@@ -5,7 +5,7 @@ import { missionDebrief } from '../src/debrief';
 const attacker = {id:'strike',faction:'ai',assetClass:'Dreadnought'} as const;
 const capture = {kind:'capture',id:'capture',attacker,site:'Home',tick:18} as const;
 const defense = {kind:'kill',id:'defense',killer:attacker,site:'Home',tick:18,
-  victim:{id:'defender',faction:'player',assetClass:'Interceptor'}} as const;
+  victim:{id:'defender',faction:'player',assetClass:'Destroyer'}} as const;
 
 function sighting(id: string, deliveryTick = 12): Disclosure {
   const carrier = {id:'recon',site:'Home',faction:'player',assetClass:'Scanner'} as const;
@@ -25,7 +25,7 @@ describe('First Contact debrief', () => {
     expect(missionDebrief([],'plan',1)).toBeNull();
     expect(missionDebrief([],'plan',2)).toBeNull();
     expect(missionDebrief([],'survey-complete',1)?.report).toContain('first survey');
-    expect(missionDebrief([],'survey-complete',2)?.title).toBe('Ghostwakes');
+    expect(missionDebrief([],'survey-complete',2)).toBeNull();
   });
 
   it('reveals the tachyon discovery on capture and the alien message on victory', () => {
@@ -37,7 +37,7 @@ describe('First Contact debrief', () => {
   });
 
   it('describes missing defenses without claiming that defenders elsewhere fought at Home', () => {
-    expect(missionDebrief([sighting('strike-yard'),{...defense,site:'Fork'},capture])?.title).toBe('Home was undefended');
+    expect(missionDebrief([{...defense,site:'Fork'},capture])?.title).toBe('Home was undefended');
   });
 
   it('asks players to find the origin if they fought but saw only a decoy or learned too late', () => {
@@ -46,7 +46,7 @@ describe('First Contact debrief', () => {
 
   it('recommends a pre-launch raid when the actual yard sighting was delivered', () => {
     const debrief = missionDebrief([sighting('strike-yard'),defense,capture]);
-    expect(debrief?.report).toMatch(/newer than our ships! How is that possible\?.*shipyard/);
+    expect(debrief?.report).toContain('sighting of the enemy shipyard');
     expect(missionDebrief([defense,capture])?.report).not.toContain('outfight');
     expect(missionDebrief([sighting('strike-yard'),defense,capture])?.next).toContain('before construction finishes');
   });

@@ -1,13 +1,11 @@
 import type { FactionView, KnownFrame, PlanIssue, PlayerBuildClass, PreviewFrame } from '../client.js';
-import { chartAt } from '../client.js';
+import { chartAt, isPlayerBuildClass } from '../client.js';
 import { isHull as hullClass, scanReading, workforceCapacity } from '../model.js';
 import { hullIdOf, hullStats, makeShipBlueprint } from '../rules.js';
 import type { PreviewKnown } from '../contracts.js';
 import type { Action, Asset, AssetIdentity, BuildOrder, Draft, EntityId, HullClass, Order, OrderSlot, Sample, Signature, SiteId, Tick } from '../model.js';
 import { immutableCopy, ordinal, scanCeilings } from './ledger.js';
 
-const playerBuildClass = (value: BuildOrder['assetClass']): value is PlayerBuildClass =>
-  value === 'Interceptor' || value === 'Scanner' || value === 'AnsibleHub' || value === 'Habitat';
 const slotOf = (order: Order): OrderSlot => order.kind === 'Build' ? { kind: 'build', outputId: order.outputId }
   : { kind: order.kind === 'Stance' ? 'stance' : 'action', tick: order.tick, unitId: order.unitId };
 const slotKey = (order: Order) => JSON.stringify(slotOf(order));
@@ -61,7 +59,7 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
   const locked = (factId: string, tick: Tick, slot: OrderSlot, message: string) =>
     issues.push({ code: 'locked-fact', tick, slot, factId, message });
   const jobRule = (assetClass: BuildOrder['assetClass']) =>
-    playerBuildClass(assetClass) ? rules.jobs[assetClass] : undefined;
+    isPlayerBuildClass(assetClass) ? rules.jobs[assetClass] : undefined;
   let materials = initial.economy.materials;
   let availablePeople = initial.economy.people;
   const engaged = new Set<string>();
@@ -115,7 +113,7 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
         ? 'yard' in rule && source.yardId === rule.yard
           && (assets.get(source.yardId)?.assetClass === 'Shipyard' || assets.get(source.yardId)?.assetClass === 'SHIPYARD')
         : 'independent' in rule && rule.sites.includes(source.site) && neighbors.has(source.site));
-      if (order.assetClass === 'Dreadnought' || !playerBuildClass(order.assetClass) || !rule || !validSource || !rule.startTicks.includes(tick)
+      if (!isPlayerBuildClass(order.assetClass) || !rule || !validSource || !rule.startTicks.includes(tick)
         || !rules.buildOutputIds[order.assetClass].includes(order.outputId) || reserved.has(order.outputId)) {
         issue(order, 'This build is not available at this tick and source.');
       } else if (source.kind === 'yard' && occupied.has(source.yardId)) {
@@ -242,12 +240,14 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
       if (kill.tick !== tick) continue;
       for (const asset of [kill.killer, kill.victim]) {
         if (asset.faction === faction && !sameAsset(assets.get(asset.id), asset, kill.site)) {
-          locked(kill.id, tick, actionSlot(tick, asset.id), 'This plan changes where a disclosed kill happened.');
+          locked(kill.id, tick, actionSlot(tick, asset.id), kill.victim.faction === faction
+            ? `The ${kill.victim.assetClass}'s destruction at ${kill.site} on tick ${tick} is locked.`
+            : 'This plan changes where a disclosed kill happened.');
         }
       }
       if (kill.killer.faction === faction) {
         if (!engaged.has(kill.killer.id)) locked(kill.id, tick, { kind: 'stance', tick, unitId: kill.killer.id }, 'The credited killer must Engage.');
-        if (!scans.has(kill.killer.id) || (!hullClass(kill.victim) && scans.get(kill.killer.id) !== 'Raid')) {
+        if (hullClass(kill.victim) ? !rules.arrivalCombat && !scans.has(kill.killer.id) : scans.get(kill.killer.id) !== 'Raid') {
           locked(kill.id, tick, actionSlot(tick, kill.killer.id), 'The credited killer must detect its target and raid a building.');
         }
       }
@@ -280,7 +280,7 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
 
     if (!collectOptions) continue;
     const builds: BuildOrder[] = [];
-    for (const assetClass of ['Interceptor', 'Scanner', 'AnsibleHub', 'Habitat'] as const satisfies readonly PlayerBuildClass[]) {
+    for (const assetClass of ['Interceptor', 'Scanner', 'Destroyer', 'AnsibleHub', 'Habitat'] as const satisfies readonly PlayerBuildClass[]) {
       const rule = rules.jobs[assetClass];
       if (!rule?.startTicks.includes(tick)) continue;
       const sources = 'yard' in rule ? [{ kind: 'yard', yardId: rule.yard } as const]

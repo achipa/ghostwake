@@ -93,14 +93,14 @@ export const crystallizeHistory: CrystallizeHistory = (previous, accepted, playe
         tick: delivery.tick, carrier: delivery.carrier, endpoint: delivery.endpoint, path: delivery.path,
       });
     } else if (event.kind === 'kill') {
-      const { tick, site, killer, victim } = event;
+      const { tick, site, killer, victim, victimPath } = event;
       const id = killId(event);
       if (playerFacts && !playerFacts.has(id)) continue;
-      addLock({ kind: 'kill', id, kill: { tick, site, killer, victim } });
+      addLock({ kind: 'kill', id, kill: { tick, site, killer, victim }, ...(victimPath && {victimPath}) });
       deadline(killer, tick, id);
       deadline(victim, tick, id);
-      addFact('player', { ...event, id });
-      addFact('ai', { ...event, id });
+      addFact('player', { kind:'kill', tick, site, killer, victim, id });
+      addFact('ai', { kind:'kill', tick, site, killer, victim, id });
     } else if (event.kind === 'capture') {
       const fact = { ...event, id: factId('capture', event.tick, event.attacker.id, event.site) };
       if (playerFacts && !playerFacts.has(fact.id)) continue;
@@ -117,7 +117,7 @@ export const crystallizeHistory: CrystallizeHistory = (previous, accepted, playe
 
 export const replaySatisfiesLocks: ReplaySatisfiesLocks = (ledger, candidate) => {
   const deliveries = new Set<string>();
-  const kills = new Set<string>();
+  const kills = new Map<string, string>();
   const charts = new Set<string>();
   const firstExistence = new Map<string, Tick>();
   const markExistence = (asset: AssetIdentity, tick: Tick) => {
@@ -140,7 +140,7 @@ export const replaySatisfiesLocks: ReplaySatisfiesLocks = (ledger, candidate) =>
         }
         break;
       case 'kill':
-        kills.add(killKey(event));
+        kills.set(killKey(event), JSON.stringify(event.victimPath ?? null));
         markExistence(event.killer, event.tick);
         markExistence(event.victim, event.tick);
         break;
@@ -156,7 +156,7 @@ export const replaySatisfiesLocks: ReplaySatisfiesLocks = (ledger, candidate) =>
     switch (lock.kind) {
       case 'chart': return !charts.has(chartKey(lock.report));
       case 'delivery': return !deliveries.has(deliveryKey(lock.delivery));
-      case 'kill': return !kills.has(killKey(lock.kill));
+      case 'kill': return lock.victimPath ? kills.get(killKey(lock.kill)) !== JSON.stringify(lock.victimPath) : !kills.has(killKey(lock.kill));
       case 'existence-deadline': return (firstExistence.get(JSON.stringify(identityKey(lock.asset))) ?? Infinity) > lock.byTick;
     }
   }).map((lock) => lock.id);

@@ -25,6 +25,7 @@ export function resolveCombat(
   stats: (asset: Asset) => AssetStats,
   knowsYard: (faction: Faction, yard: Asset) => boolean = () => false,
   minimumVolleyDamage = false,
+  screening = false,
 ): { combat: CombatEvent[]; kills: KillEvent[] } {
   const systems = new Map<SiteId, Asset[]>();
   for (const asset of assets) {
@@ -48,7 +49,8 @@ export function resolveCombat(
         const building = hostile.find(target => !isHull(target) && eligible.some(attacker => canTarget(attacker, target)));
         if (building) targets = [building];
       }
-      targets.sort((left, right) => stats(left).defense - stats(right).defense || byId(left, right));
+      const screen = (asset: Asset) => Number(screening && asset.assetClass === 'Destroyer');
+      targets.sort((left, right) => screen(right) - screen(left) || stats(left).defense - stats(right).defense || byId(left, right));
       const planetary = targets.some((target) => target.domain === 'ON_WORLD');
       const attackOf = (asset: Asset) => planetary
         ? stats(asset).planetaryAttack ?? 0
