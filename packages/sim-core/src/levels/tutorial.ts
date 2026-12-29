@@ -8,7 +8,7 @@ export function tutorialLevel(base: HiddenStrikeLevel, stage: 1 | 2, standalone 
   const id = 'training';
   const edges: readonly Edge[] = [['Home','Fork'], ['Fork','Glass'], ['Fork','Reed']];
   const source = base.getVariant(base.variantIds[0]!)!.setup;
-  const geography = {explorationHome:'Home',routeChartOnTransmit:true};
+  const geography = {explorationHome:'Home',routeChartOnTransmit:true,passiveScanning:true};
   const stances = {persistentStances:true,automaticEngage:true};
   const lastTick = 6;
   const variant: VariantPlan = {

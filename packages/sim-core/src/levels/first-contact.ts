@@ -20,10 +20,10 @@ export function firstContact(base: HiddenStrikeLevel, startingInterceptor = true
     initialAssets.push({ id: patrol?.id ?? 'enemy-recon', faction: 'ai', assetClass: 'Scanner', site: patrol?.site ?? 'Reed' });
     return { ...variant, orders: variant.orders.filter((order) => order.kind === 'Build' ? order.assetClass !== 'Interceptor'
       : !(order.unitId === patrol?.id && order.kind === 'Stance')),
-      setup: { ...variant.setup, initialAssets, explorationHome: 'Home', persistentStances: true, automaticEngage: true, raidUsesSurveyIntel: true, dreadnoughtAssaultSite: 'Home', classes,
+      setup: { ...variant.setup, initialAssets, explorationHome: 'Home', passiveScanning: true, persistentStances: true, automaticEngage: true, raidUsesSurveyIntel: true, dreadnoughtAssaultSite: 'Home', classes,
         jobs: intro ? { Dreadnought: variant.setup.jobs.Dreadnought! } : { ...variant.setup.jobs, Habitat, Scanner }, resources: { ...variant.setup.resources, player: economy } } };
   };
-  return { ...base, publicRules: { ...base.publicRules, explorationHome: 'Home', openEnded: true, persistentStances: true, automaticEngage: true, reportHomeArrival: true, classes, economy,
+  return { ...base, publicRules: { ...base.publicRules, explorationHome: 'Home', passiveScanning: true, openEnded: true, persistentStances: true, automaticEngage: true, reportHomeArrival: true, classes, economy,
     jobs: intro ? {} : { ...base.publicRules.jobs, Habitat, Scanner }, buildOutputIds: { ...base.publicRules.buildOutputIds, Habitat: ['home-habitat'], Scanner: ['recon-2','recon-3'] } },
     selectVariant: (input) => { const variant = base.selectVariant(input); return variant && configure(variant); },
     getVariant: (id) => { const variant = base.getVariant(id); return variant && configure(variant); },

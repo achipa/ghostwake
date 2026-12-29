@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import type { Disclosure } from '@ghostwake/sim-core/client';
+import type { Disclosure, Draft } from '@ghostwake/sim-core/client';
+import { previewKnown } from '@ghostwake/sim-core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import type { ViteDevServer } from 'vite';
@@ -22,6 +23,25 @@ it('renders the redacted opening without draft orders, yard echoes, or enemy int
 });
 
 const channel = process.env.W6_BROWSER_CHANNEL;
+
+it('shows the active scan ceiling on each map and clears it when the scanner moves', () => {
+  const view = { ...shellState.view, rules: { ...shellState.view.rules, passiveScanning: false } };
+  const draft: Draft = [
+    { kind: 'Scan', tick: 1, unitId: 'recon' },
+    { kind: 'Scan', tick: 2, unitId: 'recon' },
+    { kind: 'Move', tick: 3, unitId: 'recon', site: 'Fork' },
+    { kind: 'Scan', tick: 4, unitId: 'recon' },
+  ];
+  const preview = previewKnown(view, draft);
+  const renderMap = (tick: number) => renderToStaticMarkup(<App session={{
+    getState: () => ({ ...shellState, view, draft, preview, tick }), subscribe: () => () => {}, dispatch: vi.fn(),
+  }}/>);
+  expect(renderMap(0)).toContain('aria-label="Home detection ceiling: S" data-scan-ceiling="1"');
+  expect(renderMap(1)).toContain('aria-label="Home detection ceiling: S" data-scan-ceiling="1"');
+  expect(renderMap(2)).toContain('aria-label="Home detection ceiling: S" data-scan-ceiling="1"');
+  expect(renderMap(3)).not.toContain('aria-label="Fork detection ceiling:');
+  expect(renderMap(4)).toContain('aria-label="Fork detection ceiling: L" data-scan-ceiling="3"');
+});
 
 it('counts detailed surveys, not merely packets received at Home', () => {
   const [receiver,,carrier] = shellState.view.initial.ownAssets;
@@ -105,7 +125,7 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
       await button('Upload at Fork, map 11').tap();
       await button('Sample at Anvil, map 9').tap();
       expect(await page.getByRole('slider',{name:'Timeline position'}).inputValue()).toBe('9');
-      expect(await page.getByText(/Signature floor 3/).isVisible()).toBe(true);
+      expect(await page.getByText(/Signature floor L/).isVisible()).toBe(true);
       await button('Reset attempt').tap();
       expect(await page.getByRole('img', { name: 'Last cycle: yard sighted here, map 9.' }).isVisible()).toBe(true);
       expect(await page.getByText('No current evidence.').isVisible()).toBe(true);

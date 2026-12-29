@@ -64,6 +64,25 @@ describe('W4 ledger', () => {
 });
 
 describe('W4 faction projection and preview', () => {
+  it('shows the strongest friendly passive scan per site and breaks coverage on a move', () => {
+    const variant = level.getVariant('anvil')!;
+    const setup = { ...variant.setup, lastTick: 6, passiveScanning: true, initialAssets: [
+      ...variant.setup.initialAssets,
+      { id: 'escort', faction: 'player', assetClass: 'Interceptor', site: 'Home' } as const,
+      { id: 'enemy-scanner', faction: 'ai', assetClass: 'Scanner', site: 'Reed' } as const,
+    ] };
+    const draft: Draft = [
+      { kind: 'Move', tick: 2, unitId: 'recon', site: 'Fork' },
+      { kind: 'Move', tick: 2, unitId: 'escort', site: 'Fork' },
+    ];
+    const epoch = resolveEpoch({ setup, orders: { player: draft, ai: [] } });
+    const rules = { ...level.publicRules, lastTick: setup.lastTick, passiveScanning: true };
+    const view = projectForFaction({ faction: 'player', rules, initial: epoch.snapshots[0]!, epoch, ledger: empty, echo: null });
+    const ceilings = [{ Home: 1 }, { Home: 1 }, { Home: 1 }, ...[3,2,1,1].map((Fork) => ({ Home: 1, Fork }))];
+    expect([view.initial, ...view.settledFrames].map((frame) => frame.scanCeilings)).toEqual(ceilings);
+    expect(previewKnown(view, draft).frames.map((frame) => frame.scanCeilings)).toEqual(ceilings);
+  });
+
   it.each(replayFixtures.mainRuns)('replays visible own actions and preserves deliveries on $variant', ({ variant, reconSite, recon: route }) => {
     const ai = level.getVariant(variant)!;
     const draft = level.expandReplayDraft([route, 'build-one', 'hold-home'], reconSite);
@@ -72,7 +91,7 @@ describe('W4 faction projection and preview', () => {
     const view = project(epoch, ledger);
     const preview = previewKnown(view, draft);
     expect(preview.canResolve, JSON.stringify(preview.issues)).toBe(true);
-    expect(preview.frames.map(({ units, builds, scanDwell, ...frame }) => frame)).toEqual([view.initial, ...view.settledFrames]);
+    expect(preview.frames.map(({ units, builds, scanDwell, scanMinimums, ...frame }) => frame)).toEqual([view.initial, ...view.settledFrames]);
     for (const frame of preview.frames) {
       const sampled = epoch.events.flatMap((event) => event.kind === 'sample' && event.tick === frame.tick &&
         event.observer.faction === view.faction ? [event] : []);

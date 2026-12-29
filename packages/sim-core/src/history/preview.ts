@@ -1,10 +1,10 @@
 import type { FactionView, KnownFrame, PlanIssue, PlayerBuildClass, PreviewFrame } from '../client.js';
 import { chartAt } from '../client.js';
-import { isHull as hullClass, workforceCapacity } from '../model.js';
+import { isHull as hullClass, scanReading, workforceCapacity } from '../model.js';
 import { hullIdOf, hullStats, makeShipBlueprint } from '../rules.js';
 import type { PreviewKnown } from '../contracts.js';
-import type { Action, Asset, AssetIdentity, BuildOrder, Draft, EntityId, HullClass, Order, OrderSlot, SiteId, Tick } from '../model.js';
-import { immutableCopy, ordinal } from './ledger.js';
+import type { Action, Asset, AssetIdentity, BuildOrder, Draft, EntityId, HullClass, Order, OrderSlot, Sample, Signature, SiteId, Tick } from '../model.js';
+import { immutableCopy, ordinal, scanCeilings } from './ledger.js';
 
 const playerBuildClass = (value: BuildOrder['assetClass']): value is PlayerBuildClass =>
   value === 'Interceptor' || value === 'Scanner' || value === 'AnsibleHub' || value === 'Habitat';
@@ -48,8 +48,9 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
   const deliveries = facts.flatMap((fact) => fact.kind === 'delivery' ? [{ id: fact.id, ...fact.delivery }] : []);
   const kills = facts.filter((fact) => fact.kind === 'kill');
   const reports = facts.filter((fact) => fact.kind === 'chart');
-  const frames: { known: KnownFrame; scanDwell: Record<string, number>; units: { asset: Hull; actions: Action[] }[]; builds: BuildOrder[] }[] =
-    [{ known: initial, scanDwell: {}, units: [], builds: [] }];
+  const frames: { known: KnownFrame; scanDwell: Record<string, number>; scanMinimums: Readonly<Partial<Record<EntityId, Signature>>>;
+    units: { asset: Hull; actions: Action[] }[]; builds: BuildOrder[] }[] =
+    [{ known: initial, scanDwell: {}, scanMinimums: {}, units: [], builds: [] }];
   const buildSite = (order: BuildOrder) => order.source.kind === 'independent' ? order.source.site : assets.get(order.source.yardId)?.site;
   const inRange = (neighbors: ReturnType<typeof neighborsOf>, start: SiteId, end: SiteId, remaining: number, visited = new Set<SiteId>()): boolean => {
     if (start === end) return true;
@@ -191,11 +192,25 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
     if (rules.passiveScanning !== false) for (const asset of assets.values()) {
       if (!isHull(asset) || scans.has(asset.id) || transmissions.has(asset.id)) continue;
       const action = current.find((order) => order.kind !== 'Build' && order.kind !== 'Stance' && order.unitId === asset.id);
-      if (action?.kind === 'Move') continue;
+      if (action?.kind === 'Move' || action?.kind === 'Transmit' || action?.kind === 'Raid') continue;
       scans.set(asset.id,'Scan');
       const buffer = buffers.get(asset.id) ?? [];
       buffer.push(tick);
       buffers.set(asset.id,buffer);
+    }
+
+    const scanDwell: Record<string, number> = Object.create(null);
+    const scanMinimums = new Map<EntityId, Signature>();
+    const readings: Pick<Sample, 'site' | 'minimumSignature'>[] = [];
+    if (collectOptions) for (const asset of assets.values()) {
+      if (!scans.has(asset.id)) continue;
+      const explicit = current.some((order) => (order.kind === 'Scan' || order.kind === 'Raid') && order.unitId === asset.id);
+      const { depth, minimumSignature } = scanReading(rules, asset.assetClass, frames.at(-1)!.scanDwell[asset.id] ?? 0,
+        rules.passiveScanning !== false && !explicit, stats(asset).scanEfficiencyBonus ?? 0);
+      if (minimumSignature === undefined) continue;
+      scanDwell[asset.id] = depth;
+      scanMinimums.set(asset.id, minimumSignature);
+      readings.push({ site: asset.site, minimumSignature });
     }
 
     for (const report of reports) {
@@ -274,9 +289,10 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
         for (const source of sources) builds.push({ kind: 'Build', tick, assetClass, outputId, source });
       }
     }
+    const ownAssets = [...assets.values()].sort(byId);
     frames.push({
-      scanDwell: Object.fromEntries([...scans.keys()].map((id) => [id, (frames.at(-1)!.scanDwell[id] ?? 0) + 1])),
-      known: { tick, ownAssets: [...assets.values()].sort(byId),
+      scanDwell, scanMinimums: Object.fromEntries(scanMinimums),
+      known: { tick, ownAssets, scanCeilings: scanCeilings(ownAssets, readings),
         jobs: [...jobs.values()].sort((left, right) => ordinal(left.order.outputId, right.order.outputId)),
         economy: { materials, workforceUsed, workforceTotal: workforceCapacity(rules.economy.workforcePerTick, assets.values(), faction),
           ...(availablePeople !== undefined && {people:availablePeople}) } },
@@ -323,8 +339,8 @@ export const previewKnown: PreviewKnown = (view, draft) => {
       ?? issues.find((entry) => entry.code !== 'locked-fact' && (JSON.stringify(entry.slot) === key
         || (order.kind === 'Build' && entry.slot?.kind === 'build' && !existing.has(JSON.stringify(entry))))) ?? null;
   };
-  const frames: PreviewFrame[] = baseline.frames.map(({ known, scanDwell, units, builds }) => ({
-    ...known, scanDwell,
+  const frames: PreviewFrame[] = baseline.frames.map(({ known, scanDwell, scanMinimums, units, builds }) => ({
+    ...known, scanDwell, scanMinimums,
     units: units.map(({ asset, actions }) => ({
       unitId: asset.id, assetClass: asset.assetClass,
       actions: actions.map((value) => ({ value, issue: replacementIssue({ ...value, tick: known.tick, unitId: asset.id }) })),

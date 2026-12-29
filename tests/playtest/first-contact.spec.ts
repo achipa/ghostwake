@@ -2,6 +2,7 @@ import { expect, test, type Page, type Locator } from '@playwright/test';
 
 const button = (page: Page, name: string) => page.getByRole('button',{name,exact:true});
 const ship = (page: Page) => page.locator('[data-asset="recon"]');
+const scanTo = (page: Page, size: 'S' | 'M' | 'L' | 'XL') => page.getByRole('button', {name: new RegExp(`^Scan to object of size ${size} `)});
 const objective = (page: Page, name: string) => page.locator('.objectives li').filter({has:page.getByText(name,{exact:true})});
 
 async function drag(page: Page, source: Locator, target: Locator) {
@@ -30,6 +31,43 @@ async function acceptChart(page: Page) {
   await button(page,'Return to Plan').click();
 }
 
+test('passive scan shortcuts only move the timeline and coverage persists while stationary', async ({page,isMobile}) => {
+  await page.goto('/?mission=3');
+  const ruler = page.getByRole('slider', {name:'Timeline position'});
+  const fork = page.getByRole('img', {name:/^Fork detection ceiling:/});
+  await expect(page.getByRole('img', {name:'Home detection ceiling: S'}).locator('text')).toHaveText('S');
+  await ship(page).click();
+  const menu = page.locator('.map-wrap').getByRole('region', {name:'Scanner Mk 1 orders'});
+  await expect(menu).toHaveCSS('position','absolute');
+  await expect(menu.getByRole('button',{name:'Transmit to Home Hub'})).toBeVisible();
+  await button(page,'Close orders').click();
+  for (let step = 1; step < 4; step++) await button(page,'Next map').click();
+  await move(page,'Fork');
+  await expect(ruler).toHaveValue('5');
+  await expect(fork).toHaveCount(0);
+  await ship(page).click();
+  await expect(menu.getByRole('group', {name:'Passive scan shortcuts'})).toBeVisible();
+  await expect(scanTo(page,'XL')).toHaveCount(0);
+  await expect(scanTo(page,'L')).toHaveAccessibleName('Scan to object of size L or larger (Cruiser/Tender)');
+  await expect(scanTo(page,'L')).toContainText('1 round');
+  await expect(scanTo(page,'M')).toContainText('2 rounds');
+  await expect(scanTo(page,'S')).toContainText('3 rounds');
+  await scanTo(page,'S').click();
+  await expect(ruler).toHaveValue('8');
+  await expect(fork).toHaveAttribute('data-scan-ceiling','1');
+  await expect(page.getByRole('button', {name:/Scanner Mk 1: Scan,/})).toHaveCount(0);
+  await button(page,'Next map').click();
+  await expect(fork).toHaveAttribute('data-scan-ceiling','1');
+  await move(page,'Home');
+  await expect(fork).toHaveCount(0);
+  await ruler.press('Home');
+  for (let step = 1; step < 6; step++) await button(page,'Next map').click();
+  await expect(ruler).toHaveValue('6');
+  await expect(fork).toHaveAttribute('data-scan-ceiling','3');
+  if (!isMobile) await fork.hover();
+  await expect(fork.locator('title')).toHaveText('The badge shows the smallest object size detectable at Fork on this map. Size L and larger can be detected.');
+});
+
 test('survey flight pauses at its upload; Home is lost only when the hidden strike arrives',async ({page,isMobile},info) => {
   test.setTimeout(65000);
   await page.goto('/?mission=3');
@@ -42,7 +80,7 @@ test('survey flight pauses at its upload; Home is lost only when the hidden stri
   const ruler = page.getByRole('slider',{name:'Timeline position'});
   await expect(ruler).toHaveValue('1'); await expect(ruler).toHaveAttribute('max','3');
   if (!isMobile) { await ship(page).hover(); await expect(page.locator('.ship-stats')).toContainText('Space Atk 1 · Planet Atk 0'); }
-  await expect(ship(page)).toHaveAccessibleDescription('UTILITY, Mk 1, 2 signature, 1 space attack, 0 planetary attack, 2 HP, 0 armor, cooldown 0, initiative 3, range 3, scan bonus 1, 2 build ticks, 4 materials, 2 crew');
+  await expect(ship(page)).toHaveAccessibleDescription('UTILITY, Mk 1, M signature, 1 space attack, 0 planetary attack, 2 HP, 0 armor, cooldown 0, initiative 3, range 3, scan bonus 1, 2 build ticks, 4 materials, 2 crew');
   await page.screenshot({path:info.outputPath('first-contact.png'),fullPage:true});
   if (isMobile) {
     await ship(page).tap();
@@ -71,11 +109,10 @@ test('survey flight pauses at its upload; Home is lost only when the hidden stri
   }
   await first.click({position:{x:cell.width-2,y:10}}); await expect(ship(page)).toHaveAttribute('data-site','Home');
   await page.locator('.grooves span').nth(1).click({position:{x:2,y:10}}); await expect(ship(page)).toHaveAttribute('data-site','Fork');
-  await ship(page).click(); await expect(button(page,'Transmit to Home Hub')).toHaveCount(0); await button(page,'Scan').click();
-  await expect(button(page,'Scan Planets')).toHaveAccessibleDescription('Detects medium-sized structures and ships.');
-  await button(page,'Scan Star').click(); await expect(objective(page,'Detailed scan: Fork')).toContainText('Pending');
-  await ship(page).click(); await button(page,'Scan').click(); await expect(button(page,'Scan System')).toContainText('2 rounds');
-  await button(page,'Scan System').click(); await expect(objective(page,'Detailed scan: Fork')).toContainText('Planned');
+  await ship(page).click(); await expect(button(page,'Transmit to Home Hub')).toHaveCount(0);
+  await scanTo(page,'L').click(); await expect(objective(page,'Detailed scan: Fork')).toContainText('Pending');
+  await ship(page).click(); await expect(scanTo(page,'S')).toContainText('2 rounds');
+  await scanTo(page,'S').click(); await expect(objective(page,'Detailed scan: Fork')).toContainText('Planned');
   await expect(button(page,'Select Reed')).toHaveCount(0);
   await move(page,'Home');
   await expect(page.locator('.ge-lane')).toHaveCount(1);
@@ -88,7 +125,7 @@ test('survey flight pauses at its upload; Home is lost only when the hidden stri
   await expect(page.locator('.ge-lane')).toHaveCount(1);
   await button(page,'Next map').click();
   await move(page,'Fork');
-  await move(page,'Glass'); await ship(page).click(); await button(page,'Scan').click(); await button(page,'Scan System').click();
+  await move(page,'Glass'); await ship(page).click(); await scanTo(page,'S').click();
   await move(page,'Fork'); await move(page,'Home');
   await ship(page).click(); await button(page,'Transmit to Home Hub').click();
   await expect(ruler).toHaveAttribute('max','15');
@@ -114,7 +151,7 @@ test('survey flight pauses at its upload; Home is lost only when the hidden stri
   await expect(debrief).toContainText('Find where it came from.');
   await expect(ruler).toHaveAttribute('max','19');
   await expect(objective(page,'Control of Home')).toContainText('Lost');
-  await expect(dreadnought).toHaveAccessibleDescription('COMBAT, Mk 1, 4 signature, 18 space attack, 10 planetary attack, 10 HP, 10 armor, cooldown 2, initiative 1, range 3, scan bonus 0, 4 build ticks, 15 materials, 4 crew');
+  await expect(dreadnought).toHaveAccessibleDescription('COMBAT, Mk 1, XL signature, 18 space attack, 10 planetary attack, 10 HP, 10 armor, cooldown 2, initiative 1, range 3, scan bonus 0, 4 build ticks, 15 materials, 4 crew');
   await expect(button(page,'Home lost')).toBeVisible();
   await expect(button(page,'Lost')).toHaveCSS('animation-name','failure-pulse');
   await button(page,'Lost').click(); await expect(page.getByRole('dialog')).toHaveAccessibleName('Retry this mission?');
@@ -142,20 +179,21 @@ test('command markers can be retimed and removed, and modes and yard work are vi
   await expect(page.locator('.ge-resources')).toContainText('0/5');
   await expect(page.locator('[data-asset="home-habitat"]')).toBeVisible();
   const defender = page.locator('[data-asset="defender"]');
-  await expect(defender).toHaveAccessibleDescription('COMBAT, Mk 1, 1 signature, 2 space attack, 0 planetary attack, 1 HP, 1 armor, cooldown 0, initiative 4, range 3, scan bonus 0, 1 build ticks, 2 materials, 1 crew');
+  await expect(defender).toHaveAccessibleDescription('COMBAT, Mk 1, S signature, 2 space attack, 0 planetary attack, 1 HP, 1 armor, cooldown 0, initiative 4, range 3, scan bonus 0, 1 build ticks, 2 materials, 1 crew');
   await expect(defender.getByLabel('Engage mode',{exact:true})).toBeVisible();
   await button(page,'Next map').click(); await expect(defender.getByLabel('Engage mode',{exact:true})).toBeVisible();
   await button(page,'Next map').click();
-  await ship(page).click(); await button(page,'Scan').click(); await button(page,'Scan Planets').click();
-  await drag(page,button(page,'Scanner Mk 1: Scan, 6 → 8'),page.locator('.command-slot[data-step="7"]'));
-  await expect(button(page,'Scanner Mk 1: Scan, 7 → 9')).toBeVisible(); await button(page,'Scanner Mk 1: Scan, 7 → 9').click();
+  await move(page,'Fork');
+  await button(page,'Next map').click();
+  await drag(page,button(page,'Scanner Mk 1: Move to Fork, 6 → 7'),page.locator('.command-slot[data-step="8"]'));
+  await expect(button(page,'Scanner Mk 1: Move to Fork, 8 → 9')).toBeVisible(); await button(page,'Scanner Mk 1: Move to Fork, 8 → 9').click();
   await expect(page.getByRole('slider')).toHaveValue('8');
-  await button(page,'Delete command').click(); await expect(button(page,'Scanner Mk 1: Scan, 7 → 9')).toHaveCount(0);
+  await button(page,'Delete command').click(); await expect(button(page,'Scanner Mk 1: Move to Fork, 8 → 9')).toHaveCount(0);
   await defender.click(); await button(page,'Observe').click();
   await expect(page.getByRole('slider')).toHaveValue('8');
   await expect(button(page,'Observe')).toHaveAttribute('aria-pressed','true');
   await button(page,'Next map').click(); await expect(defender.getByLabel('Engage mode',{exact:true})).toHaveCount(0);
-  await defender.click(); await button(page,'Raid system').click();
+  await defender.click(); await page.locator('.map-wrap').getByRole('region',{name:'Interceptor Mk 1 orders'}).getByRole('button',{name:'Raid system'}).click();
   await expect(button(page,'Interceptor Mk 1: Raid, 9 → 10')).toBeVisible();
   await expect(defender.getByLabel('Engage mode',{exact:true})).toBeVisible();
 });
@@ -205,7 +243,7 @@ test('the Home Yard builds a new Scanner Mk 1 with the advertised cost and durat
   await expect(page.getByRole('slider')).toHaveValue('4');
   const newRecon = page.locator('[data-asset="recon-2"]');
   await expect(newRecon).toBeVisible();
-  await newRecon.click(); await expect(button(page,'Scan')).toBeVisible();
+  await newRecon.click(); await expect(scanTo(page,'S')).toBeVisible();
 });
 
 test('the Dreadnought defeats the defenders and the survey still reports actual results',async ({page}) => {
@@ -213,7 +251,7 @@ test('the Dreadnought defeats the defenders and the survey still reports actual 
   await page.locator('[data-asset="home-yard"]').click();
   await button(page,'Build Interceptor Mk 1 at Home Yard').click();
   await ship(page).click(); await button(page,'Select Fork').click();
-  await ship(page).click(); await button(page,'Scan').click(); await button(page,'Scan System').click();
+  await ship(page).click(); await scanTo(page,'S').click();
   await expect(objective(page,'Detailed scan: Fork')).toContainText('Planned');
   await expect(page.getByRole('img',{name:'Dreadnought at Home'})).toHaveCount(0);
   await button(page,'Resolve').click(); await page.getByRole('dialog').getByRole('button',{name:'Continue'}).click();
@@ -242,10 +280,10 @@ test('rewinding an upload preserves its sightings and lets a later raid destroy 
   const contact = page.getByRole('img',{name:'Locked Scanner Mk 1 at Reed'});
   const lastKnownYard = page.getByRole('img',{name:'Last known Shipyard at Reed, map 8'});
   const lastKnownShip = page.getByRole('img',{name:'Last known Scanner Mk 1 at Reed, map 8'});
-  await move(page,'Fork'); await ship(page).click(); await button(page,'Scan').click(); await button(page,'Scan Star').click();
+  await move(page,'Fork'); await ship(page).click(); await scanTo(page,'L').click();
   await move(page,'Home'); await beginResolve(page); await acceptChart(page);
   await move(page,'Fork'); await move(page,'Reed');
-  await ship(page).click(); await button(page,'Scan').click(); await button(page,'Scan Planets').click();
+  await ship(page).click(); await scanTo(page,'M').click();
   await expect(yard).toHaveCount(0);
   await expect(contact).toHaveCount(0);
   await expect(lastKnownYard).toHaveCount(0);
@@ -270,9 +308,9 @@ test('rewinding an upload preserves its sightings and lets a later raid destroy 
   await button(page,'Previous map').click();
   await expect(yard).toBeVisible();
   await expect(contact).toHaveCount(0);
-  await button(page,'Scanner Mk 1: Scan, 6 → 8').click(); await button(page,'Delete command').click();
-  await expect(page.getByRole('alert')).toHaveText('This plan erases the scan that charted the system.');
-  await expect(button(page,'Scanner Mk 1: Scan, 6 → 8')).toBeVisible();
+  await button(page,'Scanner Mk 1: Move to Reed, 5 → 6').click(); await button(page,'Delete command').click();
+  await expect(page.getByRole('alert')).toHaveText('This plan changes the delivered wake path.');
+  await expect(button(page,'Scanner Mk 1: Move to Reed, 5 → 6')).toBeVisible();
   await ruler.press('Home');
   await expect(lastKnownYard).toHaveCount(0);
   await expect(lastKnownShip).toHaveCount(0);
@@ -282,9 +320,10 @@ test('rewinding an upload preserves its sightings and lets a later raid destroy 
   await page.locator('[data-asset="home-yard"]').click(); await button(page,'Build Interceptor Mk 1 at Home Yard').click();
   const defender = page.locator('[data-asset="defender"]');
   await defender.click(); await button(page,'Select Fork').click();
-  await defender.click(); await button(page,'Select Reed').click();
   await button(page,'Next map').click(); await button(page,'Next map').click();
+  await defender.click(); await button(page,'Select Reed').click();
   await defender.click(); await button(page,'Raid system').click();
+  await defender.click(); await button(page,'Observe').click();
   await button(page,'Resolve').click(); await page.getByRole('dialog').getByRole('button',{name:'Continue'}).click();
   await expect(ruler).toHaveValue('1');
   await expect(page.locator('[data-asset="home-habitat"]')).toBeVisible();

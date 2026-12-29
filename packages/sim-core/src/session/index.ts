@@ -148,7 +148,7 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset,
       }
       if (command.kind === 'scrub') {
         const requested = Number.isSafeInteger(command.tick) ? command.tick : state.tick;
-        const view = state.view.outcome.kind === 'plan' ? extend(state.view, Math.min(requested, state.view.rules.lastTick + 1)) : state.view;
+        const view = state.view.outcome.kind === 'plan' ? extend(state.view, Math.min(requested, state.view.rules.lastTick + 4)) : state.view;
         const last = view.outcome.kind === 'plan' ? view.rules.lastTick : view.outcome.tick;
         const tick = Number.isFinite(command.tick) ? Math.max(initial.tick, Math.min(last, Math.trunc(command.tick))) : state.tick;
         return tick === state.tick ? { ok: true, state } : commit({ ...cycle, state: Object.freeze({ ...state, tick, view,

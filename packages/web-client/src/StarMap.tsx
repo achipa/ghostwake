@@ -1,10 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { Asset, AssetClass, AssetIdentity, Disclosure, FactionView, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
+import type { Asset, AssetClass, AssetIdentity, Disclosure, FactionView, KnownFrame, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
 import { HULL_BASELINES, chartAt, hullIdOf, hullStats, isHull, makeShipBlueprint } from '@ghostwake/sim-core/client';
-import { assetName, classNameOf, entityName, factName, mapLabel } from './presentation';
+import { assetName, classNameOf, entityName, factName, mapLabel, sizeLabel } from './presentation';
 import { pinned } from './Timeline';
-import { Crosshair, Navigation } from 'lucide-react';
+import { Crosshair, Navigation, Radar } from 'lucide-react';
 
 const positions: Readonly<Record<string, readonly [number, number]>> = {
   Home: [89, 210], Fork: [245, 210], Glass: [401, 106], Reed: [401, 310], Anvil: [578, 86], Loom: [578, 332],
@@ -48,6 +48,7 @@ interface MapProps {
   readonly view: FactionView;
   readonly tick: Tick;
   readonly ownAssets: readonly Asset[];
+  readonly scanCeilings: KnownFrame['scanCeilings'];
   readonly draft: readonly Order[];
   readonly selectedSite: SiteId | undefined;
   readonly selectedUnit: string | undefined;
@@ -63,7 +64,7 @@ interface MapProps {
   readonly callout?: { site: string; label: string } | undefined;
 }
 
-export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUnit, selectedFact, highlightedOrder, onSite, onFact, onAsset, onMove, editable, engaged, producing, callout }: MapProps) {
+export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnit, selectedFact, highlightedOrder, onSite, onFact, onAsset, onMove, editable, engaged, producing, callout }: MapProps) {
   const gridId = useId();
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ asset: Asset; x: number; y: number } | null>(null);
@@ -143,7 +144,7 @@ export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUn
     const baseline = HULL_BASELINES[hullIdOf(asset.assetClass)!];
     const show = () => setHover({asset,label,x,y,tick});
     const hide = () => setHover((previous) => previous?.asset.id === asset.id ? null : previous);
-    return {'aria-description':`${baseline.role}, Mk ${asset.mark ?? 1}, ${stats.size} signature, ${stats.spaceAttack} space attack, ${stats.planetaryAttack} planetary attack, ${stats.defense} HP, ${stats.armor} armor, cooldown ${stats.cooldown}, initiative ${stats.initiative}, range ${stats.fuelRange}, scan bonus ${stats.scanEfficiencyBonus}, ${baseline.buildTicks} build ticks, ${baseline.rawMaterials} materials, ${baseline.people} crew`,onPointerEnter:show,onPointerLeave:hide,onFocus:show,onBlur:hide};
+    return {'aria-description':`${baseline.role}, Mk ${asset.mark ?? 1}, ${sizeLabel[stats.size ?? baseline.size]} signature, ${stats.spaceAttack} space attack, ${stats.planetaryAttack} planetary attack, ${stats.defense} HP, ${stats.armor} armor, cooldown ${stats.cooldown}, initiative ${stats.initiative}, range ${stats.fuelRange}, scan bonus ${stats.scanEfficiencyBonus}, ${baseline.buildTicks} build ticks, ${baseline.rawMaterials} materials, ${baseline.people} crew`,onPointerEnter:show,onPointerLeave:hide,onFocus:show,onBlur:hide};
   };
   const shipStats = (asset: AssetIdentity) => {
     const hullId = hullIdOf(asset.assetClass);
@@ -185,14 +186,21 @@ export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUn
     })}</g>
     {sites.map((site) => {
       const [x, y] = point(site);
+      const ceiling = Object.hasOwn(scanCeilings, site) ? scanCeilings[site] : undefined;
+      const scanSize = ceiling === undefined ? undefined : sizeLabel[ceiling];
+      const scanDescription = `The badge shows the smallest object size detectable at ${site} on this map. Size ${scanSize} and larger can be detected.`;
       const echoes = view.echo?.yardSightings.filter((sighting) => sighting.asset.site === site) ?? [];
       const capture = view.echo?.capture?.site === site ? view.echo.capture : null;
       return <g key={site} transform={`translate(${x} ${y})`}>
         <g role="button" tabIndex={0} aria-label={`Select ${site}`} aria-pressed={selectedSite === site} data-move-target={destinations?.has(site)} onClick={() => onSite(site)} onKeyDown={(event) => activate(event, () => onSite(site))} className="ge-site ge-chart-enter">
           <circle r="35" className="ge-site-hit"/><g className="ge-planet-body" data-uncharted={!explored.has(site)}><g data-command-highlight={highlightSite === site}><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
           {!explored.has(site) && <text className="ge-uncharted" textAnchor="middle" y="6" aria-label="System uncharted"><title>System uncharted</title>?</text>}
-          <text textAnchor="middle" y="48" className="ge-site-name">{site}</text>
+          <text x={ceiling === undefined ? 0 : -4} y="48" className="ge-site-name" textAnchor={ceiling === undefined ? 'middle' : 'end'}>{site}</text>
         </g>
+        {scanSize && <g transform="translate(2 33)" className="ge-scan-ceiling" role="img" aria-label={`${site} detection ceiling: ${scanSize}`} data-scan-ceiling={ceiling} aria-description={scanDescription}>
+          <title>{scanDescription}</title>
+          <rect width="39" height="19" rx="4"/><Radar x={3} y={2} width={15} height={15} aria-hidden="true"/><text x="28" y="14" textAnchor="middle">{scanSize}</text>
+        </g>}
         {echoes.length > 0 && <g transform="translate(-36 -20)" role="img" aria-label={echoes.map((sighting) => `Last cycle: yard sighted here, map ${sighting.tick+1}.`).join(' ')} className="ge-echo-mark"><title>{echoes.map((sighting) => `Last cycle: yard sighted here, map ${sighting.tick+1}.`).join(' ')}</title><circle r="8"/><path d="M-3-2H3V3H-3Z"/></g>}
         {capture && <g transform="translate(-36 20)" role="img" aria-label={`Last cycle: ${site} captured, map ${capture.tick+1}.`} className="ge-echo-mark"><title>Last cycle: {site} captured, map {capture.tick+1}.</title><circle r="8"/><path d="M-3 4V-4H4L2-1H-3" fill="none"/></g>}
         {evidence.filter((marker) => marker.site === site).map(({ fact, label, shape }, index) => <g key={`${fact.id}-${index}`} transform={`translate(${37 + (index % 2) * 25} ${-22 + Math.floor(index / 2) * 25})`} role="button" tabIndex={0} aria-label={`${label} on map`} onClick={() => onFact(fact, tick, site)} onKeyDown={(event) => activate(event, () => onFact(fact, tick, site))} className="ge-map-fact"><title>{label}</title><circle r="12" fill="#142832"/><path d={shape === 'lock' ? 'M-5-1H5V6H-5ZM-3-1V-4Q0-8 3-4V-1' : 'M0-6 6 0 0 6-6 0Z'} fill="none"/></g>)}
@@ -245,7 +253,7 @@ export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUn
       const y = Math.min(278,Math.max(4,hover.y-20));
       return <g className="ship-stats" aria-hidden="true" transform={`translate(${x} ${y})`}>
         <rect width="260" height="146" rx="4"/><text x="9" y="16">{hover.label}</text>
-        <text x="9" y="33">{baseline.role} · Signature {stats.size} · Mk {hover.asset.mark ?? 1}</text>
+        <text x="9" y="33">{baseline.role} · Signature {sizeLabel[stats.size ?? baseline.size]} · Mk {hover.asset.mark ?? 1}</text>
         <text x="9" y="50">Space Atk {stats.spaceAttack} · Planet Atk {stats.planetaryAttack}</text>
         <text x="9" y="67">HP {stats.defense} · Armor {stats.armor} · Init {stats.initiative}</text>
         <text x="9" y="84">Cooldown {stats.cooldown} · Fuel range {stats.fuelRange}</text>

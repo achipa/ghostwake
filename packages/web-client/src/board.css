@@ -118,7 +118,10 @@ body { margin: 0; }
 .ge-site[data-move-target=false] .ge-planet-body { opacity:.45; }
 .ge-planet-body[data-uncharted=true] { opacity:.38; }
 .ge-uncharted { fill:#fff; font-size:19px; font-weight:700; paint-order:stroke; stroke:#142832; stroke-width:3px; }
-.ge-site-name { fill: #f4f7f4; text-anchor: middle; font-size: 18px; font-weight: 700; }
+.ge-site-name { fill: #f4f7f4; font-size: 18px; font-weight: 700; }
+.ge-scan-ceiling { color: #a5e4da; }
+.ge-scan-ceiling rect { fill: #142832; stroke: currentColor; }
+.ge-scan-ceiling text { fill: currentColor; font-size: 13px; font-weight: 700; }
 .ge-glyph { color: #a5e4da; stroke: currentColor; stroke-width: 1.5; fill: #28545e; }
 .ge-glyph-selected { color: #fff0b9; fill: #7c5c42; }
 .ge-echo-mark { fill: #263640; stroke: #cfb3de; stroke-width: 1.5; }
@@ -210,7 +213,7 @@ body { margin: 0; }
 .chip-inspect { flex-wrap:wrap; padding-top:7px; border-top:1px solid var(--edge); font-size:12px; }
 .chip-inspect input { width:48px; padding:4px; color:var(--ink); border:1px solid var(--edge); border-radius:3px; font:inherit; }
 .chart-caption { background:#213b45; color:#deeee9; padding:7px 12px; font:12px Consolas,monospace; }
-.map-wrap { position:relative; background:#142832; }
+.map-wrap { position:relative; background:#142832; container-type:inline-size; }
 .ge-map { aspect-ratio:670/428; }
 .ge-piece { transition:transform .38s cubic-bezier(.3,.1,.2,1); touch-action:none; cursor:grab; outline:none; }
 .ge-piece:active { cursor:grabbing; }
@@ -237,6 +240,7 @@ body { margin: 0; }
 .piece-menu .ge-panel-title button { margin-left:auto; }
 .piece-menu .mode-switch button { flex:1; }
 .scan-modes { display:grid; gap:3px; }
+.scan-shortcut-label { display:flex; align-items:center; gap:5px; }
 .ge-board .scan-modes button { display:grid; grid-template-columns:1fr auto; gap:2px 12px; text-align:left; padding:5px 9px; }
 .scan-modes button span { grid-column:1 / -1; font-size:12px; }
 .scan-modes small { color:var(--accent); }
@@ -255,5 +259,8 @@ body { margin: 0; }
 .resolve-dialog > div { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
 @media (max-width:800px) { .operations { grid-template-columns:1fr; gap:12px; } .mission-log { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); } .briefing { grid-row:span 2; } }
 @media (max-width:550px) { .mission-log { grid-template-columns:1fr; } .briefing { grid-row:auto; } .piece-menu { position:static; width:100%; max-width:none; border-radius:0; } .ge-header { flex-direction:row; align-items:center; } .ge-command { justify-content:flex-end; } .ge-command .ge-attempt { display:none; } .time-deck { padding:8px; } .time-head small { display:none; } .operations { gap:6px; } }
+.ship-context-menu { position:absolute; z-index:3; inset:6px auto auto 6px; width:min(290px, 53%); min-width:0; max-height:calc(30cqw - 12px); overflow:auto; padding:6px; font-size:12px; }
+.ship-context-menu[data-map-side='right'] { right:6px; left:auto; }
+.ge-board .ship-context-menu button { min-height:28px; padding:3px 5px; }
 @media (prefers-reduced-motion:reduce) { .ge-piece,.ge-planet-body { transition:none; } .enemy-lock-in,.ge-board .failure-action,[data-command-highlight=true],.ge-chart-enter,.ge-chart-exit { animation:none; } .ge-chart-exit { display:none; } }
 

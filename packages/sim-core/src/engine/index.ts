@@ -1,5 +1,5 @@
 import type { ResolveEpoch } from '../contracts.js';
-import { isHull, scanThresholds, workforceCapacity } from '../model.js';
+import { isHull, scanReading, workforceCapacity } from '../model.js';
 import type {
   Action, Asset, AssetStats, BuildOrder, ChartReport, EngineEvent, EntityId, Faction, JobState, Order, OrderIssue, OrderSlot, PathStep,
   Sample, SiteId, Snapshot, Tick,
@@ -279,13 +279,8 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
         continue;
       }
       const automatic = setup.passiveScanning !== false && action?.kind !== 'Scan' && !raid;
-      const baseThresholds = scanThresholds(setup, asset.assetClass);
       const scanBonus = stats(asset).scanEfficiencyBonus ?? 0;
-      const thresholds = automatic
-        ? [4,3,2,1,1].map((minimum) => Math.max(1, minimum - scanBonus) as 1 | 2 | 3 | 4)
-        : baseThresholds;
-      const depth = Math.min((dwell.get(asset.id) ?? 0) + 1, thresholds.length);
-      const minimumSignature = thresholds[depth - 1];
+      const { depth, minimumSignature } = scanReading(setup, asset.assetClass, dwell.get(asset.id) ?? 0, automatic, scanBonus);
       if (minimumSignature === undefined) continue;
       dwell.set(asset.id, depth);
       const effectiveSignature = (target: Asset) => Math.min(4, stats(target).signature

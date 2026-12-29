@@ -1,6 +1,8 @@
 import type { Action, AssetIdentity, BuildOrder, Disclosure, EntityId, FactionView, Order, OrderSlot, SiteId } from '@ghostwake/sim-core/client';
 import { hullIdOf } from '@ghostwake/sim-core/client';
 
+export const sizeLabel = { 1: 'S', 2: 'M', 3: 'L', 4: 'XL' } as const;
+
 const displayClass = (assetClass: string) => hullIdOf(assetClass)
   ? hullIdOf(assetClass)!.split('_').map((part) => part.charAt(0) + part.slice(1).toLowerCase()).join(' ')
   : assetClass === 'AnsibleHub' ? 'Ansible Hub' : assetClass;
