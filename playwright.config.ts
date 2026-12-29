@@ -11,7 +11,7 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
   ],
   ...(process.env.PLAYTEST_URL ? {} : { webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 5187 --strictPort',
+    command: 'npm run dev --workspace @ghostwake/web-client -- --port 5187',
     url: baseURL,
     reuseExistingServer: true,
   } }),
