@@ -1,6 +1,6 @@
 # W2 Contract Handoff
 
-Use [MECHANICS.md](MECHANICS.md) for rules and the W1 [scenario](fixtures/hidden-strike/scenario.json) and [replays](fixtures/hidden-strike/replays.json) for authored data and acceptance traces. W2 supplies types and test data, not simulation or session behavior.
+Use [the mechanics reference](docs/MECHANICS.md) for rules and the W1 [scenario](fixtures/hidden-strike/scenario.json) and [replays](fixtures/hidden-strike/replays.json) for authored data and acceptance traces. W2 supplies types and test data, not simulation or session behavior.
 
 | Owner | File to create | Named exports and consumers |
 | --- | --- | --- |
