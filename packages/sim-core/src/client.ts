@@ -9,6 +9,7 @@ export type {
 
 export type FactId = string;
 export { isHull, scanThresholds } from './model.js';
+export { BUILDING_TYPES, HULL_BASELINES, hullIdOf, hullStats, makeShipBlueprint, markMaterialSurcharge, passiveScanThresholds, validateLineage, yardBuildTicks } from './rules.js';
 export type TemplateId = string;
 export type PlayerBuildClass = 'Interceptor' | 'Scanner' | 'AnsibleHub' | 'Habitat';
 export interface PlanTemplate {
@@ -19,6 +20,7 @@ export interface PlanTemplate {
 }
 export interface PlanningRules extends SensorRules {
   readonly explorationHome?: SiteId;
+  readonly refuelNodes?: Readonly<Partial<Record<Faction, readonly SiteId[]>>>;
   readonly chartedSites?: Readonly<Record<SiteId, Tick>>;
   readonly chartExpansion?: { readonly tick: Tick; readonly previousEdges: readonly Edge[] };
   readonly persistentStances?: boolean;
@@ -29,7 +31,7 @@ export interface PlanningRules extends SensorRules {
   readonly lastTick: Tick;
   readonly sites: readonly SiteId[];
   readonly edges: readonly Edge[];
-  readonly classes: Readonly<Record<AssetClass, AssetStats>>;
+  readonly classes: Readonly<Partial<Record<AssetClass, AssetStats>>>;
   readonly economy: EconomyRules;
   readonly jobs: Pick<JobRules, PlayerBuildClass>;
   readonly buildOutputIds: Readonly<Record<PlayerBuildClass, readonly EntityId[]>>;

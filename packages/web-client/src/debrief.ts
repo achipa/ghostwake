@@ -1,8 +1,8 @@
 import type { Disclosure, Outcome } from '@ghostwake/sim-core/client';
 
 export const missionBriefs = {
-  1: { title: 'Beyond Home', report: 'We have opened a stable quantum wormhole large enough for a ship. For the first time in our history, another star is within reach. Home Command commissioned a deep-space Recon and refitted a planetary navy Interceptor for the crossing. The Interceptor will guard Home while Recon surveys Fork and brings its findings back to the Home Hub. Good luck, crew. Tell us what you find.' },
-  2: { title: 'The Second Signal', report: 'The Fork report is on record. Its charts show a route to Glass. Home Command has cleared Recon to follow it and bring back an initial survey. Our scientists will study the strange readings around the wormhole drives during the crossing.' },
+  1: { title: 'Beyond Home', report: 'We have opened a stable quantum wormhole large enough for a ship. For the first time in our history, another star is within reach. Home Command commissioned a Scanner Mk 1 and refitted an Interceptor Mk 1 for the crossing. The Interceptor Mk 1 will guard Home while the Scanner Mk 1 surveys Fork and brings its findings back to the Home Hub. Good luck, crew. Tell us what you find.' },
+  2: { title: 'The Second Signal', report: 'The Fork report is on record. Its charts show a route to Glass. Home Command has cleared the Scanner Mk 1 to follow it and bring back an initial survey. Our scientists will study the strange readings around the wormhole drives during the crossing.' },
   3: { title: 'Signals at the frontier', report: 'Home Command is concerned that the Ghostwakes could be stealth ships, or something our sensors cannot detect at all. Run a detailed survey of Fork and send your findings through the Home Hub. Keep Home under our control. Any revised flight plan must still account for reports already on record.' },
 };
 
@@ -22,13 +22,13 @@ const debriefs = {
   },
   unknownOrigin: {
     title: 'Our defense was overwhelmed',
-    report: `Our Interceptors put up a fight, but they were no match for the alien Dreadnought. ${ageClue}`,
-    next: 'Find where it came from. Send Recon to scan for shipyards and transmit the results before the Dreadnought arrives.',
+    report: `Our Interceptor Mk 1 ships put up a fight, but they were no match for the alien Dreadnought Mk 1. ${ageClue}`,
+    next: 'Find where it came from. Send Scanner Mk 1 to scan for shipyards and transmit the results before the Dreadnought Mk 1 arrives.',
   },
   knownYard: {
     title: 'Stop the launch',
-    report: `Our Interceptors still couldn’t stop the Dreadnought. ${ageClue} But we have a sighting of its shipyard. We can stop it from ever coming into existence.`,
-    next: 'On the next cycle, verify the yard’s location, then raid it with an Interceptor before construction finishes.',
+    report: `Our Interceptor Mk 1 ships still couldn’t stop the Dreadnought Mk 1. ${ageClue} But we have a sighting of its shipyard. We can stop it from ever coming into existence.`,
+    next: 'On the next cycle, verify the yard’s location, then raid it with an Interceptor Mk 1 before construction finishes.',
   },
   lockout: {
     title: 'No viable timeline remains',

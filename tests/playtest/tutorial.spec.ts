@@ -78,7 +78,7 @@ test('full reset clears a plotted flight and exits a direct mission URL',async (
   await expect(page.getByRole('heading',{name:'Survey Run',level:1})).toBeVisible();
   await expect(recon(page)).toHaveAttribute('data-site','Home');
   await expect(page.getByRole('slider')).toHaveValue('1');
-  await expect(button(page,'Recon: Move to Fork, 1 → 2')).toHaveCount(0);
+  await expect(button(page,'Scanner Mk 1: Move to Fork, 1 → 2')).toHaveCount(0);
   await expect(button(page,'Select Glass')).toHaveCount(0);
   expect(new URL(page.url()).searchParams.has('mission')).toBe(false);
 });
@@ -116,6 +116,7 @@ test('learns to survey, preserves a delivered sighting, and carries the timeline
   await expect(button(page,'Select Reed')).toHaveCount(0);
   await resolve(page);
   await expect(page.locator('.map-callout')).toHaveText('Route chart received');
+  await expect(ruler).toHaveValue('5');
   await expect(button(page,'Select Reed')).toBeVisible();
   await expect(button(page,'Select Glass')).toBeVisible();
   await expect(forkMarker).toHaveCount(0);
@@ -129,14 +130,14 @@ test('learns to survey, preserves a delivered sighting, and carries the timeline
   await expect(interceptor).toHaveAttribute('data-site','Home');
   await expect(interceptor.getByLabel('Engage mode',{exact:true})).toBeVisible();
   await expect(log).toContainText('Upload at Home, map 5');
-  await expect(button(page,'Recon: Move to Fork, 1 → 2')).toBeVisible();
+  await expect(button(page,'Scanner Mk 1: Move to Fork, 1 → 2')).toBeVisible();
   await expect(button(page,'Select Glass')).toBeVisible();
   await expect(button(page,'Select Reed')).toBeVisible();
   await expect(page.getByText('Scan 1: Glass',{exact:true})).toBeVisible();
   await expect(button(page,'Resolve')).toBeDisabled();
   await expect(button(page,'Select Glass')).toHaveCSS('animation-name','chart-fade-in');
   await expect(page.locator('.ge-lane').last()).toHaveCSS('animation-name','chart-fade-in');
-  await button(page,'Recon: Scan, 2 → 3').click();
+  await button(page,'Scanner Mk 1: Scan, 2 → 3').click();
   await button(page,'Delete command').click();
   await expect(page.getByRole('alert')).toHaveText('Completed mission orders are locked.');
 
@@ -170,7 +171,7 @@ test('learns to survey, preserves a delivered sighting, and carries the timeline
   await expect(interceptor.getByLabel('Engage mode',{exact:true})).toBeVisible();
   await expect(button(page,'Select Glass')).toBeVisible();
   await expect(log).toContainText(`Upload at Home, map ${finishedMap}`);
-  await expect(button(page,'Recon: Move to Fork, 1 → 2')).toBeVisible();
+  await expect(button(page,'Scanner Mk 1: Move to Fork, 1 → 2')).toBeVisible();
   await ruler.press('Home');
   await expect(button(page,'Select Glass')).toHaveCount(0);
   await expect(page.getByText('Control of Home',{exact:true})).toBeVisible();

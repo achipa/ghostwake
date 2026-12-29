@@ -80,7 +80,7 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
       expect(await page.getByRole('group',{name:'Ship mode'}).count()).toBe(0);
       await button('Scan').click();
       await button('Scan Star').click();
-      await button('Recon: Scan, 1 → 2').click();
+      await button('Scanner Mk 1: Scan, 1 → 2').click();
       await button('Delete command').click();
       expect(await button('Resolve').isDisabled()).toBe(true);
       await page.locator('[data-asset="recon"]').press('Enter');

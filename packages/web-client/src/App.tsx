@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Box, Check, Crosshair, Eye, Factory, Flag, History, Home, LockKeyhole, Navigation, Orbit, Radar, Radio, RotateCcw, Satellite, Shield, Users, X } from 'lucide-react';
 import type { Action, Asset, Disclosure, DraftEdit, Order, SessionPort, SessionState } from '@ghostwake/sim-core/client';
-import { chartAt, isHull, scanThresholds } from '@ghostwake/sim-core/client';
+import { chartAt, hullStats, isHull, scanThresholds } from '@ghostwake/sim-core/client';
 import { StarMap } from './StarMap';
 import { Timeline } from './Timeline';
 import { missionBriefs, missionDebrief } from './debrief';
-import { buildName, classNameOf, entityName, factExplanation, factName, factTick, mapLabel, slotKey, slotOf } from './presentation';
+import { assetName, buildName, classNameOf, entityName, factExplanation, factName, factTick, mapLabel, slotKey, slotOf } from './presentation';
 import './board.css';
 
 const siteOf = (fact: Disclosure) => fact.kind === 'delivery' ? fact.delivery.endpoint : fact.kind === 'wake' ? fact.endpoint : fact.site;
 const signal = (fact: Disclosure) => fact.kind === 'kill' && fact.killer.assetClass === 'Dreadnought' && fact.site === 'Home'
-  ? 'Dreadnought attacks Home' : ({ chart:'Route chart received', wake:'Wake spotted', delivery:'Scan results received', kill:'Ship engaged', capture:'Home captured', arrival:'Dreadnought at Home' })[fact.kind];
+  ? 'Dreadnought Mk 1 attacks Home' : ({ chart:'Route chart received', wake:'Wake spotted', delivery:'Scan results received', kill:'Ship engaged', capture:'Home captured', arrival:'Dreadnought Mk 1 at Home' })[fact.kind];
 const building = (asset: Asset) => !isHull(asset);
 const outcomeText = { plan:'Planning', 'home-lost':'Home lost', 'strike-stopped':'Strike stopped', 'survey-complete':'Survey complete', lockout:'Timeline locked out' };
 const missionNames = {1:'Survey Run',2:'The Second Signal',3:'First Contact'};
@@ -102,7 +102,7 @@ function Board({ session, state, stage = 3, onNextMission, onResetCampaign, tour
   const plannedCompletion = Math.max(0,...preview.frames.flatMap((frame) => frame.jobs.map((job) => job.completionTick+1)));
   const plannedEnd = Math.max(3,latestDraft+2,plannedCompletion,visited+1,position+1,...view.settledFrames.map((frame) => frame.tick+1));
   const modes = new Set(known.ownAssets.filter((entry) => view.rules.automaticEngage && !building(entry)
-    && view.rules.classes[entry.assetClass].attack > 0).map((entry) => entry.id));
+    && (view.rules.classes[entry.assetClass] ?? hullStats(entry.assetClass))!.attack > 0).map((entry) => entry.id));
   for (const order of [...draft].sort((first,second) => first.tick-second.tick || Number(first.kind === 'Raid')-Number(second.kind === 'Raid'))) {
     if (order.tick > tick || (!view.rules.persistentStances && order.tick !== tick)) continue;
     if (order.kind === 'Stance') {
@@ -132,15 +132,15 @@ function Board({ session, state, stage = 3, onNextMission, onResetCampaign, tour
   const reportReady = failed || (resolvedDraft === draft && (!play || (play.step === play.end && play.received === play.incoming.length)));
   const scanned = new Set(reportReady ? playbackView.completedSurveySites : undefined);
   const revealedStrike = facts.some((fact) => fact.kind === 'capture' || fact.kind === 'arrival') || !!view.echo?.capture;
-  const hint = stage === 1 ? (complete ? 'The Home Hub received the survey.' : !draft.length ? 'Select Recon, then Fork. Map numbers show positions; the spaces between them hold orders.'
+  const hint = stage === 1 ? (complete ? 'The Home Hub received the survey.' : !draft.length ? 'Select Scanner Mk 1, then Fork. Map numbers show positions; the spaces between them hold orders.'
     : !plannedScans.has('Fork') ? 'At Fork, choose Scan 1.' : !homeUploadPlanned ? 'Return to Home, then transmit to the Home Hub.' : 'Resolve the flight plan to deliver the survey.')
     : stage === 2 ? (!plannedScans.has('Glass') ? 'Fly through Fork to Glass and choose Scan 1.'
       : !homeUploadPlanned ? 'Return to Home and transmit the Glass survey.' : 'Resolve the flight to deliver the Glass survey.')
     : revealedStrike ? 'Scans show the Dreadnought is newer than our ships. How is that possible? Defend Home and look for its shipyard.'
-    : surveyed ? 'Survey received at Home.' : !draft.length ? 'Send Recon to Fork. Bring it back to Home to chart the onward routes.'
-    : view.rules.explorationHome && !facts.some((fact) => fact.kind === 'chart' && fact.visit.site === 'Fork') ? 'Survey Fork and bring Recon back to Home. Resolve the return flight to chart the onward routes.'
+    : surveyed ? 'Survey received at Home.' : !draft.length ? 'Send Scanner Mk 1 to Fork. Bring it back to Home to chart the onward routes.'
+    : view.rules.explorationHome && !facts.some((fact) => fact.kind === 'chart' && fact.visit.site === 'Fork') ? 'Survey Fork and bring Scanner Mk 1 back to Home. Resolve the return flight to chart the onward routes.'
     : !plannedScans.has('Fork') ? 'At Fork, choose Scan System for a detailed survey.'
-    : !homeUploadPlanned ? 'Return to Home, then select Recon and transmit to the Home Hub.' : 'Your flight plan is ready to resolve.';
+    : !homeUploadPlanned ? 'Return to Home, then select Scanner Mk 1 and transmit to the Home Hub.' : 'Your flight plan is ready to resolve.';
 
   function scrub(step: number) {
     if (play && !failed) {
@@ -202,7 +202,7 @@ function Board({ session, state, stage = 3, onNextMission, onResetCampaign, tour
   const nextEngaged = (view.rules.automaticEngage && nextRaid) || (nextStance?.kind === 'Stance' ? nextStance.stance === 'Engage'
     : !!(asset && (view.rules.persistentStances || view.rules.automaticEngage) && modes.has(asset.id)));
   const canRaid = view.rules.automaticEngage || nextEngaged;
-  const canEngage = !!asset && view.rules.classes[asset.assetClass].attack > 0;
+  const canEngage = !!asset && (view.rules.classes[asset.assetClass] ?? hullStats(asset.assetClass))!.attack > 0;
   const builds = actionFrame?.builds.filter(({value}) => value.source.kind === 'yard' ? value.source.yardId === tool : value.source.site === site && !tool) ?? [];
   const siteBuilds = builds.filter(({value}) => value.source.kind === 'independent' && !draft.some((order) => order.kind === 'Build' && order.outputId === value.outputId));
   const highlight = highlighted && draft.includes(highlighted) ? highlighted : null;
@@ -223,12 +223,14 @@ function Board({ session, state, stage = 3, onNextMission, onResetCampaign, tour
     if (!current || (!option.issue && (current.issue || option.value.tick < current.value.tick))) hullBuilds.set(option.value.assetClass,option);
   }
   const buildTerms = (build: Extract<Order, {kind:'Build'}>) => {
-    if (build.assetClass === 'Dreadnought') return '';
+    if (!(build.assetClass === 'Interceptor' || build.assetClass === 'Scanner'
+      || build.assetClass === 'AnsibleHub' || build.assetClass === 'Habitat')) return '';
     const rule = view.rules.jobs[build.assetClass];
     return rule ? `${rule.materials} materials · ${rule.workforce} workforce · ${rule.duration} rounds` : '';
   };
   const scheduleBuild = (build: Extract<Order, {kind:'Build'}>) => {
-    const rule = build.assetClass === 'Dreadnought' ? undefined : view.rules.jobs[build.assetClass];
+    const rule = build.assetClass === 'Interceptor' || build.assetClass === 'Scanner'
+      || build.assetClass === 'AnsibleHub' || build.assetClass === 'Habitat' ? view.rules.jobs[build.assetClass] : undefined;
     return !!rule && edit([{kind:'upsert',order:build}],build.tick+rule.duration);
   };
   const inspect = (fact: Disclosure, step=factTick(fact), location=siteOf(fact)) => { scrub(step); setSite(location); setFact(fact.id); };
@@ -253,7 +255,7 @@ function Board({ session, state, stage = 3, onNextMission, onResetCampaign, tour
       <div className="map-wrap"><StarMap view={{...playbackView,facts}} tick={tick} ownAssets={known.ownAssets} draft={draft} selectedSite={site} selectedUnit={tool ?? undefined} selectedFact={selectedFact}
         highlightedOrder={highlight} editable={mapEditable} engaged={modes} producing={producing} onSite={selectSite} onFact={inspect} onAsset={(next) => { setTool(next.id === tool ? null : next.id); setSite(next.site); setSiteMenu(false); setScanOpen(false); setNote(''); }}
         onMove={(ship,destination) => place(ship,{kind:'Move',site:destination})} callout={play?.stop ? {site:siteOf(play.stop), label:signal(play.stop)} : undefined}/>
-      {asset && mapEditable && <section className="piece-menu" aria-label={`${entityName(asset.id)} orders`}><div className="ge-panel-title"><div><p className="ge-kicker">{asset.site} / {classNameOf(asset.assetClass)}</p><h2>{entityName(asset.id)}</h2></div><button title="Close orders" aria-label="Close orders" onClick={() => setTool(null)}><X size={15}/></button></div>
+      {asset && mapEditable && <section className="piece-menu" aria-label={`${assetName(asset)} orders`}><div className="ge-panel-title"><div><p className="ge-kicker">{asset.site} / {hullStats(asset.assetClass)?.size ? `Signature ${hullStats(asset.assetClass)!.size}` : 'Structure'}</p><h2>{assetName(asset)}</h2></div><button title="Close orders" aria-label="Close orders" onClick={() => setTool(null)}><X size={15}/></button></div>
         {!building(asset) && <>{canEngage && <div className="mode-switch" role="group" aria-label="Ship mode">{(['Passive','Engage'] as const).map((stance) => <button key={stance} aria-pressed={nextEngaged === (stance === 'Engage')} onClick={() => {
           if (edit([{kind:'upsert',order:{kind:'Stance',unitId:asset.id,tick:actionStep,stance}}])) setTool(asset.id);
         }}>{stance === 'Engage' ? <Crosshair size={15}/> : <Eye size={15}/>} {stance === 'Passive' ? 'Observe' : 'Engage'}</button>)}</div>}

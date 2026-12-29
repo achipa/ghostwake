@@ -34,7 +34,7 @@ async function recon(page: Page,detour=false) {
   if(detour) { await move(page,'recon',10,'Fork'); await move(page,'recon',11,'Home'); await order(page,'recon',12,'Transmit to Home Hub'); }
   else await order(page,'recon',10,'Transmit to Forward Hub');
 }
-async function defend(page: Page) { await order(page,'home-yard',1,'Build Interceptor at Home Yard'); }
+async function defend(page: Page) { await order(page,'home-yard',1,'Build Interceptor Mk 1 at Home Yard'); }
 async function reset(page: Page) {
   await button(page,'Reset attempt').click();
   const confirm = button(page,'Retry mission');
@@ -61,7 +61,7 @@ test('use a delivered yard sighting to retry and win before launch',async ({page
   await reset(page);
   await expect(evidence(page)).toContainText('Last cycle: yard sighted at Anvil');
   await defend(page); await recon(page,true);
-  await order(page,'home-yard',3,'Build Interceptor at Home Yard');
+  await order(page,'home-yard',3,'Build Interceptor Mk 1 at Home Yard');
   for (const ship of ['defender','reserve']) {
     await move(page,ship,6,'Fork'); await move(page,ship,8,'Glass'); await move(page,ship,9,'Anvil');
     await order(page,ship,10,'Scan'); await button(page,'Scan Star').click(); await order(page,ship,12,'Raid system');
@@ -72,10 +72,10 @@ test('use a delivered yard sighting to retry and win before launch',async ({page
   await expect(button(page,'Next map')).toBeDisabled();
 });
 
-test('enemy Recon cannot intercept the upload even on the former patrol route',async ({page}) => {
+test('enemy Scanner Mk 1 cannot intercept the upload even on the former patrol route',async ({page}) => {
   test.setTimeout(65000);
   await start(page,2); await defend(page); await recon(page); await resolve(page);
-  await expect(evidence(page).locator('.ge-facts button')).toHaveText(['Upload at Glass, map 11','Interceptor destroyed at Home, map 19','Home captured, map 19']);
+  await expect(evidence(page).locator('.ge-facts button')).toHaveText(['Upload at Glass, map 11','Interceptor Mk 1 destroyed at Home, map 19','Home captured, map 19']);
   await expect(piece(page,'recon')).toBeVisible();
   await reset(page); await expect(evidence(page)).toContainText('No current evidence.');
   await expect(evidence(page)).toContainText('yard sighted at Anvil');

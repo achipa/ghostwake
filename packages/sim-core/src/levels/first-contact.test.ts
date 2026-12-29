@@ -5,6 +5,7 @@ import { resolveEpoch } from '../engine/index.js';
 import { isHull } from '../model.js';
 import { createHiddenStrike } from './hidden-strike/index.js';
 import { firstContact } from './first-contact.js';
+import { tutorialLevel } from './tutorial.js';
 import { chartAt, type SessionPort } from '../client.js';
 import scenario from '../../../../fixtures/hidden-strike/scenario.json';
 import replays from '../../../../fixtures/hidden-strike/replays.json';
@@ -21,6 +22,33 @@ function chartTrip(session: SessionPort, draft: readonly Order[]) {
   expect(session.dispatch({kind:'resolve',keepFacts:charts.map((fact) => fact.id)}).ok).toBe(true);
   return charts;
 }
+
+it('keeps the authored tutorial on its explicit-scan teaching cadence', () => {
+  const base = createHiddenStrike(scenario as unknown as ScenarioFixture, replays as unknown as ReplayFixtures);
+  const tutorial = tutorialLevel(base,2);
+  const variant = tutorial.getVariant(tutorial.variantIds[0]!)!;
+  expect(variant.setup).toMatchObject({
+    passiveScanning:false,
+    movementCooldowns:false,
+    minimumVolleyDamage:false,
+    routeChartOnTransmit:true,
+  });
+  expect(tutorial.publicRules).toMatchObject({
+    passiveScanning:false,
+    movementCooldowns:false,
+    minimumVolleyDamage:false,
+    routeChartOnTransmit:true,
+  });
+  const result = resolveEpoch({setup:variant.setup,orders:{player:[
+    {kind:'Move',tick:1,unitId:'recon',site:'Fork'},
+    {kind:'Scan',tick:2,unitId:'recon'},
+    {kind:'Move',tick:3,unitId:'recon',site:'Home'},
+    {kind:'Transmit',tick:4,unitId:'recon',receiverId:'home-hub'},
+  ],ai:variant.orders}});
+  expect(result.events.filter((event) => event.kind === 'chart')).toMatchObject([
+    {tick:4,returnTick:3,visit:{site:'Fork',tick:2}},
+  ]);
+});
 
 it('reveals only neighboring routes on the return map, locks the report, and resets the chart', () => {
   const level = firstContact(createHiddenStrike(scenario as unknown as ScenarioFixture, replays as unknown as ReplayFixtures));

@@ -4,6 +4,20 @@
 
 This is the rules reference for [Stop the Hidden Strike](PLAYTEST_PLAN.md). The [original analysis](../Ghostwake%204X%20Mechanics%20Analysis/Ghostwake4XMechanicsAnalysis.html) explains the design risks; [the discussion](../discussion.txt) records the alternatives. Use this reference when those sources differ. Rules below are settled unless marked **slice default** (a proposed implementation convention) or **later** (do not implement yet). Timing, costs, map layout and AI scripts belong to the level, not the general rules.
 
+## Ruleset 2 migration
+
+The [ship](ghostwake_ruleset_ships.md), [building](ghostwake_ruleset_buildings.md), and [technology/economy](ghostwake_ruleset_tech_economy.md) specifications replace the older slice defaults where they disagree. The engine now defaults to the complete 2-by-4 hull roster, permanent crew costs, drive cooldowns, overdrive, operational refuel range, passive dwell scanning, On-World scan penalties, domain-specific attacks, and minimum-one armed-volley damage. Authored Hidden Strike data explicitly opts back into its original one-hop cadence, action-only scanning, and pooled-combat convention so its acceptance traces remain reproducible.
+
+### Tutorial behavior to review
+
+- **Scanner movement is unchanged:** the Mk1 Scanner still has cooldown 0, so tutorial trips still allow one adjacent jump per tick.
+- **Passive scanning changes how surveys are taught:** under Ruleset 2, dwell starts without a Scan order, and the Scan 1 control is no longer the only way to advance detection depth. The tutorial intentionally keeps action-only scanning while its walkthrough still asks the player to choose Scan 1.
+- **Waiting can reveal more:** switching the tutorial to the new default would buffer Home-station and uncommanded Wait samples, and a Scanner's `SENSORS` efficiency can disclose the signature-1 Scout at Glass earlier.
+- **Large-ship movement changes:** the Dreadnought's two recharge ticks affect authored strike paths, but the tutorial itself never moves one.
+- **Economy labels change outside the legacy fixture:** ship crew is permanently consumed from People. Habitat workforce growth and per-tick job slots are retained only for the explicitly authored Hidden Strike slice.
+
+The compatibility switches are scenario data (`passiveScanning`, `movementCooldowns`, and `minimumVolleyDamage`), not alternate random branches. Removing them exercises the new engine defaults; keeping them is the documented tutorial/fixture exception.
+
 ## M1. Three different ways to move through time
 
 | Operation | What happens | What persists |

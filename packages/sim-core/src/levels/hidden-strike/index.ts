@@ -37,6 +37,9 @@ export const createHiddenStrike: CreateHiddenStrike = (scenario, replays) => {
   const publicRules: PlanningRules = {
     setupTick: scenario.setupTick, lastTick: scenario.lastTick, sites, edges: scenario.edges,
     scanMinimumByDwell: scenario.conventions.scanMinimumByDwell,
+    ...(scenario.conventions.passiveScanning !== undefined && {passiveScanning:scenario.conventions.passiveScanning}),
+    ...(scenario.conventions.movementCooldowns !== undefined && {movementCooldowns:scenario.conventions.movementCooldowns}),
+    ...(scenario.conventions.minimumVolleyDamage !== undefined && {minimumVolleyDamage:scenario.conventions.minimumVolleyDamage}),
     hubRangeHops: scenario.conventions.hubRangeHops, classes: scenario.classes, economy: scenario.resources.player,
     jobs: { Interceptor: scenario.jobs.Interceptor, AnsibleHub: scenario.jobs.AnsibleHub },
     buildOutputIds: {

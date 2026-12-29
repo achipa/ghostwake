@@ -1,8 +1,22 @@
-import type { Action, BuildOrder, Disclosure, EntityId, FactionView, Order, OrderSlot, SiteId } from '@ghostwake/sim-core/client';
+import type { Action, AssetIdentity, BuildOrder, Disclosure, EntityId, FactionView, Order, OrderSlot, SiteId } from '@ghostwake/sim-core/client';
+import { hullIdOf } from '@ghostwake/sim-core/client';
 
-export const classNameOf = (assetClass: string) => assetClass === 'AnsibleHub' ? 'Ansible Hub' : assetClass;
-export const entityName = (id: EntityId) => id === 'defender' ? 'Interceptor 1' : id === 'reserve' ? 'Interceptor 2'
-  : id.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+const displayClass = (assetClass: string) => hullIdOf(assetClass)
+  ? hullIdOf(assetClass)!.split('_').map((part) => part.charAt(0) + part.slice(1).toLowerCase()).join(' ')
+  : assetClass === 'AnsibleHub' ? 'Ansible Hub' : assetClass;
+export const classNameOf = (assetClass: string, mark?: number) =>
+  `${displayClass(assetClass)}${hullIdOf(assetClass) ? ` Mk ${mark ?? 1}` : ''}`;
+export const assetName = (asset: Pick<AssetIdentity,'assetClass' | 'mark'>) =>
+  classNameOf(asset.assetClass,asset.mark);
+export const entityName = (id: EntityId) => {
+  const hull = id === 'recon' || id.startsWith('recon-') ? ['Scanner',1] as const
+    : id === 'defender' || id === 'home-interceptor' ? ['Interceptor',1] as const
+      : id === 'reserve' ? ['Interceptor',1] as const
+        : id === 'strike' ? ['Dreadnought',1] as const
+          : id === 'patrol' ? ['Interceptor',1] as const : null;
+  return hull ? classNameOf(hull[0],hull[1])
+    : id.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+};
 
 export function slotOf(order: Order): OrderSlot {
   if (order.kind === 'Build') return { kind: 'build', outputId: order.outputId };
@@ -21,7 +35,7 @@ export function actionName(action: Action): string {
 
 export function buildName(order: BuildOrder): string {
   const source = order.source.kind === 'yard' ? entityName(order.source.yardId) : order.source.site;
-  return `Build ${order.assetClass === 'Scanner' ? 'Recon' : classNameOf(order.assetClass)} at ${source}`;
+  return `Build ${classNameOf(order.assetClass,order.mark)} at ${source}`;
 }
 
 export function orderName(order: Order): string {
@@ -36,9 +50,9 @@ export function factName(fact: Disclosure): string {
     case 'chart': return `Routes charted at ${fact.visit.site}, ${mapLabel(fact.tick)}`;
     case 'delivery': return `Upload at ${fact.delivery.endpoint}, ${mapLabel(fact.delivery.tick)}`;
     case 'wake': return `Wake at ${fact.endpoint}, ${mapLabel(fact.tick)}`;
-    case 'kill': return `${classNameOf(fact.victim.assetClass)} destroyed at ${fact.site}, ${mapLabel(fact.tick)}`;
+    case 'kill': return `${classNameOf(fact.victim.assetClass,fact.victim.mark)} destroyed at ${fact.site}, ${mapLabel(fact.tick)}`;
     case 'capture': return `${fact.site} captured, ${mapLabel(fact.tick)}`;
-    case 'arrival': return `${classNameOf(fact.attacker.assetClass)} arrived at ${fact.site}, ${mapLabel(fact.tick)}`;
+    case 'arrival': return `${classNameOf(fact.attacker.assetClass,fact.attacker.mark)} arrived at ${fact.site}, ${mapLabel(fact.tick)}`;
   }
 }
 
@@ -48,8 +62,8 @@ export function factExplanation(fact: Disclosure): string {
     case 'delivery': return `Locked: preserve the sampled sets, the carrier's path and survival through ${mapLabel(fact.delivery.tick)}, and a working receiver at upload. The wake does not block other traffic.`;
     case 'wake': return 'Locked: preserve the disclosed path and upload endpoint. The receiver location and sample contents are not disclosed by the wake.';
     case 'kill': return `Locked: ${classNameOf(fact.killer.assetClass)} must still be credited with destroying this ${classNameOf(fact.victim.assetClass)} here on ${mapLabel(fact.tick)}.`;
-    case 'capture': return `Recorded outcome: ${classNameOf(fact.attacker.assetClass)} captured ${fact.site} on ${mapLabel(fact.tick)}.`;
-    case 'arrival': return 'The Dreadnought reached Home, but your defense held. This report does not lock its arrival into future plans.';
+    case 'capture': return `Recorded outcome: ${classNameOf(fact.attacker.assetClass,fact.attacker.mark)} captured ${fact.site} on ${mapLabel(fact.tick)}.`;
+    case 'arrival': return `The ${classNameOf(fact.attacker.assetClass,fact.attacker.mark)} reached Home, but your defense held. This report does not lock its arrival into future plans.`;
   }
 }
 
