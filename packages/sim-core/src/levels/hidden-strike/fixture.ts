@@ -46,7 +46,7 @@ function assets(tuples: readonly UnitTuple[], faction: Faction): Asset[] {
 
 export function createVariants(scenario: ScenarioFixture): ReadonlyMap<string, VariantPlan> {
   const { setupTick, lastTick, edges, classes, jobs, resources } = scenario;
-  const { hubRangeHops, scanMinimumByDwell } = scenario.conventions;
+  const { hubRangeHops, scanMinimumByDwell, passiveScanning, movementCooldowns, minimumVolleyDamage } = scenario.conventions;
   const strikeBuilds = scenario.aiCommonBuilds.map((tuple) => decodeOrder(tuple));
   const strikeBuild = scenario.aiCommonBuilds.find((tuple) => tuple[1] === 'Dreadnought');
   if (!strikeBuild) throw new Error('Hidden Strike requires an authored Dreadnought build');
@@ -70,6 +70,9 @@ export function createVariants(scenario: ScenarioFixture): ReadonlyMap<string, V
   return new Map(scenario.variants.map((variant) => {
     const setup: EpochSetup = {
       setupTick, lastTick, edges, classes, jobs, resources, hubRangeHops, scanMinimumByDwell,
+      ...(passiveScanning !== undefined && {passiveScanning}),
+      ...(movementCooldowns !== undefined && {movementCooldowns}),
+      ...(minimumVolleyDamage !== undefined && {minimumVolleyDamage}),
       initialAssets: [
         ...assets(scenario.initial.player, 'player'), ...assets(scenario.initial.aiCommon, 'ai'),
         ...assets(variant.initial, 'ai'),

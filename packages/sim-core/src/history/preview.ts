@@ -1,10 +1,13 @@
 import type { FactionView, KnownFrame, PlanIssue, PlayerBuildClass, PreviewFrame } from '../client.js';
 import { chartAt } from '../client.js';
 import { isHull as hullClass, workforceCapacity } from '../model.js';
+import { hullIdOf, hullStats, makeShipBlueprint } from '../rules.js';
 import type { PreviewKnown } from '../contracts.js';
-import type { Action, Asset, AssetIdentity, BuildOrder, Draft, HullClass, Order, OrderSlot, SiteId, Tick } from '../model.js';
+import type { Action, Asset, AssetIdentity, BuildOrder, Draft, EntityId, HullClass, Order, OrderSlot, SiteId, Tick } from '../model.js';
 import { immutableCopy, ordinal } from './ledger.js';
 
+const playerBuildClass = (value: BuildOrder['assetClass']): value is PlayerBuildClass =>
+  value === 'Interceptor' || value === 'Scanner' || value === 'AnsibleHub' || value === 'Habitat';
 const slotOf = (order: Order): OrderSlot => order.kind === 'Build' ? { kind: 'build', outputId: order.outputId }
   : { kind: order.kind === 'Stance' ? 'stance' : 'action', tick: order.tick, unitId: order.unitId };
 const slotKey = (order: Order) => JSON.stringify(slotOf(order));
@@ -56,11 +59,20 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
   };
   const locked = (factId: string, tick: Tick, slot: OrderSlot, message: string) =>
     issues.push({ code: 'locked-fact', tick, slot, factId, message });
-  const jobRule = (assetClass: BuildOrder['assetClass']) => assetClass === 'Dreadnought' ? undefined : rules.jobs[assetClass];
+  const jobRule = (assetClass: BuildOrder['assetClass']) =>
+    playerBuildClass(assetClass) ? rules.jobs[assetClass] : undefined;
   let materials = initial.economy.materials;
+  let availablePeople = initial.economy.people;
   const engaged = new Set<string>();
+  const lastJumpTick = new Map<EntityId, Tick>();
+  const stats = (asset: Asset) => {
+    const hullId = hullIdOf(asset.assetClass);
+    if (hullId && asset.developmentFactors) return makeShipBlueprint(hullId, asset.developmentFactors).stats;
+    return { ...(hullStats(asset.assetClass) ?? {}), ...rules.classes[asset.assetClass] } as NonNullable<ReturnType<typeof hullStats>>;
+  };
   const engageOnSpawn = (asset: Asset) => {
-    if (rules.automaticEngage && isHull(asset) && rules.classes[asset.assetClass].attack > 0) engaged.add(asset.id);
+    if (rules.automaticEngage && isHull(asset)
+      && (rules.classes[asset.assetClass] ?? hullStats(asset.assetClass))!.attack > 0) engaged.add(asset.id);
   };
   for (const asset of assets.values()) engageOnSpawn(asset);
 
@@ -75,7 +87,12 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
       if (job.completionTick === tick) {
         const site = buildSite(order);
         if (site !== undefined) {
-          const asset = { id: order.outputId, assetClass: order.assetClass, faction, site };
+          const asset = {
+            id:order.outputId, assetClass:order.assetClass, faction, site,
+            ...(order.mark !== undefined && {mark:order.mark}),
+            ...(order.developmentFactors !== undefined && {developmentFactors:order.developmentFactors}),
+            ...(order.domain !== undefined && {domain:order.domain}),
+          };
           assets.set(asset.id, asset);
           engageOnSpawn(asset);
           firstSeen.set(order.outputId, tick);
@@ -87,23 +104,29 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
       }
     }
     materials += rules.economy.incomeByTick[tick] ?? 0;
+    if (availablePeople !== undefined) availablePeople += rules.economy.peopleIncomeByTick?.[tick] ?? 0;
     const starts = current.filter((order) => order.kind === 'Build').sort((left, right) =>
       ordinal(buildSite(left) ?? '', buildSite(right) ?? '') || ordinal(left.outputId, right.outputId));
     for (const order of starts) {
       const rule = jobRule(order.assetClass);
       const { source } = order;
       const validSource = rule && (source.kind === 'yard'
-        ? 'yard' in rule && source.yardId === rule.yard && assets.get(source.yardId)?.assetClass === 'Shipyard'
+        ? 'yard' in rule && source.yardId === rule.yard
+          && (assets.get(source.yardId)?.assetClass === 'Shipyard' || assets.get(source.yardId)?.assetClass === 'SHIPYARD')
         : 'independent' in rule && rule.sites.includes(source.site) && neighbors.has(source.site));
-      if (order.assetClass === 'Dreadnought' || !rule || !validSource || !rule.startTicks.includes(tick)
+      if (order.assetClass === 'Dreadnought' || !playerBuildClass(order.assetClass) || !rule || !validSource || !rule.startTicks.includes(tick)
         || !rules.buildOutputIds[order.assetClass].includes(order.outputId) || reserved.has(order.outputId)) {
         issue(order, 'This build is not available at this tick and source.');
       } else if (source.kind === 'yard' && occupied.has(source.yardId)) {
         issue(order, 'This shipyard already has an active job.');
       } else if (materials < rule.materials || workforceUsed + rule.workforce > workforceCapacity(rules.economy.workforcePerTick, assets.values(), faction)) {
         issue(order, 'Not enough materials or workforce for this build.', 'affordability');
+      } else if (availablePeople !== undefined
+        && availablePeople < (rule.people ?? hullStats(order.assetClass)?.peopleCost ?? 0)) {
+        issue(order, 'Not enough people for this build.', 'affordability');
       } else {
         materials -= rule.materials;
+        if (availablePeople !== undefined) availablePeople -= rule.people ?? hullStats(order.assetClass)?.peopleCost ?? 0;
         workforceUsed += rule.workforce;
         if (source.kind === 'yard') occupied.add(source.yardId);
         reserved.add(order.outputId);
@@ -112,11 +135,13 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
     }
 
     const beforeActions = [...assets.values()].sort(byId);
-    const hubs = beforeActions.filter((asset) => asset.assetClass === 'AnsibleHub');
+    const hubs = beforeActions.filter((asset) =>
+      asset.assetClass === 'AnsibleHub' || asset.assetClass === 'ANSIBLE_HUB' || asset.assetClass === 'CARRIER');
     if (!rules.persistentStances) engaged.clear();
     for (const order of current) if (order.kind === 'Stance') {
       const asset = assets.get(order.unitId);
-      if (asset && order.stance === 'Engage' && rules.classes[asset.assetClass].attack > 0) engaged.add(order.unitId);
+      if (asset && order.stance === 'Engage'
+        && (rules.classes[asset.assetClass] ?? hullStats(asset.assetClass))!.attack > 0) engaged.add(order.unitId);
       else engaged.delete(order.unitId);
     }
     const scans = new Map<string, 'Scan' | 'Raid'>();
@@ -127,22 +152,50 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
       if (!asset || !isHull(asset)) {
         issue(order, 'This unit cannot take orders at this tick.');
       } else if (order.kind === 'Move') {
-        if (!(neighbors.get(asset.site) ?? []).includes(order.site)) issue(order, 'Moves must follow one adjacent link.');
-        else assets.set(asset.id, { ...asset, site: order.site });
+        const route = order.route ?? [order.site];
+        const cooldown = stats(asset).cooldown ?? 0;
+        const lastJump = lastJumpTick.get(asset.id);
+        const doubleHop = cooldown === -1;
+        const validRoute = route.length > 0 && (route.length === 1 || doubleHop)
+          && route.every((site, index) => (neighbors.get(index === 0 ? asset.site : route[index - 1]!) ?? []).includes(site))
+          && (rules.movementCooldowns === false || lastJump === undefined || tick > lastJump + cooldown);
+        if (!validRoute) issue(order, 'Moves must follow one adjacent link at the hull drive cadence.');
+        else {
+          assets.set(asset.id, { ...asset, site: route.at(-1)! });
+          lastJumpTick.set(asset.id, tick);
+        }
       } else if (order.kind === 'Scan' || order.kind === 'Raid') {
         if (order.kind === 'Raid') {
-          if (rules.automaticEngage && rules.classes[asset.assetClass].attack > 0) engaged.add(asset.id);
+          if (rules.automaticEngage
+            && (rules.classes[asset.assetClass] ?? hullStats(asset.assetClass))!.attack > 0) engaged.add(asset.id);
           if (!engaged.has(asset.id)) { issue(order, rules.automaticEngage ? 'Only armed ships can raid.' : 'Raid requires Engage at the same tick.'); continue; }
         }
         scans.set(asset.id, order.kind);
         const buffer = buffers.get(asset.id) ?? [];
         buffer.push(tick);
         buffers.set(asset.id, buffer);
+      } else if (order.kind === 'Wait' || !current.some((entry) => entry.kind !== 'Build' && entry.unitId === asset.id)) {
+        if (rules.passiveScanning !== false) {
+          scans.set(asset.id,'Scan');
+          const buffer = buffers.get(asset.id) ?? [];
+          buffer.push(tick);
+          buffers.set(asset.id, buffer);
+        }
       } else if (order.kind === 'Transmit') {
-        if (!hubs.some((hub) => hub.id === order.receiverId && inRange(neighbors, asset.site, hub.site, rules.hubRangeHops))) {
+        if (!hubs.some((hub) => hub.id === order.receiverId
+          && inRange(neighbors, asset.site, hub.site, hub.assetClass === 'CARRIER' ? 1 : rules.hubRangeHops))) {
           issue(order, 'Transmit requires a friendly hub within range.');
         } else transmissions.set(asset.id, order.receiverId);
       }
+    }
+    if (rules.passiveScanning !== false) for (const asset of assets.values()) {
+      if (!isHull(asset) || scans.has(asset.id) || transmissions.has(asset.id)) continue;
+      const action = current.find((order) => order.kind !== 'Build' && order.kind !== 'Stance' && order.unitId === asset.id);
+      if (action?.kind === 'Move') continue;
+      scans.set(asset.id,'Scan');
+      const buffer = buffers.get(asset.id) ?? [];
+      buffer.push(tick);
+      buffers.set(asset.id,buffer);
     }
 
     for (const report of reports) {
@@ -151,7 +204,7 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
         || !scans.has(carrier.id))) {
         locked(report.id, tick, actionSlot(tick, carrier.id), 'This plan erases the scan that charted the system.');
       }
-      if (tick === report.tick && (!sameAsset(assets.get(carrier.id), carrier, site)
+      if (tick === (report.returnTick ?? report.tick) && (!sameAsset(assets.get(carrier.id), carrier, site)
         || beforeActions.find((asset) => asset.id === carrier.id)?.site === site)) {
         locked(report.id, tick, actionSlot(tick, carrier.id), 'This plan erases the return that delivered a route chart.');
       }
@@ -179,8 +232,8 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
       }
       if (kill.killer.faction === faction) {
         if (!engaged.has(kill.killer.id)) locked(kill.id, tick, { kind: 'stance', tick, unitId: kill.killer.id }, 'The credited killer must Engage.');
-        if (!scans.has(kill.killer.id) || (kill.victim.assetClass === 'Shipyard' && scans.get(kill.killer.id) !== 'Raid')) {
-          locked(kill.id, tick, actionSlot(tick, kill.killer.id), 'The credited killer must detect its target and raid a shipyard.');
+        if (!scans.has(kill.killer.id) || (!hullClass(kill.victim) && scans.get(kill.killer.id) !== 'Raid')) {
+          locked(kill.id, tick, actionSlot(tick, kill.killer.id), 'The credited killer must detect its target and raid a building.');
         }
       }
     }
@@ -225,11 +278,12 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
       scanDwell: Object.fromEntries([...scans.keys()].map((id) => [id, (frames.at(-1)!.scanDwell[id] ?? 0) + 1])),
       known: { tick, ownAssets: [...assets.values()].sort(byId),
         jobs: [...jobs.values()].sort((left, right) => ordinal(left.order.outputId, right.order.outputId)),
-        economy: { materials, workforceUsed, workforceTotal: workforceCapacity(rules.economy.workforcePerTick, assets.values(), faction) } },
+        economy: { materials, workforceUsed, workforceTotal: workforceCapacity(rules.economy.workforcePerTick, assets.values(), faction),
+          ...(availablePeople !== undefined && {people:availablePeople}) } },
       units: beforeActions.filter(isHull).map((asset) => ({ asset, actions: [
         { kind: 'Wait' }, { kind: 'Scan' }, { kind: 'Raid' },
         ...(neighbors.get(asset.site) ?? []).map((site) => ({ kind: 'Move', site } as const)),
-        ...hubs.filter((hub) => inRange(neighbors, asset.site, hub.site, rules.hubRangeHops))
+        ...hubs.filter((hub) => inRange(neighbors, asset.site, hub.site, hub.assetClass === 'CARRIER' ? 1 : rules.hubRangeHops))
           .map((hub) => ({ kind: 'Transmit', receiverId: hub.id } as const)),
       ] })),
       builds,
@@ -274,7 +328,8 @@ export const previewKnown: PreviewKnown = (view, draft) => {
     units: units.map(({ asset, actions }) => ({
       unitId: asset.id, assetClass: asset.assetClass,
       actions: actions.map((value) => ({ value, issue: replacementIssue({ ...value, tick: known.tick, unitId: asset.id }) })),
-      stances: (view.rules.classes[asset.assetClass].attack > 0 ? ['Passive', 'Engage'] as const : []).map((value) => ({ value,
+      stances: ((view.rules.classes[asset.assetClass] ?? hullStats(asset.assetClass))!.attack > 0
+        ? ['Passive', 'Engage'] as const : []).map((value) => ({ value,
         issue: replacementIssue({ kind: 'Stance', stance: value, tick: known.tick, unitId: asset.id }),
       })),
     })),

@@ -167,8 +167,10 @@ export const projectForFaction: ProjectForFaction = ({ faction, rules, initial, 
   const visibleRules = rules.explorationHome ? { ...rules, ...chart,
     templates: rules.templates.map((template) => ({ ...template, sites: filterSites(template.sites) })),
     jobs: { ...rules.jobs,
-      ...(rules.jobs.AnsibleHub && { AnsibleHub: { ...rules.jobs.AnsibleHub, sites: filterSites(rules.jobs.AnsibleHub.sites) } }),
-      ...(rules.jobs.Habitat && { Habitat: { ...rules.jobs.Habitat, sites: filterSites(rules.jobs.Habitat.sites) } }),
+      ...(rules.jobs.AnsibleHub && 'sites' in rules.jobs.AnsibleHub
+        ? { AnsibleHub: { ...rules.jobs.AnsibleHub, sites: filterSites(rules.jobs.AnsibleHub.sites) } } : {}),
+      ...(rules.jobs.Habitat && 'sites' in rules.jobs.Habitat
+        ? { Habitat: { ...rules.jobs.Habitat, sites: filterSites(rules.jobs.Habitat.sites) } } : {}),
     },
   } : rules;
   const frame = (snapshot: Snapshot) => ({

@@ -7,3 +7,4 @@ export { createHiddenStrike } from './levels/hidden-strike/index.js';
 export { firstContact } from './levels/first-contact.js';
 export { tutorialLevel } from './levels/tutorial.js';
 export { createSession } from './session/index.js';
+export * from './rules.js';

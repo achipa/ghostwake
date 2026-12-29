@@ -113,8 +113,12 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset,
     ? Math.max(variant.setup.lastTick+checkpoint, ...draft.map((order) => order.tick + (order.kind === 'Build' ? variant.setup.jobs[order.assetClass]?.duration ?? 0 : 0))) : variant.setup.lastTick;
   const plan = (replacement: Draft, requireLegal = false): SessionResult => {
     const draft = immutableCopy(replacement);
-    const view = extend(cycle.state.view, Math.max(1, ...draft.map((order) => order.tick + (order.kind === 'Build' && order.assetClass !== 'Dreadnought'
-      ? cycle.state.view.rules.jobs[order.assetClass]?.duration ?? 1 : 1))));
+    const view = extend(cycle.state.view, Math.max(1, ...draft.map((order) => {
+      if (order.kind !== 'Build' || !(
+        order.assetClass === 'Interceptor' || order.assetClass === 'Scanner'
+        || order.assetClass === 'AnsibleHub' || order.assetClass === 'Habitat')) return order.tick + 1;
+      return order.tick + (cycle.state.view.rules.jobs[order.assetClass]?.duration ?? 1);
+    })));
     if (history && (pastDraft.some((order) => !draft.some((entry) => JSON.stringify(entry) === JSON.stringify(order)))
       || draft.filter(({tick}) => tick <= checkpoint).length !== pastDraft.length)) {
       return reject([{code:'locked-fact',message:'Completed mission orders are locked.',tick:checkpoint,slot:null,factId:null}]);

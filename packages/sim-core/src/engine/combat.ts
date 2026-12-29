@@ -5,7 +5,11 @@ export const factions = ['player', 'ai'] as const;
 export const compare = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
 export const byId = (left: AssetIdentity, right: AssetIdentity): number => compare(left.id, right.id);
 export const bySite = (left: Asset, right: Asset): number => compare(left.site, right.site) || byId(left, right);
-export const identity = ({ id, assetClass, faction }: AssetIdentity): AssetIdentity => ({ id, assetClass, faction });
+export const identity = ({ id, assetClass, faction, mark, developmentFactors }: AssetIdentity): AssetIdentity => ({
+  id, assetClass, faction,
+  ...(mark !== undefined && {mark}),
+  ...(developmentFactors !== undefined && {developmentFactors}),
+});
 
 interface SensorAction {
   readonly sample: Sample;
@@ -18,8 +22,9 @@ type KillEvent = Extract<EngineEvent, { kind: 'kill' }>;
 
 export function resolveCombat(
   tick: Tick, assets: readonly Asset[], sensors: ReadonlyMap<EntityId, SensorAction>,
-  stats: (asset: AssetIdentity) => AssetStats,
+  stats: (asset: Asset) => AssetStats,
   knowsYard: (faction: Faction, yard: Asset) => boolean = () => false,
+  minimumVolleyDamage = false,
 ): { combat: CombatEvent[]; kills: KillEvent[] } {
   const systems = new Map<SiteId, Asset[]>();
   for (const asset of assets) {
@@ -40,15 +45,19 @@ export function resolveCombat(
       if (targets.length === 0) {
         eligible = attackers.filter(attacker => sensors.get(attacker.id)?.raid);
         canTarget = (attacker, target) => detects(attacker, target) || knowsYard(faction,target);
-        const yard = hostile.find(target => target.assetClass === 'Shipyard' && eligible.some(attacker => canTarget(attacker, target)));
-        if (yard) targets = [yard];
+        const building = hostile.find(target => !isHull(target) && eligible.some(attacker => canTarget(attacker, target)));
+        if (building) targets = [building];
       }
       targets.sort((left, right) => stats(left).defense - stats(right).defense || byId(left, right));
+      const planetary = targets.some((target) => target.domain === 'ON_WORLD');
+      const attackOf = (asset: Asset) => planetary
+        ? stats(asset).planetaryAttack ?? 0
+        : stats(asset).spaceAttack ?? stats(asset).attack;
       const contributors = eligible.filter(attacker => targets.some(target => canTarget(attacker, target)))
-        .sort((left, right) => stats(right).attack - stats(left).attack || byId(left, right));
-      const attack = contributors.reduce((total, asset) => total + stats(asset).attack, 0);
+        .sort((left, right) => attackOf(right) - attackOf(left) || byId(left, right));
+      const attack = contributors.reduce((total, asset) => total + attackOf(asset), 0);
       const armor = targets.reduce((total, asset) => total + stats(asset).armor, 0);
-      const damage = Math.max(0, attack - armor);
+      const damage = contributors.length ? Math.max(Number(minimumVolleyDamage), attack - armor) : 0;
       const pool: CombatPool = { faction, contributors: contributors.map(asset => asset.id), targets: targets.map(asset => asset.id), attack, armor, damage };
       let remaining = damage;
       const victims = new Set<Asset>();

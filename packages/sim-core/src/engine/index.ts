@@ -1,9 +1,10 @@
 import type { ResolveEpoch } from '../contracts.js';
 import { isHull, scanThresholds, workforceCapacity } from '../model.js';
 import type {
-  Action, Asset, BuildOrder, EngineEvent, EntityId, Faction, JobState, Order, OrderIssue, OrderSlot, PathStep,
+  Action, Asset, AssetStats, BuildOrder, ChartReport, EngineEvent, EntityId, Faction, JobState, Order, OrderIssue, OrderSlot, PathStep,
   Sample, SiteId, Snapshot, Tick,
 } from '../model.js';
+import { hullIdOf, hullStats, makeShipBlueprint } from '../rules.js';
 import { byId, bySite, compare, factions, identity, resolveCombat } from './combat.js';
 
 const slotsFor = (order: Order): OrderSlot => order.kind === 'Build' ? { kind: 'build', outputId: order.outputId }
@@ -12,23 +13,29 @@ const slotsFor = (order: Order): OrderSlot => order.kind === 'Build' ? { kind: '
 export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lockedDeliveries = [] }) => {
   const assets = new Map(setup.initialAssets.map(asset => [asset.id, { ...asset }]));
   const materials = { player: setup.resources.player.initialMaterials, ai: setup.resources.ai.initialMaterials };
+  const people = {
+    player:setup.resources.player.initialPeople,
+    ai:setup.resources.ai.initialPeople,
+  };
   const jobs = { player: new Map<EntityId, JobState>(), ai: new Map<EntityId, JobState>() };
   const buildSites = new Map<EntityId, SiteId>();
   const reservedIds = new Set(assets.keys());
   const paths = new Map<EntityId, PathStep[]>();
   const buffers = new Map<EntityId, Sample[]>();
+  const pendingCharts = new Map<EntityId, ChartReport[]>();
   const yardSightings = { player: new Map<string, Tick>(), ai: new Map<string, Tick>() };
   const yardKey = (id: EntityId, site: SiteId) => JSON.stringify([id,site]);
   const rememberYards = (faction: Faction, samples: readonly Sample[]) => {
     if (!setup.raidUsesSurveyIntel) return;
     for (const sample of samples) for (const contact of sample.detected) {
-      if (contact.assetClass !== 'Shipyard') continue;
+      if (contact.assetClass !== 'Shipyard' && contact.assetClass !== 'SHIPYARD') continue;
       const key = yardKey(contact.id,sample.site);
       yardSightings[faction].set(key,Math.min(sample.tick,yardSightings[faction].get(key) ?? Infinity));
     }
   };
   for (const delivery of lockedDeliveries) rememberYards(delivery.carrier.faction,delivery.samples);
   const dwell = new Map<EntityId, number>();
+  const lastJumpTick = new Map<EntityId, Tick>();
   const edges = new Map<SiteId, Set<SiteId>>();
   for (const [first, second] of setup.edges) {
     for (const [from, to] of [[first, second], [second, first]] as const) {
@@ -37,10 +44,10 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       edges.set(from, adjacent);
     }
   }
-  const inRange = (start: SiteId, end: SiteId): boolean => {
+  const inRange = (start: SiteId, end: SiteId, maximumHops = setup.hubRangeHops): boolean => {
     const visited = new Set([start]);
     let frontier = [start];
-    for (let hops = 0; hops <= setup.hubRangeHops && frontier.length; hops++) {
+    for (let hops = 0; hops <= maximumHops && frontier.length; hops++) {
       if (frontier.includes(end)) return true;
       const next: SiteId[] = [];
       for (const site of frontier) for (const neighbor of edges.get(site) ?? []) {
@@ -52,6 +59,26 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
     }
     return false;
   };
+  const distance = (start: SiteId, end: SiteId): number => {
+    const visited = new Set([start]);
+    let frontier = [start];
+    for (let hops = 0; frontier.length; hops++) {
+      if (frontier.includes(end)) return hops;
+      const next: SiteId[] = [];
+      for (const site of frontier) for (const neighbor of edges.get(site) ?? []) {
+        if (visited.has(neighbor)) continue;
+        visited.add(neighbor);
+        next.push(neighbor);
+      }
+      frontier = next;
+    }
+    return Infinity;
+  };
+  const refuelSites = (faction: Faction) => [
+    ...(setup.refuelNodes?.[faction] ?? []),
+    ...sortedAssets().filter((asset) => asset.faction === faction
+      && (asset.assetClass === 'TENDER' || asset.assetClass === 'EXTRACTOR')).map((asset) => asset.site),
+  ];
   const snapshots: Snapshot[] = [];
   const events: EngineEvent[] = [];
   const orderIssues: OrderIssue[] = [];
@@ -80,7 +107,10 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
   const sortedAssets = () => [...assets.values()].sort(byId);
   const sortedJobs = (faction: Faction) => [...jobs[faction].values()].sort((left, right) => compare(left.order.outputId, right.order.outputId));
   const capacity = (faction: Faction) => workforceCapacity(setup.resources[faction].workforcePerTick, assets.values(), faction);
-  const frame = (faction: Faction, workforceUsed: number) => ({ materials: materials[faction], workforceUsed, workforceTotal: capacity(faction) });
+  const frame = (faction: Faction, workforceUsed: number) => ({
+    materials: materials[faction], workforceUsed, workforceTotal: capacity(faction),
+    ...(people[faction] !== undefined && {people:people[faction]}),
+  });
   const snapshot = (tick: Tick, workforce: Readonly<Record<Faction, number>>): Snapshot => ({
     tick, assets: sortedAssets(),
     economy: { player: frame('player', workforce.player), ai: frame('ai', workforce.ai) },
@@ -102,7 +132,18 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       paths.set(asset.id, path);
     }
   };
-  const stats = (asset: Asset) => setup.classes[asset.assetClass];
+  const stats = (asset: Asset) => {
+    const hullId = hullIdOf(asset.assetClass);
+    if (hullId && asset.developmentFactors) return makeShipBlueprint(hullId, asset.developmentFactors).stats;
+    const baseline = hullStats(asset.assetClass);
+    const configured = setup.classes[asset.assetClass];
+    return baseline || configured ? {
+      ...baseline, ...configured,
+      ...(configured && {spaceAttack:configured.spaceAttack ?? configured.attack}),
+    } as AssetStats : {
+      signature:3 as const, attack:0, armor:0, defense:3, domain:asset.domain ?? 'IN_SPACE',
+    };
+  };
   recordPositions(setup.setupTick);
   snapshots.push(snapshot(setup.setupTick, { player: 0, ai: 0 }));
 
@@ -118,7 +159,12 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       const { order } = job;
       if (job.completionTick === tick) {
         const site = buildSites.get(order.outputId)!;
-        const asset = { id: order.outputId, assetClass: order.assetClass, faction, site };
+        const asset = {
+          id:order.outputId, assetClass:order.assetClass, faction, site,
+          ...(order.mark !== undefined && {mark:order.mark}),
+          ...(order.developmentFactors !== undefined && {developmentFactors:order.developmentFactors}),
+          ...(order.domain !== undefined && {domain:order.domain}),
+        };
         assets.set(asset.id, asset);
         engageOnSpawn(asset);
         recordJob('job-completed', tick, faction, { ...job, status: 'completed' });
@@ -129,14 +175,18 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
     const current = factions.flatMap(faction => (scheduled[faction].get(tick) ?? []).map(order => ({ faction, order })));
     const starts = current.flatMap(({ faction, order }) => order.kind === 'Build' ? [{ faction, order }] : []);
     const occupied = new Set(active.flatMap(({ job }) => job.completionTick > tick && job.order.source.kind === 'yard' ? [job.order.source.yardId] : []));
-    for (const faction of factions) materials[faction] += setup.resources[faction].incomeByTick[tick] ?? 0;
+    for (const faction of factions) {
+      materials[faction] += setup.resources[faction].incomeByTick[tick] ?? 0;
+      if (people[faction] !== undefined) people[faction]! += setup.resources[faction].peopleIncomeByTick?.[tick] ?? 0;
+    }
     for (const { faction, order } of starts.sort((left, right) => compareJobs(left.order, right.order))) {
       const rule = setup.jobs[order.assetClass];
       const source = order.source;
       const yard = source.kind === 'yard' ? assets.get(source.yardId) : undefined;
       const site = buildSite(order);
       const validSource = rule && (source.kind === 'yard'
-        ? 'yard' in rule && rule.yard === source.yardId && yard?.assetClass === 'Shipyard' && yard.faction === faction
+        ? 'yard' in rule && rule.yard === source.yardId
+          && (yard?.assetClass === 'Shipyard' || yard?.assetClass === 'SHIPYARD') && yard.faction === faction
         : 'independent' in rule && rule.sites.includes(source.site));
       if (!rule || !validSource || site === undefined || !rule.startTicks.includes(tick) || reservedIds.has(order.outputId)) {
         issue(faction, order, 'illegal-job');
@@ -146,8 +196,12 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
         issue(faction, order, 'materials');
       } else if (workforce[faction] + rule.workforce > capacity(faction)) {
         issue(faction, order, 'workforce');
+      } else if (people[faction] !== undefined
+        && people[faction]! < (rule.people ?? hullStats(order.assetClass)?.peopleCost ?? 0)) {
+        issue(faction, order, 'people');
       } else {
         materials[faction] -= rule.materials;
+        if (people[faction] !== undefined) people[faction]! -= rule.people ?? hullStats(order.assetClass)?.peopleCost ?? 0;
         workforce[faction] += rule.workforce;
         buildSites.set(order.outputId, site);
         reservedIds.add(order.outputId);
@@ -172,15 +226,33 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       }
     }
     const moves: Extract<EngineEvent, { kind: 'move' }>[] = [];
-    for (const asset of sortedAssets()) {
+    const moving = sortedAssets().filter((asset) => actions.get(asset.id)?.kind === 'Move');
+    moving.sort((left, right) => (stats(right).initiative ?? 0) - (stats(left).initiative ?? 0) || byId(left, right));
+    for (const asset of moving) {
       const action = actions.get(asset.id);
       if (action?.kind !== 'Move') continue;
-      if (!edges.get(asset.site)?.has(action.site)) {
+      const route = action.route ?? [action.site];
+      const cooldown = stats(asset).cooldown ?? 0;
+      const lastJump = lastJumpTick.get(asset.id);
+      if (setup.movementCooldowns !== false && lastJump !== undefined && tick <= lastJump + cooldown) {
         issue(asset.faction, { ...action, tick, unitId: asset.id }, 'invalid-move');
         continue;
       }
-      assets.set(asset.id, { ...asset, site: action.site });
-      moves.push({ kind: 'move', tick, unit: identity(asset), from: asset.site, to: action.site });
+      if (route.length === 0 || (route.length > 1 && cooldown !== -1)
+        || route.some((site, index) => !edges.get(index === 0 ? asset.site : route[index - 1]!)?.has(site))) {
+        issue(asset.faction, { ...action, tick, unitId: asset.id }, 'invalid-move');
+        continue;
+      }
+      const destination = route.at(-1)!;
+      const fuelRange = stats(asset).fuelRange;
+      if (setup.refuelNodes !== undefined && fuelRange !== undefined
+        && !refuelSites(asset.faction).some((site) => distance(destination, site) <= fuelRange)) {
+        issue(asset.faction, { ...action, tick, unitId: asset.id }, 'invalid-move');
+        continue;
+      }
+      assets.set(asset.id, { ...asset, site: destination });
+      lastJumpTick.set(asset.id, tick);
+      moves.push({ kind: 'move', tick, unit: identity(asset), from: asset.site, to: destination });
     }
     events.push(...moves.sort((left, right) => compare(left.to, right.to) || byId(left.unit, right.unit)));
     recordPositions(tick);
@@ -191,6 +263,8 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       if (!isHull(asset)) continue;
       const action = actions.get(asset.id);
       const raid = action?.kind === 'Raid';
+      const moved = moves.some((move) => move.unit.id === asset.id);
+      const transmitting = action?.kind === 'Transmit';
       if (raid && setup.automaticEngage && stats(asset).attack > 0) engaged.add(asset.id);
       const engage = engaged.has(asset.id);
       if (raid && !engage) issue(asset.faction, { kind: 'Raid', tick, unitId: asset.id }, 'invalid-action');
@@ -199,17 +273,29 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
         const detected = localAssets.filter((target) => target.site === asset.site && target.faction !== asset.faction && target.assetClass === 'Interceptor').map(identity);
         sensors.set(asset.id, { sample: { tick, observer: identity(asset), site: asset.site, minimumSignature: 2, detected }, engage, raid: false });
       }
-      if (action?.kind !== 'Scan' && !(raid && engage)) {
+      if ((action?.kind !== 'Scan' && !(raid && engage) && !(setup.passiveScanning !== false && !moved && !transmitting))
+        || moved || transmitting) {
         dwell.delete(asset.id);
         continue;
       }
-      const thresholds = scanThresholds(setup, asset.assetClass);
+      const automatic = setup.passiveScanning !== false && action?.kind !== 'Scan' && !raid;
+      const baseThresholds = scanThresholds(setup, asset.assetClass);
+      const scanBonus = stats(asset).scanEfficiencyBonus ?? 0;
+      const thresholds = automatic
+        ? [4,3,2,1,1].map((minimum) => Math.max(1, minimum - scanBonus) as 1 | 2 | 3 | 4)
+        : baseThresholds;
       const depth = Math.min((dwell.get(asset.id) ?? 0) + 1, thresholds.length);
       const minimumSignature = thresholds[depth - 1];
       if (minimumSignature === undefined) continue;
       dwell.set(asset.id, depth);
+      const effectiveSignature = (target: Asset) => Math.min(4, stats(target).signature
+        + Number(actions.get(target.id)?.kind === 'Transmit'
+          || (target.assetClass === 'CARRIER'
+            && [...actions.values()].some((action) => action.kind === 'Transmit' && action.receiverId === target.id)))) as 1 | 2 | 3 | 4;
       const detected = localAssets.filter(target => target.site === asset.site && target.faction !== asset.faction
-        && stats(target).signature >= minimumSignature).map(identity);
+        && (automatic
+          ? depth >= Math.max(1, 5 - effectiveSignature(target) + Number(target.domain === 'ON_WORLD') - scanBonus)
+          : effectiveSignature(target) >= minimumSignature)).map(identity);
       const sample: Sample = { tick, observer: identity(asset), site: asset.site, minimumSignature, detected };
       const buffer = buffers.get(asset.id) ?? [];
       buffer.push(sample);
@@ -218,8 +304,9 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       events.push({ kind: 'sample', ...sample });
     }
 
-    const { combat, kills } = resolveCombat(tick, localAssets, sensors, asset => setup.classes[asset.assetClass],
-      (faction,yard) => (yardSightings[faction].get(yardKey(yard.id,yard.site)) ?? Infinity) < tick);
+    const { combat, kills } = resolveCombat(tick, localAssets, sensors, stats,
+      (faction,yard) => (yardSightings[faction].get(yardKey(yard.id,yard.site)) ?? Infinity) < tick,
+      setup.minimumVolleyDamage !== false);
     events.push(...combat, ...kills);
     for (const { victim } of kills) {
       assets.delete(victim.id);
@@ -236,12 +323,20 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       const action = actions.get(carrier.id);
       if (action?.kind !== 'Transmit' || !assets.has(carrier.id)) continue;
       const receiver = assets.get(action.receiverId);
-      if (!receiver || receiver.faction !== carrier.faction || receiver.assetClass !== 'AnsibleHub' || !inRange(carrier.site, receiver.site)) {
+      const carrierReceiver = receiver?.assetClass === 'CARRIER';
+      if (!receiver || receiver.faction !== carrier.faction
+        || (receiver.assetClass !== 'AnsibleHub' && receiver.assetClass !== 'ANSIBLE_HUB' && !carrierReceiver)
+        || (carrierReceiver && moves.some((move) => move.unit.id === receiver.id))
+        || !inRange(carrier.site, receiver.site, carrierReceiver ? 1 : setup.hubRangeHops)) {
         issue(carrier.faction, { ...action, tick, unitId: carrier.id }, 'invalid-receiver');
         continue;
       }
       const samples = buffers.get(carrier.id);
       if (!samples?.length) continue;
+      if (setup.routeChartOnTransmit) {
+        for (const report of pendingCharts.get(carrier.id) ?? []) events.push({ kind:'chart', ...report, tick });
+        pendingCharts.delete(carrier.id);
+      }
       events.push({ kind: 'delivery', tick, carrier: identity(carrier), endpoint: carrier.site, receiver, path: paths.get(carrier.id)!.slice(), samples });
       rememberYards(carrier.faction,samples);
       buffers.delete(carrier.id);
@@ -262,7 +357,12 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       }
       for (const visit of visits.values()) {
         const chartEdges = setup.edges.filter((edge) => edge.includes(visit.site));
-        events.push({ kind: 'chart', tick, site: home, carrier: move.unit, visit, edges: chartEdges });
+        const report = { tick, returnTick:tick, site:home, carrier:move.unit, visit, edges:chartEdges };
+        if (setup.routeChartOnTransmit) {
+          const pending = pendingCharts.get(move.unit.id) ?? [];
+          pending.push(report);
+          pendingCharts.set(move.unit.id,pending);
+        } else events.push({ kind:'chart', ...report });
       }
     }
 

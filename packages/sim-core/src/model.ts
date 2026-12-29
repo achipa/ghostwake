@@ -1,3 +1,5 @@
+import type { DevelopmentFactor } from './rules.js';
+
 export type Tick = number;
 export type EntityId = string;
 export type SiteId = string;
@@ -5,18 +7,23 @@ export type VariantId = string;
 export type AttemptSeed = number;
 export type Faction = 'player' | 'ai';
 export type Signature = 1 | 2 | 3 | 4;
-export type HullClass = 'Scout' | 'Scanner' | 'Interceptor' | 'Dreadnought';
-export type StructureClass = 'Shipyard' | 'AnsibleHub' | 'Habitat';
+export type HullClass =
+  | 'Scout' | 'Scanner' | 'Interceptor' | 'Dreadnought'
+  | 'SCOUT' | 'SCANNER' | 'INTERCEPTOR' | 'DESTROYER' | 'CRUISER' | 'TENDER' | 'CARRIER' | 'DREADNOUGHT';
+export type StructureClass =
+  | 'Shipyard' | 'AnsibleHub' | 'Habitat'
+  | 'EXTRACTOR' | 'HABITAT' | 'SHIPYARD' | 'LAB' | 'ANSIBLE_HUB' | 'BASTION';
 export type AssetClass = HullClass | StructureClass;
-export type BuildClass = 'Interceptor' | 'Scanner' | 'AnsibleHub' | 'Habitat' | 'Dreadnought';
+export type FixtureAssetClass = 'Scout' | 'Scanner' | 'Interceptor' | 'Shipyard' | 'AnsibleHub' | 'Habitat' | 'Dreadnought';
+export type BuildClass = HullClass | StructureClass;
 export const isHull = (asset: { assetClass: AssetClass }): asset is { assetClass: HullClass } =>
-  asset.assetClass !== 'Shipyard' && asset.assetClass !== 'AnsibleHub' && asset.assetClass !== 'Habitat';
+  !['Shipyard','AnsibleHub','Habitat','EXTRACTOR','HABITAT','SHIPYARD','LAB','ANSIBLE_HUB','BASTION'].includes(asset.assetClass);
 export type Stance = 'Passive' | 'Engage';
 export type TerminalReason = 'home-lost' | 'strike-stopped' | 'survey-complete' | 'lockout';
 export type Outcome = { readonly kind: 'plan'; readonly tick: Tick }
   | { readonly kind: TerminalReason; readonly tick: Tick };
 
-export type Move = { readonly kind: 'Move'; readonly site: SiteId };
+export type Move = { readonly kind: 'Move'; readonly site: SiteId; readonly route?: readonly SiteId[] };
 export type Transmit = { readonly kind: 'Transmit'; readonly receiverId: EntityId };
 export type StationaryAction = { readonly kind: 'Wait' | 'Scan' | 'Raid' };
 export type Action = Move | Transmit | StationaryAction;
@@ -35,6 +42,9 @@ export interface BuildOrder {
   readonly assetClass: BuildClass;
   readonly outputId: EntityId;
   readonly source: BuildSource;
+  readonly mark?: number;
+  readonly developmentFactors?: readonly DevelopmentFactor[];
+  readonly domain?: 'IN_SPACE' | 'ON_WORLD';
 }
 export type Order = ActionOrder | StanceOrder | BuildOrder;
 export type Draft = readonly Order[];
@@ -46,40 +56,51 @@ export interface AssetStats {
   readonly attack: number;
   readonly armor: number;
   readonly defense: number;
+  readonly spaceAttack?: number;
+  readonly planetaryAttack?: number;
+  readonly size?: Signature;
+  readonly cooldown?: number;
+  readonly initiative?: number;
+  readonly fuelRange?: number;
+  readonly scanEfficiencyBonus?: 0 | 1;
+  readonly peopleCost?: number;
+  readonly rawMaterialsCost?: number;
+  readonly domain?: 'IN_SPACE' | 'ON_WORLD';
 }
 export interface AssetIdentity {
   readonly id: EntityId;
   readonly assetClass: AssetClass;
   readonly faction: Faction;
+  readonly mark?: number;
+  readonly developmentFactors?: readonly DevelopmentFactor[];
 }
 export interface Asset extends AssetIdentity {
   readonly site: SiteId;
+  readonly domain?: 'IN_SPACE' | 'ON_WORLD';
 }
 export type Edge = readonly [SiteId, SiteId];
 export interface EconomyRules {
   readonly initialMaterials: number;
   readonly incomeByTick: Readonly<Partial<Record<Tick, number>>>;
   readonly workforcePerTick: number;
+  readonly initialPeople?: number;
+  readonly peopleIncomeByTick?: Readonly<Partial<Record<Tick, number>>>;
 }
 export interface JobTerms {
   readonly materials: number;
   readonly workforce: number;
+  readonly people?: number;
   readonly duration: number;
   readonly startTicks: readonly Tick[];
 }
 export type YardJobRule = JobTerms & { readonly yard: EntityId };
 export type IndependentJobRule = JobTerms & { readonly independent: true; readonly sites: readonly SiteId[] };
-export type JobRules = Readonly<{
-  Interceptor?: YardJobRule;
-  Scanner?: YardJobRule;
-  AnsibleHub?: IndependentJobRule;
-  Habitat?: IndependentJobRule;
-  Dreadnought?: YardJobRule;
-}>;
+export type JobRules = Readonly<Partial<Record<HullClass, YardJobRule> & Record<StructureClass, IndependentJobRule>>>;
 export interface EconomyFrame {
   readonly materials: number;
   readonly workforceUsed: number;
   readonly workforceTotal: number;
+  readonly people?: number;
 }
 export interface JobState {
   readonly order: BuildOrder;
@@ -89,11 +110,16 @@ export interface JobState {
 export interface SensorRules {
   readonly hubRangeHops: number;
   readonly scanMinimumByDwell: Readonly<Record<'standard' | 'Scanner', readonly Signature[]>>;
+  readonly passiveScanning?: boolean;
+  readonly movementCooldowns?: boolean;
+  readonly minimumVolleyDamage?: boolean;
+  readonly routeChartOnTransmit?: boolean;
 }
 export const scanThresholds = (rules: SensorRules, assetClass: AssetClass) =>
   rules.scanMinimumByDwell[assetClass === 'Scout' || assetClass === 'Scanner' ? 'Scanner' : 'standard'];
 
 export interface EpochSetup extends SensorRules {
+  readonly refuelNodes?: Readonly<Partial<Record<Faction, readonly SiteId[]>>>;
   readonly explorationHome?: SiteId;
   readonly dreadnoughtAssaultSite?: SiteId;
   readonly persistentStances?: boolean;
@@ -102,7 +128,7 @@ export interface EpochSetup extends SensorRules {
   readonly setupTick: Tick;
   readonly lastTick: Tick;
   readonly edges: readonly Edge[];
-  readonly classes: Readonly<Record<AssetClass, AssetStats>>;
+  readonly classes: Readonly<Partial<Record<AssetClass, AssetStats>>>;
   readonly jobs: JobRules;
   readonly resources: Readonly<Record<Faction, EconomyRules>>;
   readonly initialAssets: readonly Asset[];
@@ -113,6 +139,7 @@ export interface PathStep {
 }
 export interface ChartReport {
   readonly tick: Tick;
+  readonly returnTick?: Tick;
   readonly site: SiteId;
   readonly carrier: AssetIdentity;
   readonly visit: PathStep;
@@ -180,7 +207,7 @@ export interface OrderIssue {
   readonly slot: OrderSlot;
   readonly tick: Tick;
   readonly code: 'duplicate-slot' | 'invalid-tick' | 'illegal-job' | 'yard-occupied' | 'materials' | 'workforce'
-    | 'invalid-move' | 'invalid-receiver' | 'invalid-action';
+    | 'people' | 'invalid-move' | 'invalid-receiver' | 'invalid-action';
 }
 
 export type UnitTuple = readonly [EntityId, AssetClass, SiteId];
@@ -205,7 +232,7 @@ export interface ScenarioFixture {
   readonly setupTick: 0;
   readonly lastTick: Tick;
   readonly edges: readonly Edge[];
-  readonly classes: EpochSetup['classes'];
+  readonly classes: Readonly<Record<FixtureAssetClass, AssetStats> & Partial<Record<AssetClass, AssetStats>>>;
   readonly resources: EpochSetup['resources'];
   readonly jobs: Required<JobRules>;
   readonly initial: { readonly player: readonly UnitTuple[]; readonly aiCommon: readonly UnitTuple[] };
@@ -293,6 +320,7 @@ export interface ReplayFixtures {
 }
 export const workforceCapacity = (base: number, assets: Iterable<Asset>, faction: Faction) => {
   let total = base;
-  for (const asset of assets) if (asset.faction === faction && asset.assetClass === 'Habitat') total++;
+  for (const asset of assets) if (asset.faction === faction
+    && (asset.assetClass === 'Habitat' || asset.assetClass === 'HABITAT')) total++;
   return total;
 };

@@ -11,7 +11,8 @@ export function pinned(id: string, tick: number, facts: readonly Disclosure[]) {
         || samples.some((sample) => sample.tick === tick && sample.detected.some((asset) => asset.id === id));
     }
     if (fact.kind === 'wake') return fact.carrier.id === id && fact.path.some((step) => step.tick === tick);
-    if (fact.kind === 'chart') return fact.carrier.id === id && (fact.tick === tick || fact.visit.tick === tick);
+    if (fact.kind === 'chart') return fact.carrier.id === id
+      && (fact.tick === tick || (fact.returnTick ?? fact.tick) === tick || fact.visit.tick === tick);
     if (fact.kind === 'arrival') return false;
     return fact.tick === tick && (fact.kind === 'kill' ? fact.killer.id === id || fact.victim.id === id : fact.attacker.id === id);
   });

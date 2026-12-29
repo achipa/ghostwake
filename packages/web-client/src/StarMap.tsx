@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { Asset, AssetClass, Disclosure, FactionView, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
-import { chartAt, isHull } from '@ghostwake/sim-core/client';
-import { classNameOf, entityName, factName, mapLabel } from './presentation';
+import type { Asset, AssetClass, AssetIdentity, Disclosure, FactionView, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
+import { HULL_BASELINES, chartAt, hullIdOf, hullStats, isHull, makeShipBlueprint } from '@ghostwake/sim-core/client';
+import { assetName, classNameOf, entityName, factName, mapLabel } from './presentation';
 import { pinned } from './Timeline';
 import { Crosshair, Navigation } from 'lucide-react';
 
@@ -28,8 +28,11 @@ export function AssetGlyph({ assetClass }: { readonly assetClass: AssetClass }) 
     case 'AnsibleHub': return <><path d="M0-8 7 0 0 8-7 0Z"/><circle r="2" fill="currentColor" stroke="none"/></>;
     case 'Habitat': return <path d="M-9 6V2a9 9 0 0 1 18 0v4ZM-3 6V1H3V6M0-7V-10"/>;
     case 'Scanner': return <><path d="M-8 5 0-7 8 5 0 2Z"/><path d="M-5-3Q0-9 5-3" fill="none"/></>;
+    case 'SCANNER': return <><path d="M-8 5 0-7 8 5 0 2Z"/><path d="M-5-3Q0-9 5-3" fill="none"/></>;
     case 'Interceptor': return <path d="M0-9 9 7 3 4 0 7-3 4-9 7Z"/>;
+    case 'INTERCEPTOR': return <path d="M0-9 9 7 3 4 0 7-3 4-9 7Z"/>;
     case 'Dreadnought': return <path d="M-7-4-3-8H3L7-4 9 6H-9Z"/>;
+    case 'DREADNOUGHT': return <path d="M-7-4-3-8H3L7-4 9 6H-9Z"/>;
     default: return <path d="M0-8 8 6 0 3-8 6Z"/>;
   }
 }
@@ -67,7 +70,7 @@ export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUn
   const ignoreClick = useRef(false);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const animated = useRef(new Set<string>());
-  const [hover, setHover] = useState<{id: string; label: string; assetClass: AssetClass; x: number; y: number; tick: Tick} | null>(null);
+  const [hover, setHover] = useState<{asset: AssetIdentity; label: string; x: number; y: number; tick: Tick} | null>(null);
   const { sites, edges, explored } = chartAt(view.rules, view.facts, tick);
   const previousChart = useRef({ sites, edges });
   const [leaving, setLeaving] = useState<typeof previousChart.current | null>(null);
@@ -110,8 +113,8 @@ export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUn
     if (fact.kind === 'arrival') return [];
     return [{ fact, site: fact.kind === 'wake' ? fact.endpoint : fact.site, label: factName(fact), shape: fact.kind === 'wake' ? 'wake' : 'lock' }];
   });
-  const contacts = new Map<string, { asset: Pick<Asset,'id' | 'assetClass' | 'faction'>; site: SiteId; seenAt: Tick }>();
-  const recordContact = (asset: Pick<Asset,'id' | 'assetClass' | 'faction'>, site: SiteId, seenAt: Tick) => {
+  const contacts = new Map<string, { asset: AssetIdentity; site: SiteId; seenAt: Tick }>();
+  const recordContact = (asset: AssetIdentity, site: SiteId, seenAt: Tick) => {
     if (!sites.includes(site) || asset.faction === view.faction || (contacts.get(asset.id)?.seenAt ?? -Infinity) > seenAt) return;
     contacts.set(asset.id,{asset,site,seenAt});
   };
@@ -134,12 +137,19 @@ export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUn
   for (const victim of destroyed) contacts.delete(victim);
 
   const structure = (asset: Asset) => !isHull(asset);
-  const statTarget = (asset: Pick<Asset,'id' | 'assetClass'>, label: string, x: number, y: number) => {
+  const statTarget = (asset: AssetIdentity, label: string, x: number, y: number) => {
     if (!isHull(asset)) return {};
-    const {attack,defense,armor} = view.rules.classes[asset.assetClass];
-    const show = () => setHover({id:asset.id,label,assetClass:asset.assetClass,x,y,tick});
-    const hide = () => setHover((previous) => previous?.id === asset.id ? null : previous);
-    return {'aria-description':`${attack} attack, ${defense} defense, ${armor} armor`,onPointerEnter:show,onPointerLeave:hide,onFocus:show,onBlur:hide};
+    const stats = shipStats(asset);
+    const baseline = HULL_BASELINES[hullIdOf(asset.assetClass)!];
+    const show = () => setHover({asset,label,x,y,tick});
+    const hide = () => setHover((previous) => previous?.asset.id === asset.id ? null : previous);
+    return {'aria-description':`${baseline.role}, Mk ${asset.mark ?? 1}, ${stats.size} signature, ${stats.spaceAttack} space attack, ${stats.planetaryAttack} planetary attack, ${stats.defense} HP, ${stats.armor} armor, cooldown ${stats.cooldown}, initiative ${stats.initiative}, range ${stats.fuelRange}, scan bonus ${stats.scanEfficiencyBonus}, ${baseline.buildTicks} build ticks, ${baseline.rawMaterials} materials, ${baseline.people} crew`,onPointerEnter:show,onPointerLeave:hide,onFocus:show,onBlur:hide};
+  };
+  const shipStats = (asset: AssetIdentity) => {
+    const hullId = hullIdOf(asset.assetClass);
+    const blueprint = hullId && asset.developmentFactors?.length
+      ? makeShipBlueprint(hullId,asset.developmentFactors).stats : hullStats(asset.assetClass)!;
+    return {...blueprint,...view.rules.classes[asset.assetClass]} as NonNullable<typeof blueprint>;
   };
   const assetPosition = (asset: Asset) => {
     const siblings = ownAssets.filter((other) => other.site === asset.site && structure(asset) === structure(other));
@@ -190,9 +200,9 @@ export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUn
     })}
     {ownAssets.filter((asset) => sites.includes(asset.site)).map((asset) => {
       const [x,y] = assetPosition(asset);
-      const label = `${entityName(asset.id)} (${classNameOf(asset.assetClass)}) at ${asset.site}`;
+      const label = `${assetName(asset)} at ${asset.site}`;
       return <g key={asset.id} className={`ge-piece ge-glyph${selectedUnit === asset.id ? ' ge-glyph-selected' : ''}`} style={{transform:`translate(${x}px, ${y}px)`}}
-        data-asset={asset.id} data-site={asset.site} data-locked={pinned(asset.id,tick,view.facts)} role="button" aria-label={label} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,entityName(asset.id),x,y)}
+        data-asset={asset.id} data-site={asset.site} data-locked={pinned(asset.id,tick,view.facts)} role="button" aria-label={label} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,assetName(asset),x,y)}
         onClick={() => { if (!ignoreClick.current) onAsset?.(asset); ignoreClick.current = false; }} onKeyDown={(event) => activate(event,() => onAsset?.(asset))}
         onPointerDown={(event) => { ignoreClick.current = false; if (!editable || structure(asset) || event.button !== 0) return;
           drag.current = {asset,x:event.clientX,y:event.clientY}; event.currentTarget.setPointerCapture(event.pointerId); }}
@@ -213,7 +223,7 @@ export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUn
     {[...contacts.values()].map(({asset,site,seenAt},index,entries) => {
         const inRow = entries.slice(0,index).filter((other) => other.site === site && isHull(other.asset) === isHull(asset)).length;
         const [siteX,siteY] = point(site), x = siteX+35+(inRow % 2)*29, y = siteY+(isHull(asset) ? -44 : 70)-Math.floor(inRow/2)*29;
-        const name = classNameOf(asset.assetClass);
+        const name = classNameOf(asset.assetClass,asset.mark);
         const lastKnown = seenAt < tick;
         const arrivalOnly = view.facts.some((fact) => fact.kind === 'arrival' && fact.tick === tick && fact.attacker.id === asset.id) && !pinned(asset.id,tick,view.facts);
         const label = lastKnown ? `Last known ${name} at ${site}, ${mapLabel(seenAt)}` : `${arrivalOnly ? '' : 'Locked '}${name} at ${site}`;
@@ -227,12 +237,21 @@ export function StarMap({ view, tick, ownAssets, draft, selectedSite, selectedUn
     {pointer && drag.current && <g pointerEvents="none" aria-hidden="true" transform={`translate(${pointer.x} ${pointer.y}) scale(1.3)`} className="ge-glyph ge-glyph-selected ge-drag-ship"><circle r="15" className="piece-base"/><AssetGlyph assetClass={drag.current.asset.assetClass}/></g>}
     {callout && sites.includes(callout.site) && <g className="map-callout" role="status" transform={`translate(${Math.max(90,Math.min(580,point(callout.site)[0]))} ${point(callout.site)[1]-68})`}><rect x="-80" y="-15" width="160" height="24" rx="3"/><text textAnchor="middle" y="2">{callout.label}</text></g>}
     {hover && hover.tick === tick && !pointer && (() => {
-      const {attack,defense,armor} = view.rules.classes[hover.assetClass];
-      const x = hover.x > 480 ? hover.x-155 : hover.x+16;
-      const y = Math.min(360,Math.max(4,hover.y-20));
+      const stats = shipStats(hover.asset);
+      const hullId = hullIdOf(hover.asset.assetClass)!;
+      const baseline = HULL_BASELINES[hullId];
+      const rawMaterials = 'rawMatCost' in stats ? stats.rawMatCost : baseline.rawMaterials;
+      const x = hover.x > 390 ? hover.x-270 : hover.x+16;
+      const y = Math.min(278,Math.max(4,hover.y-20));
       return <g className="ship-stats" aria-hidden="true" transform={`translate(${x} ${y})`}>
-        <rect width="139" height="60" rx="4"/><text x="9" y="16">{hover.label}</text>
-        <text x="9" y="34">Attack {attack} · Defense {defense}</text><text x="9" y="51">Armor {armor}</text>
+        <rect width="260" height="146" rx="4"/><text x="9" y="16">{hover.label}</text>
+        <text x="9" y="33">{baseline.role} · Signature {stats.size} · Mk {hover.asset.mark ?? 1}</text>
+        <text x="9" y="50">Space Atk {stats.spaceAttack} · Planet Atk {stats.planetaryAttack}</text>
+        <text x="9" y="67">HP {stats.defense} · Armor {stats.armor} · Init {stats.initiative}</text>
+        <text x="9" y="84">Cooldown {stats.cooldown} · Fuel range {stats.fuelRange}</text>
+        <text x="9" y="101">Build {baseline.buildTicks} ticks · {rawMaterials} mat · {baseline.people} crew</text>
+        <text x="9" y="118">Scan bonus {stats.scanEfficiencyBonus}{hover.asset.developmentFactors?.length ? ` · ${hover.asset.developmentFactors.join(', ')}` : ''}</text>
+        <text x="9" y="136">{baseline.specialTrait}</text>
       </g>;
     })()}
   </svg>;
