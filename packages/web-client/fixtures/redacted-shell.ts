@@ -10,6 +10,7 @@ export const shellView: FactionView = {
     sites,
     edges: [['Home', 'Fork'], ['Fork', 'Glass'], ['Fork', 'Reed'], ['Glass', 'Anvil'], ['Reed', 'Loom']],
     hubRangeHops: 2,
+    passiveScanning: false,
     scanMinimumByDwell: {standard:[4,3,2,1],Scanner:[3,2,1]},
     classes: {
       Scout: { signature: 1, attack: 0, armor: 0, defense: 1 },
@@ -34,6 +35,7 @@ export const shellView: FactionView = {
   },
   initial: {
     tick: 0,
+    scanCeilings: { Home: 1 },
     ownAssets: [
       { id: 'home-hub', assetClass: 'AnsibleHub', faction: 'player', site: 'Home' },
       { id: 'home-yard', assetClass: 'Shipyard', faction: 'player', site: 'Home' },
@@ -55,6 +57,7 @@ function openingFrame(tick: Tick): PreviewFrame {
     ...initial,
     tick,
     scanDwell: {},
+    scanMinimums: {},
     economy: {
       ...initial.economy,
       materials: initial.economy.materials + (tick >= 6 ? (rules.economy.incomeByTick[6] ?? 0) : 0),

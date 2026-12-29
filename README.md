@@ -6,4 +6,6 @@
 - [Ship ruleset](docs/ghostwake_ruleset_ships.md)
 - [Technology and economy ruleset](docs/ghostwake_ruleset_tech_economy.md)
 
-Ruleset 2 is authoritative for new simulations. The legacy Hidden Strike and tutorial scenarios explicitly retain their authored movement/scanning conventions; the tutorial impact is documented in [the mechanics migration notes](docs/MECHANICS.md#ruleset-2-migration).
+Ruleset 2 is authoritative for new simulations. The legacy Hidden Strike fixture retains its authored movement and scanning conventions; the playable campaign uses passive scanning.
+
+On the star map, a radar badge shows the smallest signature a friendly sensor can detect at that timeline position: S, M, L, or XL. Ansible hubs cover all sizes immediately. Ships scan automatically while stationary; choosing a target size from a ship's on-map menu jumps the timeline without adding an order. Moving breaks a ship's coverage until its first stationary round at the destination.

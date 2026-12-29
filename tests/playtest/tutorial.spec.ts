@@ -13,7 +13,7 @@ async function resolve(page: Page) {
 }
 async function survey(page: Page, destination: string) {
   await recon(page).click();
-  await button(page,'Scan 1').click();
+  await button(page,'Scan to object of size L or larger (Cruiser/Tender)').click();
   if (destination === 'Glass') await move(page,'Fork');
   await move(page,'Home');
   await recon(page).click();
@@ -133,11 +133,11 @@ test('learns to survey, preserves a delivered sighting, and carries the timeline
   await expect(button(page,'Scanner Mk 1: Move to Fork, 1 → 2')).toBeVisible();
   await expect(button(page,'Select Glass')).toBeVisible();
   await expect(button(page,'Select Reed')).toBeVisible();
-  await expect(page.getByText('Scan 1: Glass',{exact:true})).toBeVisible();
+  await expect(page.getByText('Survey: Glass',{exact:true})).toBeVisible();
   await expect(button(page,'Resolve')).toBeDisabled();
   await expect(button(page,'Select Glass')).toHaveCSS('animation-name','chart-fade-in');
   await expect(page.locator('.ge-lane').last()).toHaveCSS('animation-name','chart-fade-in');
-  await button(page,'Scanner Mk 1: Scan, 2 → 3').click();
+  await button(page,'Scanner Mk 1: Move to Fork, 1 → 2').click();
   await button(page,'Delete command').click();
   await expect(page.getByRole('alert')).toHaveText('Completed mission orders are locked.');
 

@@ -1,14 +1,14 @@
 import type {
   Action, Asset, AssetClass, AssetIdentity, AssetStats, BuildOrder, Capture, ChartReport, Delivery, Draft, EconomyFrame, EconomyRules,
-  Edge, EntityId, Faction, HullClass, JobRules, JobState, Kill, Order, OrderSlot, Outcome, PathStep, SensorRules, SiteId, Stance, Tick,
+  Edge, EntityId, Faction, HullClass, JobRules, JobState, Kill, Order, OrderSlot, Outcome, PathStep, SensorRules, Signature, SiteId, Stance, Tick,
 } from './model.js';
 
 export type {
-  Action, Asset, AssetClass, AssetIdentity, BuildOrder, Draft, EntityId, Order, OrderSlot, Outcome, SiteId, Stance, Tick,
+  Action, Asset, AssetClass, AssetIdentity, BuildOrder, Draft, EntityId, Order, OrderSlot, Outcome, Signature, SiteId, Stance, Tick,
 } from './model.js';
 
 export type FactId = string;
-export { isHull, scanThresholds } from './model.js';
+export { isAnsible, isHull, scanReading, scanThresholds } from './model.js';
 export { BUILDING_TYPES, HULL_BASELINES, hullIdOf, hullStats, makeShipBlueprint, markMaterialSurcharge, passiveScanThresholds, validateLineage, yardBuildTicks } from './rules.js';
 export type TemplateId = string;
 export type PlayerBuildClass = 'Interceptor' | 'Scanner' | 'AnsibleHub' | 'Habitat';
@@ -66,6 +66,7 @@ export interface MemoryEcho {
 export interface KnownFrame {
   readonly tick: Tick;
   readonly ownAssets: readonly Asset[];
+  readonly scanCeilings: Readonly<Partial<Record<SiteId, Signature>>>;
   readonly jobs: readonly JobState[];
   readonly economy: EconomyFrame;
 }
@@ -98,6 +99,7 @@ export interface UnitOptions {
 }
 export interface PreviewFrame extends KnownFrame {
   readonly scanDwell: Readonly<Record<EntityId, number>>;
+  readonly scanMinimums: Readonly<Partial<Record<EntityId, Signature>>>;
   readonly units: readonly UnitOptions[];
   readonly builds: readonly OrderOption<BuildOrder>[];
 }

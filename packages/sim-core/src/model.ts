@@ -118,6 +118,15 @@ export interface SensorRules {
 export const scanThresholds = (rules: SensorRules, assetClass: AssetClass) =>
   rules.scanMinimumByDwell[assetClass === 'Scout' || assetClass === 'Scanner' ? 'Scanner' : 'standard'];
 
+export const isAnsible = ({ assetClass }: AssetIdentity) => assetClass === 'AnsibleHub' || assetClass === 'ANSIBLE_HUB';
+
+export function scanReading(rules: SensorRules, assetClass: AssetClass, previousDepth: number, automatic: boolean, bonus: number) {
+  const thresholds = scanThresholds(rules, assetClass);
+  const depth = Math.min(previousDepth + 1, automatic ? 5 : thresholds.length);
+  const minimumSignature = automatic ? Math.max(1, 5 - depth - bonus) as Signature : thresholds[depth - 1];
+  return { depth, minimumSignature };
+}
+
 export interface EpochSetup extends SensorRules {
   readonly refuelNodes?: Readonly<Partial<Record<Faction, readonly SiteId[]>>>;
   readonly explorationHome?: SiteId;

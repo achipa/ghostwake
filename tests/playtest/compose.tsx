@@ -7,11 +7,12 @@ import { App } from '../../packages/web-client/src/App';
 
 const seeds = new URL(import.meta.url).searchParams;
 const firstContactLevel = firstContact(createHiddenStrike(scenario as unknown as ScenarioFixture, replays as unknown as ReplayFixtures),false);
-const { explorationHome: _chartHome, ...publicRules } = firstContactLevel.publicRules;
+const { explorationHome: _chartHome, ...rules } = firstContactLevel.publicRules;
+const publicRules = { ...rules, passiveScanning: false };
 function precharted(variant: VariantPlan | null): VariantPlan | null {
   if (!variant) return null;
   const { explorationHome: _returnHome, ...setup } = variant.setup;
-  return { ...variant, setup };
+  return { ...variant, setup: { ...setup, passiveScanning: false } };
 }
 const level: HiddenStrikeLevel = {
   ...firstContactLevel, publicRules,

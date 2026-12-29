@@ -1,9 +1,18 @@
 import type { Disclosure, EchoSighting, FactId } from '../client.js';
 import { chartAt } from '../client.js';
 import type { CreateEcho, CrystallizeHistory, HistoryLock, ProjectForFaction, ReplaySatisfiesLocks } from '../contracts.js';
-import type { AssetIdentity, Capture, ChartReport, Delivery, Faction, Kill, Snapshot, Tick } from '../model.js';
+import type { AssetIdentity, Capture, ChartReport, Delivery, Faction, Kill, Sample, Signature, SiteId, Snapshot, Tick } from '../model.js';
+import { isAnsible } from '../model.js';
 
 export const ordinal = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
+
+export function scanCeilings(ownAssets: Snapshot['assets'], readings: readonly Pick<Sample, 'site' | 'minimumSignature'>[]) {
+  const ceilings = new Map<SiteId, Signature>(ownAssets.filter(isAnsible).map(({ site }) => [site, 1]));
+  for (const { site, minimumSignature } of readings) {
+    if (minimumSignature < (ceilings.get(site) ?? Infinity)) ceilings.set(site, minimumSignature);
+  }
+  return Object.fromEntries(ceilings);
+}
 
 export function immutableCopy<Value>(value: Value): Value {
   if (Array.isArray(value)) return Object.freeze(value.map(immutableCopy)) as Value;
@@ -173,12 +182,21 @@ export const projectForFaction: ProjectForFaction = ({ faction, rules, initial, 
         ? { Habitat: { ...rules.jobs.Habitat, sites: filterSites(rules.jobs.Habitat.sites) } } : {}),
     },
   } : rules;
-  const frame = (snapshot: Snapshot) => ({
-    tick: snapshot.tick,
-    ownAssets: snapshot.assets.filter((asset) => asset.faction === faction),
-    jobs: snapshot.jobs[faction],
-    economy: snapshot.economy[faction],
-  });
+  const scans = new Map<Tick, Sample[]>();
+  for (const event of epoch?.events ?? []) {
+    if (event.kind !== 'sample' || event.observer.faction !== faction) continue;
+    const readings = scans.get(event.tick) ?? [];
+    readings.push(event);
+    scans.set(event.tick, readings);
+  }
+  const frame = (snapshot: Snapshot) => {
+    const ownAssets = snapshot.assets.filter((asset) => asset.faction === faction);
+    return {
+      tick: snapshot.tick, ownAssets,
+      scanCeilings: scanCeilings(ownAssets, scans.get(snapshot.tick) ?? []),
+      jobs: snapshot.jobs[faction], economy: snapshot.economy[faction],
+    };
+  };
   return immutableCopy({
     faction, rules: visibleRules, initial: frame(initial),
     settledFrames: epoch?.snapshots.filter((snapshot) => snapshot.tick > initial.tick
