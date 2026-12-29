@@ -268,11 +268,6 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       if (raid && setup.automaticEngage && stats(asset).attack > 0) engaged.add(asset.id);
       const engage = engaged.has(asset.id);
       if (raid && !engage) issue(asset.faction, { kind: 'Raid', tick, unitId: asset.id }, 'invalid-action');
-      if (asset.assetClass === 'Dreadnought' && asset.site === setup.dreadnoughtAssaultSite && engage &&
-        moves.some((move) => move.unit.id === asset.id)) {
-        const detected = localAssets.filter((target) => target.site === asset.site && target.faction !== asset.faction && target.assetClass === 'Interceptor').map(identity);
-        sensors.set(asset.id, { sample: { tick, observer: identity(asset), site: asset.site, minimumSignature: 2, detected }, engage, raid: false });
-      }
       if ((action?.kind !== 'Scan' && !(raid && engage) && !(setup.passiveScanning !== false && !moved && !transmitting))
         || moved || transmitting) {
         dwell.delete(asset.id);
@@ -299,10 +294,22 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       events.push({ kind: 'sample', ...sample });
     }
 
+    // Arrival contacts are for weapons only; they never enter a ship's survey buffer.
+    if (setup.arrivalCombat) for (const asset of localAssets) {
+      if (!isHull(asset) || !engaged.has(asset.id) || !moves.some(({to}) => to === asset.site)) continue;
+      const detected = localAssets.filter((target) => target.site === asset.site && target.faction !== asset.faction && isHull(target)).map(identity);
+      if (detected.length) sensors.set(asset.id, {
+        sample: { tick, observer: identity(asset), site: asset.site, minimumSignature: 1, detected }, engage: true, raid: false,
+      });
+    }
     const { combat, kills } = resolveCombat(tick, localAssets, sensors, stats,
       (faction,yard) => (yardSightings[faction].get(yardKey(yard.id,yard.site)) ?? Infinity) < tick,
-      setup.minimumVolleyDamage !== false);
-    events.push(...combat, ...kills);
+      setup.minimumVolleyDamage !== false, setup.arrivalCombat);
+    events.push(...combat, ...kills.map((kill) => {
+      const path = paths.get(kill.victim.id);
+      return setup.arrivalCombat && path && kill.victim.faction === 'player' && kill.victim.assetClass === 'Scanner'
+        ? { ...kill, victimPath: path.slice() } : kill;
+    }));
     for (const { victim } of kills) {
       assets.delete(victim.id);
       buffers.delete(victim.id);

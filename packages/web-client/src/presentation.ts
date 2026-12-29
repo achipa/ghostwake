@@ -12,8 +12,7 @@ export const assetName = (asset: Pick<AssetIdentity,'assetClass' | 'mark'>) =>
   classNameOf(asset.assetClass,asset.mark);
 export const entityName = (id: EntityId) => {
   const hull = id === 'recon' || id.startsWith('recon-') ? ['Scanner',1] as const
-    : id === 'defender' || id === 'home-interceptor' ? ['Interceptor',1] as const
-      : id === 'reserve' ? ['Interceptor',1] as const
+    : id === 'defender' || id === 'home-destroyer' || id === 'reserve' ? ['Destroyer',1] as const
         : id === 'strike' ? ['Dreadnought',1] as const
           : id === 'patrol' ? ['Interceptor',1] as const : null;
   return hull ? classNameOf(hull[0],hull[1])

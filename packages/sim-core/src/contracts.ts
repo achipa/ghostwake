@@ -3,7 +3,7 @@ import type {
 } from './client.js';
 import type {
   AssetIdentity, AttemptSeed, Capture, ChartReport, Delivery, Draft, EpochResult, EpochSetup, EpochTrace, Faction, Kill,
-  ReplayDraft, ReplayFixtures, ScenarioFixture, Snapshot, StrikeSite, Tick, VariantId,
+  PathStep, ReplayDraft, ReplayFixtures, ScenarioFixture, Snapshot, StrikeSite, Tick, VariantId,
 } from './model.js';
 
 export type PhysicalTerminal = { readonly kind: 'home-lost'; readonly capture: Capture }
@@ -19,7 +19,7 @@ export type ResolveEpoch = (input: EpochInput) => EpochResult;
 export type HistoryLock =
   | { readonly kind: 'chart'; readonly id: FactId; readonly report: ChartReport }
   | { readonly kind: 'delivery'; readonly id: FactId; readonly delivery: Delivery }
-  | { readonly kind: 'kill'; readonly id: FactId; readonly kill: Kill }
+  | { readonly kind: 'kill'; readonly id: FactId; readonly kill: Kill; readonly victimPath?: readonly PathStep[] }
   | { readonly kind: 'existence-deadline'; readonly id: FactId; readonly asset: AssetIdentity; readonly byTick: Tick; readonly evidenceId: FactId };
 export interface HistoryLedger {
   readonly locks: readonly HistoryLock[];
@@ -66,11 +66,11 @@ export interface HiddenStrikeLevel {
   readonly variantIds: readonly VariantId[];
   readonly selectVariant: (input: VariantSelectionInput) => VariantPlan | null;
   readonly getVariant: (id: VariantId) => VariantPlan | null;
-  readonly expandReplayDraft: (names: ReplayDraft, site: StrikeSite, recon?: 'short-recon' | 'detour-recon') => Draft;
+  readonly expandReplayDraft: (names: ReplayDraft, site: StrikeSite, recon?: 'short-recon' | 'unescorted') => Draft;
   readonly applyTemplate: (view: FactionView, draft: Draft, selection: TemplateSelection) => TemplateExpansion;
   readonly pruneVariants: (ids: readonly VariantId[], acceptedDraft: Draft, ledger: HistoryLedger,
     replay: (variant: VariantPlan, draft: Draft) => EpochResult, check: ReplaySatisfiesLocks) => readonly VariantId[];
-  readonly findAlternative: (input: DecisionInput) => Draft | null;
+  readonly findAlternative?: (input: DecisionInput) => Draft | null;
 }
 export type CreateHiddenStrike = (scenario: ScenarioFixture, replays: ReplayFixtures) => HiddenStrikeLevel;
 

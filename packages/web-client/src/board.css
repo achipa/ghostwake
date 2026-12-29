@@ -214,7 +214,8 @@ body { margin: 0; }
 .chip-inspect input { width:48px; padding:4px; color:var(--ink); border:1px solid var(--edge); border-radius:3px; font:inherit; }
 .chart-caption { background:#213b45; color:#deeee9; padding:7px 12px; font:12px Consolas,monospace; }
 .map-wrap { position:relative; background:#142832; container-type:inline-size; }
-.ge-map { aspect-ratio:670/428; }
+.ge-map { aspect-ratio:670/428; user-select:none; }
+.ge-fleet-box { fill:#76d8c52b; stroke:#76d8c5; }
 .ge-piece { transition:transform .38s cubic-bezier(.3,.1,.2,1); touch-action:none; cursor:grab; outline:none; }
 .ge-piece:active { cursor:grabbing; }
 .piece-base { fill:#234952; stroke:#729a97; stroke-width:1; }

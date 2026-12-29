@@ -1,47 +1,41 @@
-import { describe, expect, it } from 'vitest';
-import scenarioJson from '../../../../../fixtures/hidden-strike/scenario.json';
-import replayJson from '../../../../../fixtures/hidden-strike/replays.json';
-import type { Asset, EpochTrace, ReplayFixtures, ScenarioFixture, Snapshot } from '../../model.js';
+import { expect, it } from 'vitest';
+import scenario from '../../../../../fixtures/hidden-strike/scenario.json';
+import replays from '../../../../../fixtures/hidden-strike/replays.json';
+import { resolveEpoch } from '../../engine/index.js';
+import type { OrderSetName, ReplayFixtures, ScenarioFixture } from '../../model.js';
 import { createVariants, expandReplay } from './fixture.js';
 
-const scenario = scenarioJson as unknown as ScenarioFixture;
-const replays = replayJson as unknown as ReplayFixtures;
+const fixture = scenario as unknown as ScenarioFixture;
+const golden = replays as unknown as ReplayFixtures;
+const variants = createVariants(fixture);
 
-describe('Hidden Strike fixture', () => {
-  it('binds player replays to the requested site independently of the AI', () => {
-    expect(expandReplay(scenario, replays, ['$recon', 'build-one'], 'Loom', 'detour-recon')).toEqual([
-      { kind: 'Move', tick: 2, unitId: 'recon', site: 'Fork' },
-      { kind: 'Move', tick: 4, unitId: 'recon', site: 'Reed' },
-      { kind: 'Move', tick: 7, unitId: 'recon', site: 'Loom' },
-      { kind: 'Scan', tick: 8, unitId: 'recon' },
-      { kind: 'Move', tick: 9, unitId: 'recon', site: 'Reed' },
-      { kind: 'Move', tick: 10, unitId: 'recon', site: 'Fork' },
-      { kind: 'Transmit', tick: 11, unitId: 'recon', receiverId: 'home-hub' },
-      { kind: 'Build', tick: 1, assetClass: 'Interceptor', outputId: 'defender', source: { kind: 'yard', yardId: 'home-yard' } },
-    ]);
-  });
-
-  it('conditions victory and capture on the actual settled assets and credited kills', () => {
-    const { evaluateTerminal } = createVariants(scenario).get('anvil')!;
-    const defender: Asset = { id: 'defender', assetClass: 'Interceptor', faction: 'player', site: 'Home' };
-    const strike: Asset = { id: 'strike', assetClass: 'Dreadnought', faction: 'ai', site: 'Home' };
-    const evaluate = (tick: number, assets: readonly Asset[], victim?: Asset) => {
-      const frame = { materials: 0, workforceUsed: 0, workforceTotal: 2 };
-      const settled: Snapshot = { tick, assets, jobs: { ai: [], player: [] }, economy: { ai: frame, player: frame } };
-      const trace: EpochTrace = {
-        snapshots: [settled], events: victim ? [{ kind: 'kill', tick, killer: defender, victim, site: victim.site }] : [],
-      };
-      return evaluateTerminal(trace, settled);
-    };
-    const yard: Asset = { id: 'strike-yard', assetClass: 'Shipyard', faction: 'ai', site: 'Anvil' };
-    expect(evaluate(12, [], { ...yard, id: 'decoy-yard' })).toBeNull();
-    expect(evaluate(14, [], yard)).toEqual({ kind: 'strike-stopped' });
-    expect(evaluate(15, [strike], yard)).toMatchObject({ kind: 'home-lost' });
-    expect(evaluate(15, [], yard)).toBeNull();
-    expect(evaluate(18, [strike, defender])).toBeNull();
-    expect(evaluate(18, [defender], strike)).toEqual({ kind: 'strike-stopped' });
-    expect(evaluate(18, [strike])).toEqual({ kind: 'home-lost', capture: {
-      tick: 18, attacker: { id: 'strike', assetClass: 'Dreadnought', faction: 'ai' }, site: 'Home',
-    } });
-  });
+it.each(golden.mainRuns)('matches the opening, hold and raid trace for $variant', ({variant,reconSite,recon}) => {
+  const {setup,orders,evaluateTerminal} = variants.get(variant)!;
+  const run = (...names: OrderSetName[]) => {
+    const epoch = resolveEpoch({setup,orders:{player:expandReplay(fixture,golden,names,reconSite),ai:orders},evaluateTerminal});
+    expect(epoch.orderIssues).toEqual([]);
+    return epoch;
+  };
+  const {expected} = golden;
+  const opening = run('opening','undefended').outcome;
+  expect([opening.kind,opening.tick]).toEqual(expected.opening);
+  const held = run(recon,'escort','hold-home');
+  expect([held.outcome.kind,held.outcome.tick]).toEqual(expected.hold);
+  const delivery = held.events.find((event) => event.kind === 'delivery')!;
+  expect([delivery.tick,delivery.carrier.id,delivery.endpoint,delivery.receiver.id,delivery.samples.map(({tick}) => tick)])
+    .toEqual(expected.upload);
+  expect(delivery.samples[0]?.detected.map(({id}) => id)).toEqual(['strike-yard']);
+  expect(held.events).toContainEqual(expect.objectContaining({kind:'job-completed',tick:expected.launchTick,job:expect.objectContaining({
+    order:expect.objectContaining({outputId:'strike'}),
+  })}));
+  expect(held.snapshots.at(-1)?.assets).toEqual(expect.arrayContaining([
+    expect.objectContaining({id:'home-destroyer',site:'Home'}), expect.objectContaining({id:'recon',site:'Home'}),
+    expect.objectContaining({id:'strike',site:'Home'}), expect.objectContaining({id:'strike-yard',site:reconSite}),
+  ]));
+  const raid = resolveEpoch({setup,orders:{player:expandReplay(fixture,golden,[recon,'escort','hold-home','raid'],reconSite),ai:orders},
+    evaluateTerminal,lockedDeliveries:[delivery]});
+  expect([raid.outcome.kind,raid.outcome.tick]).toEqual(expected.raid);
+  expect(raid.events).toContainEqual(expect.objectContaining({kind:'kill',site:reconSite,victim:expect.objectContaining({id:'strike-yard'})}));
+  expect(raid.snapshots.at(-1)?.jobs.ai).toMatchObject([{status:'cancelled',completionTick:expected.launchTick}]);
+  expect(raid.snapshots.at(-1)?.economy.ai.materials).toBe(0);
 });

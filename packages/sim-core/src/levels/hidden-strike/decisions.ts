@@ -38,12 +38,12 @@ function draftKey(draft: Draft): string {
 }
 
 function productionSchedules(scenario: ScenarioFixture): readonly BuildOrder[][] {
-  const { Interceptor, AnsibleHub } = scenario.jobs;
-  const { interceptorIds, hubId, allowOmission, useJobStartTicks } = scenario.decisionWindows.production;
+  const { Destroyer, AnsibleHub } = scenario.jobs;
+  const { destroyerIds, hubId, allowOmission, useJobStartTicks } = scenario.decisionWindows.production;
   const validStarts = (job: JobTerms) => useJobStartTicks ? job.startTicks : job.startTicks.slice(0, 1);
   const choices: BuildOrder[][] = [
-    ...interceptorIds.map((outputId) => validStarts(Interceptor).map((tick): BuildOrder => ({
-      kind: 'Build', tick, assetClass: 'Interceptor', outputId, source: { kind: 'yard', yardId: Interceptor.yard },
+    ...destroyerIds.map((outputId) => validStarts(Destroyer).map((tick): BuildOrder => ({
+      kind: 'Build', tick, assetClass: 'Destroyer', outputId, source: { kind: 'yard', yardId: Destroyer.yard },
     }))),
     validStarts(AnsibleHub).flatMap((tick) => AnsibleHub.sites.map((site): BuildOrder => ({
       kind: 'Build', tick, assetClass: 'AnsibleHub', outputId: hubId, source: { kind: 'independent', site },
@@ -90,7 +90,7 @@ function productionSchedules(scenario: ScenarioFixture): readonly BuildOrder[][]
 
 export function createAlternativeSearch(
   scenario: ScenarioFixture, replays: ReplayFixtures, sites: readonly StrikeSite[], expand: HiddenStrikeLevel['expandReplayDraft'],
-): HiddenStrikeLevel['findAlternative'] {
+): NonNullable<HiddenStrikeLevel['findAlternative']> {
   const { recon, deployment } = scenario.decisionWindows;
   const bind = (choices: readonly (readonly OrderSetName[])[]) => choices.flatMap((names) => {
     const hasBinding = names.some((name) => replays.orders[name].some((tuple) => tuple[3] === '$site' || tuple[3] === '$middle'));
@@ -148,6 +148,7 @@ export function createAlternativeSearch(
         return site;
       };
       switch (lock.kind) {
+        case 'chart': return true;
         case 'existence-deadline': return lock.asset.faction !== 'player' || siteAt(lock.asset.id, lock.byTick) !== undefined;
         case 'kill': return [lock.kill.killer, lock.kill.victim].every((asset) => asset.faction !== 'player'
           || siteAt(asset.id, lock.kill.tick) === lock.kill.site);

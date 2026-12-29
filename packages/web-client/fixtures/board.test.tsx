@@ -17,7 +17,7 @@ it('renders the redacted opening without draft orders, yard echoes, or enemy int
   expect(html).toContain('No current evidence.');
   expect(html).toContain('Control of Home');
   expect(html).toContain('First Contact');
-  expect(html).toContain('Detailed scan:');
+  expect(html).toContain('Survey: Anvil or Loom');
   expect(html).not.toContain('aria-label="Tick 18"');
   expect(html).not.toMatch(/Dreadnought|Last cycle: yard|That ship took longer/);
 });
@@ -43,22 +43,20 @@ it('shows the active scan ceiling on each map and clears it when the scanner mov
   expect(renderMap(4)).toContain('aria-label="Fork detection ceiling: L" data-scan-ceiling="3"');
 });
 
-it('counts detailed surveys, not merely packets received at Home', () => {
+it('counts an uploaded branch survey but not a sample of Fork itself', () => {
   const [receiver,,carrier] = shellState.view.initial.ownAssets;
-  const packet: Disclosure = {kind:'delivery',id:'mixed-depths',delivery:{tick:10,carrier:carrier!,receiver:receiver!,endpoint:'Home',path:[],samples:[
+  const packet: Disclosure = {kind:'delivery',id:'branch-upload',delivery:{tick:5,carrier:carrier!,receiver:receiver!,endpoint:'Home',path:[],samples:[
     {tick:2,site:'Fork',observer:carrier!,minimumSignature:3,detected:[]},
-    {tick:7,site:'Glass',observer:carrier!,minimumSignature:1,detected:[]},
   ]}};
   const state = {...shellState,view:{...shellState.view,facts:[packet]}};
   const html = renderToStaticMarkup(<App session={{getState:() => state,subscribe:() => () => {},dispatch:vi.fn()}}/>);
-  expect(html).toContain('Detailed scan: Fork</span><small>Pending');
-  expect(html).not.toContain('Detailed scan: Glass');
-  expect(html).toContain('Return results to Home</span><small>Pending');
-  const forkOnly = {...packet,delivery:{...packet.delivery,samples:[{...packet.delivery.samples[0]!,minimumSignature:1 as const}]}};
-  const delivered = {...state,view:{...state.view,facts:[forkOnly]}};
+  expect(html).toContain('Survey: Anvil or Loom</span><small>Pending');
+  expect(html).toContain('Upload the branch survey</span><small>Pending');
+  const branch = {...packet,delivery:{...packet.delivery,samples:[{...packet.delivery.samples[0]!,site:'Anvil'}]}};
+  const delivered = {...state,view:{...state.view,facts:[branch]}};
   const deliveredHtml = renderToStaticMarkup(<App session={{getState:() => delivered,subscribe:() => () => {},dispatch:vi.fn()}}/>);
-  expect(deliveredHtml).toContain('Detailed scan: Fork</span><small>Received');
-  expect(deliveredHtml).toContain('Return results to Home</span><small>Delivered');
+  expect(deliveredHtml).toContain('Survey: Anvil or Loom</span><small>Received');
+  expect(deliveredHtml).toContain('Upload the branch survey</span><small>Delivered');
 });
 
 describe.skipIf(!channel)('W6 interactive component checks', () => {
@@ -94,15 +92,15 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
     await checkPage(async (page) => {
       await page.goto(url);
       const button = (name: string) => page.getByRole('button', { name, exact: true });
-      await button('Select Reed').press('Space');
-      expect(await button('Select Reed').getAttribute('aria-pressed')).toBe('true');
+      await button('Select Loom').press('Space');
+      expect(await button('Select Loom').getAttribute('aria-pressed')).toBe('true');
       await page.locator('[data-asset="recon"]').press('Enter');
       expect(await page.getByRole('group',{name:'Ship mode'}).count()).toBe(0);
       await button('Scan').click();
       await button('Scan Star').click();
       await button('Scanner Mk 1: Scan, 1 → 2').click();
       await button('Delete command').click();
-      expect(await button('Resolve').isDisabled()).toBe(true);
+      expect(await button('Resolve').isEnabled()).toBe(true);
       await page.locator('[data-asset="recon"]').press('Enter');
       await button('Scan').click();
       await button('Scan Star').click();
@@ -122,7 +120,7 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
     await checkPage(async (page) => {
       await page.goto(`${url}?mode=evidence`);
       const button = (name: string) => page.getByRole('button', { name, exact: true });
-      await button('Upload at Fork, map 11').tap();
+      await button('Upload at Home, map 12').tap();
       await button('Sample at Anvil, map 9').tap();
       expect(await page.getByRole('slider',{name:'Timeline position'}).inputValue()).toBe('9');
       expect(await page.getByText(/Signature floor L/).isVisible()).toBe(true);

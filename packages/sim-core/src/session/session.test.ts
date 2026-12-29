@@ -1,171 +1,150 @@
 import { describe, expect, it, vi } from 'vitest';
 import scenarioJson from '../../../../fixtures/hidden-strike/scenario.json';
-import replays from '../../../../fixtures/hidden-strike/replays.json';
+import replayJson from '../../../../fixtures/hidden-strike/replays.json';
 import type { Draft, ReplayDraft, ReplayFixtures, ScenarioFixture, StrikeSite } from '../model.js';
 import type { SessionCommand, SessionPort } from '../client.js';
-import { createHiddenStrike, createSession } from '../index.js';
+import { createHiddenStrike, createSession, firstContact } from '../index.js';
 
 const scenario = scenarioJson as unknown as ScenarioFixture;
-const level = createHiddenStrike(scenario, replays as unknown as ReplayFixtures);
-const start = (seed = 0, retrySeed = seed) => createSession({ level, initialSeed: seed, seedForReset: () => retrySeed });
+const replays = replayJson as unknown as ReplayFixtures;
+const level = firstContact(createHiddenStrike(scenario,replays));
+const start = (seed = 0, retrySeed = seed) => createSession({level,initialSeed:seed,seedForReset:() => retrySeed});
 const run = (session: SessionPort, command: SessionCommand) => {
   const result = session.dispatch(command);
-  expect(result.ok, JSON.stringify(result)).toBe(true);
+  expect(result.ok, result.ok ? undefined : JSON.stringify(result.issues)).toBe(true);
   expect(result.state).toBe(session.getState());
   return result.state;
 };
-const resolve = (session: SessionPort, draft: Draft) => {
-  run(session, { kind: 'plan', draft });
-  return run(session, { kind: 'resolve' });
+const resolve = (session: SessionPort, draft: Draft, rewindBeforeStrike = false) => {
+  run(session, {kind:'plan',draft});
+  if (rewindBeforeStrike) {
+    const preview = session.dispatch({kind:'resolve',previewOnly:true});
+    expect(preview.state.view.outcome).toEqual({kind:'home-lost',tick:scenario.lastTick});
+    return run(session,{kind:'resolve',keepFacts:preview.state.view.facts
+      .filter((fact) => fact.kind === 'delivery' || (fact.kind === 'kill' && fact.site !== 'Home')).map(({id}) => id)});
+  }
+  return run(session, {kind:'resolve'});
 };
 const sampleTuples = (session: SessionPort) => session.getState().view.facts.flatMap((fact) =>
   fact.kind === 'delivery' ? fact.delivery.samples.map((sample) => [sample.tick, sample.observer.id,
-    sample.site, sample.minimumSignature, sample.detected.map(({ id }) => id)]) : []);
-const killTuples = (session: SessionPort) => session.getState().view.facts.flatMap((fact) =>
-  fact.kind === 'kill' ? [[fact.tick, fact.killer.id, fact.victim.id, fact.site]] : []);
-const expand = (draft: ReplayDraft, site: StrikeSite = 'Anvil') => level.expandReplayDraft(draft, site);
-const expectOutcome = (session: SessionPort, [kind, tick]: readonly [string, number] | readonly (string | number)[]) =>
-  expect(session.getState().view.outcome).toEqual({ kind, tick });
+    sample.site, sample.minimumSignature, sample.detected.map(({id}) => id)]) : []);
+const expand = (draft: ReplayDraft, site: StrikeSite = 'Anvil') => level.expandReplayDraft(draft,site);
+const expectOutcome = (session: SessionPort, [kind,tick]: readonly [string,number]) =>
+  expect(session.getState().view.outcome).toEqual({kind,tick});
 
-describe('Hidden Strike session', () => {
-  it.each(replays.mainRuns)('replays opening, hold and same-attempt raid for $variant', ({ seed, reconSite, recon }) => {
-    const session = start(0, seed);
-    resolve(session, expand(['opening']));
-    expectOutcome(session, replays.expected.opening.result);
-    expect(session.getState().view.facts).toEqual([expect.objectContaining({ kind: 'capture', tick: 18, site: 'Home',
-      attacker: { id: 'strike', assetClass: 'Dreadnought', faction: 'ai' } })]);
-    const retry = run(session, { kind: 'reset' });
-    expect(retry).toMatchObject({ attempt: 2, tick: 0, draft: [], view: { facts: [], settledFrames: [], echo: {
-      capture: { tick: 18, site: 'Home' }, yardSightings: [],
-    } } });
-    const site = reconSite as StrikeSite;
-    const route = recon as 'short-recon' | 'detour-recon';
-    const hold = resolve(session, expand([route, 'build-one', 'hold-home'], site));
-    expectOutcome(session, replays.expected.hold.result);
-    expect(hold.view.facts).toHaveLength(1);
-    expect(hold.view.facts[0]).toMatchObject({ kind: 'delivery', delivery: { tick: route === 'short-recon' ? 10 : 11,
-      receiver: { id: 'home-hub' } } });
-    expect(sampleTuples(session)).toEqual([[8, 'recon', site, 3, ['strike-yard']]]);
-    expect(run(session, { kind: 'resolve' })).toEqual(hold);
-    const raid = resolve(session, expand([route, 'build-one', 'raid-12'], site));
-    expectOutcome(session, replays.expected.raid.result);
-    expect(raid.attempt).toBe(hold.attempt);
-    expect(raid.view.facts[0]).toEqual(hold.view.facts[0]);
-    expect(killTuples(session)).toEqual([[12, 'defender', 'strike-yard', site]]);
-    expect(raid.view.settledFrames).toHaveLength(12);
-  });
-
-  it.each(replays.mainRuns)('holds through a decoy raid and can kill the strike directly for $variant', ({ seed, reconSite, recon }) => {
+describe('First Contact session', () => {
+  it.each(replays.mainRuns)('replays opening, upload and same-attempt raid for $variant', ({seed,reconSite,recon}) => {
     const session = start(seed);
-    const site = reconSite as StrikeSite;
-    const route = recon as 'short-recon' | 'detour-recon';
-    const hold = [route, 'build-one', 'hold-home'] as const;
-    resolve(session, expand(hold, site));
-    resolve(session, expand([...hold, 'build-two', 'raid-decoy'], site));
-    expectOutcome(session, replays.expected.decoy.result);
-    expect(killTuples(session)).toEqual(replays.expected.decoy.publicBeyondIntel.bothKills);
-    run(session, { kind: 'reset' });
-    resolve(session, expand(hold, site));
-    resolve(session, expand([...hold, 'build-two', 'paired-home'], site));
-    expectOutcome(session, replays.expected.direct.result);
-    expect(killTuples(session)).toEqual(replays.expected.direct.publicBeyondIntel.bothKills);
+    const opening = resolve(session,expand(['opening','undefended']));
+    expect(opening.view.facts).toContainEqual(expect.objectContaining({
+      kind:'kill',site:'Fork',killer:expect.objectContaining({assetClass:'Dreadnought'}),
+      victim:expect.objectContaining({id:'home-destroyer'}),
+    }));
+    expectOutcome(session,replays.expected.opening);
+    const retry = run(session,{kind:'reset'});
+    expect(retry).toMatchObject({attempt:2,tick:0,draft:[],view:{facts:[],echo:{capture:{tick:scenario.lastTick,site:'Home'},yardSightings:[]}}});
+    const surveyed = resolve(session,expand([recon,'escort','hold-home'],reconSite),true);
+    expect(sampleTuples(session)).toEqual([[3,'recon',reconSite,3,['strike-yard']]]);
+    expect(surveyed.view.facts.map(({kind}) => kind)).toEqual(['kill','delivery']);
+    run(session,{kind:'scrub',tick:6});
+    const won = resolve(session,expand([recon,'escort','hold-home','raid'],reconSite));
+    expectOutcome(session,replays.expected.raid);
+    expect(won.attempt).toBe(surveyed.attempt);
+    expect(won.view.facts.slice(0,2)).toEqual(surveyed.view.facts);
+    expect(won.view.facts.at(-1)).toMatchObject({kind:'kill',site:reconSite,victim:{id:'strike-yard'}});
   });
 
-  it('discloses only the interception when a buffered upload fails', () => {
-    const session = start(2);
-    resolve(session, expand(['short-recon', 'build-one', 'hold-home']));
-    expectOutcome(session, replays.expected.failedUpload.result);
-    expect(killTuples(session)).toEqual(replays.expected.failedUpload.public.bothKills);
-    expect(session.getState().view.facts.map(({ kind }) => kind)).toEqual(['kill']);
-    expect(run(session, { kind: 'reset' }).view.echo).toBeNull();
+  it.each(['Anvil','Loom'] as const)('publishes the same ambush and rejection at %s without yard intel', (site) => {
+    const sessions = [start(0),start(1)];
+    const ambushes = sessions.map((session) => resolve(session,expand(['unescorted'],site),true));
+    expect(ambushes[0]).toEqual(ambushes[1]);
+    for (const [index,session] of sessions.entries()) {
+      expect(sampleTuples(session)).toEqual([]);
+      expect(ambushes[index]!.view.facts.map(({kind}) => kind)).toEqual(['kill']);
+      expect(ambushes[index]!.view.facts[0]).toMatchObject({kind:'kill',site,tick:2,killer:{assetClass:'Interceptor'},victim:{id:'recon'}});
+      expect(ambushes[index]!.view.facts[0]).not.toHaveProperty('victimPath');
+      expect(ambushes[index]!.preview.frames.flatMap(({builds}) => builds.map(({value}) => value.assetClass)))
+        .not.toContain('Scanner');
+      const beforeEdit = run(session,{kind:'scrub',tick:0});
+      const result = session.dispatch({kind:'edit-draft',requireLegal:true,edits:expand(['escort'],site)
+        .map((order) => ({kind:'upsert',order}))});
+      expect(result).toMatchObject({ok:false,issues:[{code:'locked-fact',message:`The Scanner's destruction at ${site} on tick 2 is locked.`}]});
+      expect(session.getState()).toBe(beforeEdit);
+      expect(run(session,{kind:'reset'}).preview.frames[0]?.ownAssets).toContainEqual(expect.objectContaining({id:'recon'}));
+    }
   });
 
   it('publishes identical retry states and options until the first new delivery', () => {
-    const sessions = replays.retryPair.cases.map(({ resetSeed }) => start(0, resetSeed));
-    const compare = () => expect(sessions[0]!.getState()).toEqual(sessions[1]!.getState());
+    const {prior,cases,freshDraft,freshReconSite,beforeFreshIntel} = replays.retryPair;
+    const sessions = cases.map(({resetSeed}) => start(prior.seed,resetSeed));
     for (const session of sessions) {
-      resolve(session, expand(['short-recon']));
-      const retry = run(session, { kind: 'reset' });
-      expect(retry.view.echo?.yardSightings).toEqual([{ tick: 8, asset: {
-        id: 'strike-yard', assetClass: 'Shipyard', faction: 'ai', site: 'Anvil',
-      } }]);
+      resolve(session,expand(prior.draft,prior.reconSite));
+      expectOutcome(session,replays.expected.opening);
+      const retry = run(session,{kind:'reset'});
+      expect(retry.view.echo?.yardSightings.map(({tick,asset}) => [tick,asset.id,asset.assetClass,asset.site]))
+        .toEqual(beforeFreshIntel.playerEcho.yardSightings);
       expect(retry.view.facts).toEqual([]);
     }
-    compare();
+    expect(sessions[0]!.getState()).toEqual(sessions[1]!.getState());
     for (const session of sessions) {
-      run(session, { kind: 'apply-template', template: { id: 'short-recon', site: 'Anvil' } });
-      run(session, { kind: 'apply-template', template: { id: 'hold-home', site: null } });
-      run(session, { kind: 'scrub', tick: 8 });
+      run(session,{kind:'plan',draft:expand(freshDraft,freshReconSite)});
+      run(session,{kind:'scrub',tick:3});
     }
-    compare();
-    sessions.forEach((session, index) => {
-      run(session, { kind: 'resolve' });
-      expectOutcome(session, replays.expected.hold.result);
-      expect(sampleTuples(session)).toEqual([replays.retryPair.cases[index]!.expectedDeliveredSample]);
-      expect(session.getState().view.facts).toHaveLength(1);
+    expect(sessions[0]!.getState()).toEqual(sessions[1]!.getState());
+    sessions.forEach((session,index) => {
+      run(session,{kind:'resolve'});
+      expectOutcome(session,replays.expected.opening);
+      expect(sampleTuples(session)).toEqual([cases[index]!.expectedDeliveredSample]);
     });
   });
 
-  it('rejects a removed upload or an earlier raid without committing or notifying listeners', () => {
+  it('rejects removing the upload or raiding before it without notifying listeners', () => {
     const session = start();
-    resolve(session, expand(['short-recon', 'build-one', 'hold-home']));
+    const surveyed = resolve(session,expand(['short-recon','escort','hold-home']),true);
     const listener = vi.fn();
     const unsubscribe = session.subscribe(listener);
-    const hold = session.getState();
-    const removal = session.dispatch({ kind: 'edit-draft', edits: [{ kind: 'remove', slot: { kind: 'action', unitId: 'recon', tick: 10 } }] });
-    expect(removal).toMatchObject({ ok: false, issues: [expect.objectContaining({ code: 'locked-fact', factId: hold.view.facts[0]!.id })] });
-    expect(session.getState()).toBe(hold);
+    const removed = session.dispatch({kind:'edit-draft',edits:[{kind:'remove',slot:{kind:'action',tick:6,unitId:'recon'}}]});
+    expect(removed).toMatchObject({ok:false,issues:expect.arrayContaining([expect.objectContaining({code:'locked-fact',tick:6})])});
+    expect(session.getState()).toBe(surveyed);
     expect(listener).not.toHaveBeenCalled();
-    const edited = run(session, { kind: 'apply-template', template: { id: 'early-raid', site: 'Anvil' } });
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(session.dispatch({ kind: 'resolve' })).toMatchObject({ ok: false, issues: [
-      expect.objectContaining({ code: 'locked-fact', factId: null }),
-      expect.objectContaining({ code: 'locked-fact', factId: hold.view.facts[0]!.id }),
-    ] });
-    expect(session.getState()).toBe(edited);
+    const early = run(session,{kind:'plan',draft:expand(['short-recon','escort','early-raid'])});
+    expect(session.dispatch({kind:'resolve'})).toMatchObject({ok:false,issues:[expect.objectContaining({code:'locked-fact',tick:6})]});
+    expect(session.getState()).toBe(early);
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
-    run(session, { kind: 'scrub', tick: 8 });
-    expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the late delivered strike and yard binding when a tick-14 raid is attempted', () => {
-    const session = start();
-    resolve(session, expand(['short-recon', 'build-one', 'hold-home']));
-    resolve(session, expand(['short-recon', 'late-recon', 'build-one', 'hold-home']));
-    expect(sampleTuples(session).at(-1)).toEqual([15, 'recon', 'Anvil', 1, ['strike', 'strike-yard']]);
-    const prior = run(session, { kind: 'plan', draft: expand(['short-recon', 'late-recon', 'build-one', 'raid-14']) });
-    expect(session.dispatch({ kind: 'resolve' }).ok).toBe(false);
-    expect(session.getState()).toBe(prior);
-  });
-
-  it('ends a held epoch when real locks pin the only authored alternative', () => {
-    const restricted = createHiddenStrike({
-      ...scenario,
-      initial: { ...scenario.initial, player: [...scenario.initial.player, ['defender', 'Interceptor', 'Home']] },
-      jobs: { ...scenario.jobs, AnsibleHub: { ...scenario.jobs.AnsibleHub, startTicks: [] } },
-      decisionWindows: {
-        ...scenario.decisionWindows,
-        deployment: [['hold-home']],
-        production: { ...scenario.decisionWindows.production, interceptorIds: [] },
-      },
-    }, replays as unknown as ReplayFixtures);
-    const session = createSession({ level: restricted, initialSeed: 0, seedForReset: () => 0 });
-    resolve(session, restricted.expandReplayDraft(['short-recon', 'late-recon', 'hold-home'], 'Anvil'));
-    expectOutcome(session, ['lockout', 18]);
-    expect(sampleTuples(session)).toHaveLength(5);
-    expect(session.getState().preview.canResolve).toBe(false);
-    expect(run(session, { kind: 'reset' }).view.outcome).toEqual({ kind: 'plan', tick: 0 });
+  it('leaves time to survey the other branch and raid after a first empty sample', () => {
+    const session = start(1);
+    const first = expand(['short-recon','escort','hold-home'],'Anvil');
+    const second: Draft = [
+      {kind:'Move',unitId:'home-destroyer',tick:6,site:'Fork'},
+      {kind:'Move',unitId:'home-destroyer',tick:7,site:'Loom'},
+      {kind:'Move',unitId:'recon',tick:7,site:'Fork'},
+      {kind:'Move',unitId:'recon',tick:8,site:'Loom'},
+      {kind:'Scan',unitId:'recon',tick:9},
+      {kind:'Move',unitId:'recon',tick:10,site:'Fork'},
+      {kind:'Move',unitId:'recon',tick:11,site:'Home'},
+      {kind:'Transmit',unitId:'recon',tick:12,receiverId:'home-hub'},
+    ];
+    resolve(session,[...first,...second,
+      {kind:'Move',unitId:'home-destroyer',tick:9,site:'Fork'},
+      {kind:'Move',unitId:'home-destroyer',tick:10,site:'Home'},
+    ],true);
+    expect(sampleTuples(session).filter(([, ,site]) => site === 'Anvil' || site === 'Loom'))
+      .toEqual([[3,'recon','Anvil',3,[]],[9,'recon','Loom',3,['strike-yard']]]);
+    resolve(session,[...first,...second,{kind:'Raid',unitId:'home-destroyer',tick:12}]);
+    expectOutcome(session,['strike-stopped',12]);
   });
 
   it('copies caller orders, exposes frozen snapshots, and keeps scrubbing separate from planning', () => {
     const session = start();
-    const draft = [{ kind: 'Move', unitId: 'recon', tick: 2, site: 'Fork' } as const];
-    const planned = run(session, { kind: 'plan', draft });
+    const draft = [{kind:'Move',unitId:'recon',tick:2,site:'Fork'} as const];
+    const planned = run(session,{kind:'plan',draft});
     draft.pop();
     expect(planned.draft).toHaveLength(1);
     expect(Object.isFrozen(planned.draft[0])).toBe(true);
-    const scrubbed = run(session, { kind: 'scrub', tick: 2 });
+    const scrubbed = run(session,{kind:'scrub',tick:2});
     expect(scrubbed.draft).toBe(planned.draft);
     expect(scrubbed.preview).toBe(planned.preview);
     expect(scrubbed.view).toBe(planned.view);

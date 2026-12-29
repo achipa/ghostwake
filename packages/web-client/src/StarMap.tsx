@@ -7,15 +7,13 @@ import { pinned } from './Timeline';
 import { Crosshair, Navigation, Radar } from 'lucide-react';
 
 const positions: Readonly<Record<string, readonly [number, number]>> = {
-  Home: [89, 210], Fork: [245, 210], Glass: [401, 106], Reed: [401, 310], Anvil: [578, 86], Loom: [578, 332],
+  Home: [89, 210], Fork: [305, 210], Anvil: [545, 101], Loom: [545, 319],
 };
 
 function planet(site: SiteId): ReactNode {
   switch (site) {
     case 'Home': return <><circle r="23" fill="#70cfad"/><path d="M-21-8Q-7-18 0-10T21-5L21 5Q7 1 4 10T-16 15L-22 6Z" fill="#347e8c"/><path d="M-10-19Q-15-5-9 8M3-21Q-1-11 1-4" stroke="#c2f2bb" fill="none" opacity=".65"/></>;
     case 'Fork': return <><ellipse rx="24" ry="8" transform="rotate(-24)" fill="none" stroke="#ebc98d" strokeWidth="2"/><circle r="14" fill="#d7a374"/><path d="M-20 11Q1 13 20-11M-13 2L12-4" stroke="#ffdfa1" fill="none" strokeWidth="2"/></>;
-    case 'Glass': return <><path d="M-20 4-9-18 11-15 20 0 9 17-10 19Z" fill="#8ed7eb"/><path d="M-9-18 0 1 11-15M0 1-10 19M0 1 9 17M0 1 20 0M0 1-20 4" stroke="#43798e" fill="none"/><path d="M-9-18 0 1-20 4Z" fill="#c4f5ef"/></>;
-    case 'Reed': return <><circle r="18" fill="#a8c77c"/><path d="M-15-7Q-3-2 1 15M-6-16Q4-5 4 14M12-12Q7 0 7 12" fill="none" stroke="#547555" strokeWidth="2.5"/><circle cx="14" cy="-17" r="3" fill="#f4dbaa"/></>;
     case 'Anvil': return <><path d="M-20-9-6-21 13-18 22-4 16 14-3 20-19 8Z" fill="#dc8879"/><path d="M-19 8-6 1 1-12 13-18M-6 1 4 9 16 14M4 9 16-4 22-4" stroke="#844f61" fill="none" strokeWidth="2"/><circle cx="-8" cy="-10" r="3" fill="#f3bd9b"/></>;
     case 'Loom': return <><circle r="16" fill="#baa8d5"/><path d="M-25 3Q-17-8 6-7T25 0Q15 11-7 10T-25 3Z" fill="none" stroke="#d9c7ed" strokeWidth="2" transform="rotate(24)"/><path d="M-10-9Q1-14 10-5M-3 5Q4 3 11 7" stroke="#78678f" fill="none"/></>;
     default: return <circle r="17" fill="#80abba"/>;
@@ -31,6 +29,8 @@ export function AssetGlyph({ assetClass }: { readonly assetClass: AssetClass }) 
     case 'SCANNER': return <><path d="M-8 5 0-7 8 5 0 2Z"/><path d="M-5-3Q0-9 5-3" fill="none"/></>;
     case 'Interceptor': return <path d="M0-9 9 7 3 4 0 7-3 4-9 7Z"/>;
     case 'INTERCEPTOR': return <path d="M0-9 9 7 3 4 0 7-3 4-9 7Z"/>;
+    case 'Destroyer':
+    case 'DESTROYER': return <path d="M0-9 4-5 4 0 9 3 9 7H-9V3L-4 0V-5Z"/>;
     case 'Dreadnought': return <path d="M-7-4-3-8H3L7-4 9 6H-9Z"/>;
     case 'DREADNOUGHT': return <path d="M-7-4-3-8H3L7-4 9 6H-9Z"/>;
     default: return <path d="M0-8 8 6 0 3-8 6Z"/>;
@@ -51,23 +51,31 @@ interface MapProps {
   readonly scanCeilings: KnownFrame['scanCeilings'];
   readonly draft: readonly Order[];
   readonly selectedSite: SiteId | undefined;
-  readonly selectedUnit: string | undefined;
+  readonly selectedUnits: readonly string[];
   readonly selectedFact: string | undefined;
   readonly highlightedOrder?: Order | null;
   readonly onSite: (site: SiteId) => void;
   readonly onFact: (fact: Disclosure, tick?: Tick, site?: SiteId) => void;
-  readonly onAsset?: (asset: Asset) => void;
-  readonly onMove?: (asset: Asset, target: SiteId) => void;
+  readonly onAsset?: (asset: Asset, additive: boolean) => void;
+  readonly onSelectShips?: (ids: readonly string[], additive: boolean) => void;
+  readonly onMove?: (ships: readonly Asset[], target: SiteId) => void;
   readonly editable?: boolean;
   readonly engaged?: ReadonlySet<string>;
   readonly producing?: ReadonlySet<string>;
   readonly callout?: { site: string; label: string } | undefined;
 }
 
-export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnit, selectedFact, highlightedOrder, onSite, onFact, onAsset, onMove, editable, engaged, producing, callout }: MapProps) {
+type Point = { x: number; y: number };
+const bounds = (start: Point, end: Point) => ({
+  x:Math.min(start.x,end.x), y:Math.min(start.y,end.y), width:Math.abs(end.x-start.x), height:Math.abs(end.y-start.y),
+});
+
+export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onSelectShips, onMove, editable, engaged, producing, callout }: MapProps) {
   const gridId = useId();
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ asset: Asset; x: number; y: number } | null>(null);
+  const boxStart = useRef<{ id: number; origin: Point; x: number; y: number; additive: boolean } | null>(null);
+  const [box, setBox] = useState<ReturnType<typeof bounds> | null>(null);
   const ignoreClick = useRef(false);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const animated = useRef(new Set<string>());
@@ -93,15 +101,19 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
   const point = (site: SiteId) => positions[site] ?? [90 + (sites.indexOf(site) % 4) * 155, 100 + Math.floor(sites.indexOf(site) / 4) * 150] as const;
   const polyline = (path: readonly { readonly site: SiteId }[]) => path.map(({ site }) => point(site).join(',')).join(' ');
   const isWake = (fact: Disclosure): fact is Extract<Disclosure, { kind: 'wake' | 'delivery' }> => fact.kind === 'wake' || fact.kind === 'delivery';
-  const selected = ownAssets.find((asset) => asset.id === selectedUnit);
-  const moving = editable ? (pointer ? drag.current?.asset : selected && isHull(selected) ? selected : undefined) : undefined;
+  const selected = ownAssets.filter(({id}) => selectedUnits.includes(id));
+  const selectedShips = selected.filter(isHull);
+  const dragFleet = (asset: Asset) => selectedUnits.includes(asset.id) ? selectedShips : [asset];
+  const moving = editable ? (pointer && drag.current ? dragFleet(drag.current.asset) : selectedShips) : [];
   const neighbors = (origin: SiteId) => edges.flatMap(([left,right]) => left === origin ? [right] : right === origin ? [left] : []);
   const chartedPath = (path: readonly { readonly site: SiteId }[]) => path.every(({ site }, index) => sites.includes(site)
     && (index === 0 || path[index - 1]!.site === site || neighbors(path[index - 1]!.site).includes(site)));
-  const destinations = moving ? new Set(neighbors(moving.site)) : null;
+  const destinations = new Set(moving[0] ? neighbors(moving[0].site).filter((site) =>
+    moving.every((ship) => neighbors(ship.site).includes(site))) : []);
   const highlightAsset = highlightedOrder?.kind === 'Build' ? (highlightedOrder.source.kind === 'yard' ? highlightedOrder.source.yardId : undefined) : highlightedOrder?.unitId;
   const highlightSite = highlightedOrder?.kind === 'Build' && highlightedOrder.source.kind === 'independent' ? highlightedOrder.source.site : undefined;
-  const route = selected ? [{ site: selected.site }, ...draft.flatMap((order) => order.kind === 'Move' && order.unitId === selectedUnit && order.tick > tick ? [order] : []).sort((first, second) => first.tick - second.tick)] : [];
+  const routes = selectedShips.map(({id,site}) => ({id,path:[{site},...draft.flatMap((order) =>
+    order.kind === 'Move' && order.unitId === id && order.tick > tick ? [order] : []).sort((first,second) => first.tick-second.tick)]}));
   const evidence = view.facts.flatMap<{ fact: Disclosure; site: SiteId; label: string; shape: 'lock' | 'wake' }>((fact) => {
     if (fact.kind === 'delivery') {
       const { delivery } = fact;
@@ -165,7 +177,37 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     const [startX,startY] = point(start), [endX,endY] = point(end);
     return <line key={edgeKey([start,end])} x1={startX} y1={startY} x2={endX} y2={endY} className={exiting ? 'ge-lane-exit' : 'ge-lane ge-chart-enter'}/>;
   };
-  return <svg ref={svg} className="ge-map" viewBox="0 0 670 428" role="group" aria-label="Star map">
+  return <svg ref={svg} className="ge-map" viewBox="0 0 670 428" role="group" aria-label="Star map"
+    onPointerDown={(event) => {
+      if (!editable || event.button !== 0 || event.pointerType === 'touch' || !(event.target instanceof Element)
+        || event.target.closest('[role="button"],[role="img"]')) return;
+      const origin = coordinates(event.clientX,event.clientY);
+      if (!origin) return;
+      boxStart.current = {id:event.pointerId,origin,x:event.clientX,y:event.clientY,additive:event.ctrlKey || event.metaKey};
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerMove={(event) => {
+      const start = boxStart.current;
+      if (!start || start.id !== event.pointerId || Math.hypot(event.clientX-start.x,event.clientY-start.y) < 4) return;
+      const end = coordinates(event.clientX,event.clientY);
+      if (end) { setHover(null); setBox(bounds(start.origin,end)); }
+    }}
+    onPointerUp={(event) => {
+      const start = boxStart.current;
+      if (!start || start.id !== event.pointerId) return;
+      const end = coordinates(event.clientX,event.clientY);
+      if (end && Math.hypot(event.clientX-start.x,event.clientY-start.y) >= 4) {
+        const {x,y,width,height} = bounds(start.origin,end);
+        onSelectShips?.(ownAssets.filter((asset) => {
+          if (!isHull(asset) || !sites.includes(asset.site)) return false;
+          const [px,py] = assetPosition(asset);
+          return px >= x && px <= x+width && py >= y && py <= y+height;
+        }).map(({id}) => id),start.additive);
+      } else if (!start.additive) onSelectShips?.([],false);
+    }}
+    onLostPointerCapture={(event) => {
+      if (boxStart.current?.id === event.pointerId) { boxStart.current = null; setBox(null); }
+    }}>
     <defs><pattern id={gridId} width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#243b47" strokeWidth=".6"/><circle cx="0" cy="0" r="1" fill="#42606a"/></pattern></defs>
     <rect width="670" height="416" fill="#142832"/><rect width="670" height="416" fill={`url(#${gridId})`}/>
     <path d="M22 48V23H47M623 23H648V48M22 368V393H47M623 393H648V368" fill="none" stroke="#55727b"/>
@@ -179,7 +221,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       })}
     </g>}
     <g aria-hidden="true">{edges.map((edge) => lane(edge))}
-    {route.length > 1 && chartedPath(route) && <polyline points={polyline(route)} className="ge-route"/>}
+    {routes.map(({id,path}) => path.length > 1 && chartedPath(path) && <polyline key={id} points={polyline(path)} className="ge-route"/>)}
     {view.facts.filter(isWake).filter((fact) => fact.id === selectedFact || (fact.kind === 'delivery' ? fact.delivery.tick : fact.tick) === tick).map((fact) => {
       const path = fact.kind === 'delivery' ? fact.delivery.path : fact.path;
       return chartedPath(path) && <polyline key={fact.id} points={polyline(path)} className="ge-wake"/>;
@@ -192,7 +234,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       const echoes = view.echo?.yardSightings.filter((sighting) => sighting.asset.site === site) ?? [];
       const capture = view.echo?.capture?.site === site ? view.echo.capture : null;
       return <g key={site} transform={`translate(${x} ${y})`}>
-        <g role="button" tabIndex={0} aria-label={`Select ${site}`} aria-pressed={selectedSite === site} data-move-target={destinations?.has(site)} onClick={() => onSite(site)} onKeyDown={(event) => activate(event, () => onSite(site))} className="ge-site ge-chart-enter">
+        <g role="button" tabIndex={0} aria-label={`Select ${site}`} aria-pressed={selectedSite === site} data-move-target={destinations.has(site)} onClick={() => onSite(site)} onKeyDown={(event) => activate(event, () => onSite(site))} className="ge-site ge-chart-enter">
           <circle r="35" className="ge-site-hit"/><g className="ge-planet-body" data-uncharted={!explored.has(site)}><g data-command-highlight={highlightSite === site}><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
           {!explored.has(site) && <text className="ge-uncharted" textAnchor="middle" y="6" aria-label="System uncharted"><title>System uncharted</title>?</text>}
           <text x={ceiling === undefined ? 0 : -4} y="48" className="ge-site-name" textAnchor={ceiling === undefined ? 'middle' : 'end'}>{site}</text>
@@ -209,10 +251,11 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     {ownAssets.filter((asset) => sites.includes(asset.site)).map((asset) => {
       const [x,y] = assetPosition(asset);
       const label = `${assetName(asset)} at ${asset.site}`;
-      return <g key={asset.id} className={`ge-piece ge-glyph${selectedUnit === asset.id ? ' ge-glyph-selected' : ''}`} style={{transform:`translate(${x}px, ${y}px)`}}
-        data-asset={asset.id} data-site={asset.site} data-locked={pinned(asset.id,tick,view.facts)} role="button" aria-label={label} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,assetName(asset),x,y)}
-        onClick={() => { if (!ignoreClick.current) onAsset?.(asset); ignoreClick.current = false; }} onKeyDown={(event) => activate(event,() => onAsset?.(asset))}
-        onPointerDown={(event) => { ignoreClick.current = false; if (!editable || structure(asset) || event.button !== 0) return;
+      const pressed = selectedUnits.includes(asset.id);
+      return <g key={asset.id} className={`ge-piece ge-glyph${pressed ? ' ge-glyph-selected' : ''}`} style={{transform:`translate(${x}px, ${y}px)`}}
+        data-asset={asset.id} data-site={asset.site} data-locked={pinned(asset.id,tick,view.facts)} role="button" aria-label={label} aria-pressed={pressed} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,assetName(asset),x,y)}
+        onClick={(event) => { if (!ignoreClick.current) onAsset?.(asset,event.ctrlKey || event.metaKey); ignoreClick.current = false; }} onKeyDown={(event) => activate(event,() => onAsset?.(asset,event.ctrlKey || event.metaKey))}
+        onPointerDown={(event) => { ignoreClick.current = false; if (!editable || structure(asset) || event.button !== 0 || event.ctrlKey || event.metaKey) return;
           drag.current = {asset,x:event.clientX,y:event.clientY}; event.currentTarget.setPointerCapture(event.pointerId); }}
         onPointerMove={(event) => { if (drag.current?.asset.id !== asset.id || Math.hypot(event.clientX-drag.current.x,event.clientY-drag.current.y) < 4) return;
           ignoreClick.current = true; setHover(null); setPointer(coordinates(event.clientX,event.clientY)); }}
@@ -221,7 +264,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
           if (Math.hypot(event.clientX-drag.current.x,event.clientY-drag.current.y) > 4) {
             ignoreClick.current = true; const drop = coordinates(event.clientX,event.clientY);
             const target = drop && sites.find((site) => { const [px,py] = point(site); return Math.hypot(px-drop.x,py-drop.y) <= 45; });
-            if (target && neighbors(asset.site).includes(target)) onMove?.(asset,target);
+            if (target) onMove?.(dragFleet(asset),target);
           } drag.current = null; setPointer(null); }}>
         <title>{label}</title><g data-command-highlight={highlightAsset === asset.id}><circle r="15" className="piece-base"/><AssetGlyph assetClass={asset.assetClass}/></g>
         {engaged?.has(asset.id) && <Crosshair x={4} y={-16} width={13} height={13} className="piece-badge" aria-label="Engage mode"/>}
@@ -243,6 +286,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
         </g>;
       })}
     {pointer && drag.current && <g pointerEvents="none" aria-hidden="true" transform={`translate(${pointer.x} ${pointer.y}) scale(1.3)`} className="ge-glyph ge-glyph-selected ge-drag-ship"><circle r="15" className="piece-base"/><AssetGlyph assetClass={drag.current.asset.assetClass}/></g>}
+    {box && <rect {...box} className="ge-fleet-box" pointerEvents="none" aria-hidden="true"/>}
     {callout && sites.includes(callout.site) && <g className="map-callout" role="status" transform={`translate(${Math.max(90,Math.min(580,point(callout.site)[0]))} ${point(callout.site)[1]-68})`}><rect x="-80" y="-15" width="160" height="24" rx="3"/><text textAnchor="middle" y="2">{callout.label}</text></g>}
     {hover && hover.tick === tick && !pointer && (() => {
       const stats = shipStats(hover.asset);

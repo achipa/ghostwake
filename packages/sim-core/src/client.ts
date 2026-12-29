@@ -11,7 +11,9 @@ export type FactId = string;
 export { isAnsible, isHull, scanReading, scanThresholds } from './model.js';
 export { BUILDING_TYPES, HULL_BASELINES, hullIdOf, hullStats, makeShipBlueprint, markMaterialSurcharge, passiveScanThresholds, validateLineage, yardBuildTicks } from './rules.js';
 export type TemplateId = string;
-export type PlayerBuildClass = 'Interceptor' | 'Scanner' | 'AnsibleHub' | 'Habitat';
+export type PlayerBuildClass = 'Interceptor' | 'Scanner' | 'Destroyer' | 'AnsibleHub' | 'Habitat';
+export const isPlayerBuildClass = (value: string): value is PlayerBuildClass =>
+  value === 'Interceptor' || value === 'Scanner' || value === 'Destroyer' || value === 'AnsibleHub' || value === 'Habitat';
 export interface PlanTemplate {
   readonly id: TemplateId;
   readonly label: string;
@@ -20,6 +22,7 @@ export interface PlanTemplate {
 }
 export interface PlanningRules extends SensorRules {
   readonly explorationHome?: SiteId;
+  readonly arrivalCombat?: boolean;
   readonly refuelNodes?: Readonly<Partial<Record<Faction, readonly SiteId[]>>>;
   readonly chartedSites?: Readonly<Record<SiteId, Tick>>;
   readonly chartExpansion?: { readonly tick: Tick; readonly previousEdges: readonly Edge[] };

@@ -12,7 +12,7 @@ describe('redacted shell fixture', () => {
     const { view } = port.getState();
     expect(view).toBe(shellView);
     expect(view.initial.ownAssets.map(({ id, faction, site }) => [id, faction, site])).toEqual([
-      ['home-hub', 'player', 'Home'], ['home-yard', 'player', 'Home'], ['recon', 'player', 'Home'],
+      ['home-hub', 'player', 'Home'], ['home-yard', 'player', 'Home'], ['recon', 'player', 'Home'], ['home-destroyer','player','Home'],
     ]);
     expect(view.facts).toEqual([]);
     expect(view.settledFrames).toEqual([]);
@@ -23,7 +23,7 @@ describe('redacted shell fixture', () => {
 
   it('provides setup and all playable ticks with opening player options', () => {
     const { frames } = shellState.preview;
-    expect(frames.map(({ tick }) => tick)).toEqual(Array.from({ length: 19 }, (_, tick) => tick));
+    expect(frames.map(({ tick }) => tick)).toEqual(Array.from({ length: 15 }, (_, tick) => tick));
     expect(frames[0]).toMatchObject({ units: [], builds: [] });
     expect(frames[1]?.units[0]?.actions.map(({ value }) => value.kind)).toEqual(['Wait', 'Scan', 'Move', 'Transmit']);
     expect(frames[1]?.builds.map(({ value }) => value.outputId)).toEqual(['defender', 'reserve']);
@@ -31,6 +31,6 @@ describe('redacted shell fixture', () => {
     expect(frames[5]?.economy.materials).toBe(10);
     expect(frames[6]?.economy.materials).toBe(13);
     expect(frames[6]?.builds.filter(({ value }) => value.assetClass === 'AnsibleHub').map(({ value }) => value.source))
-      .toEqual([{ kind: 'independent', site: 'Glass' }, { kind: 'independent', site: 'Reed' }]);
+      .toEqual([{ kind: 'independent', site: 'Anvil' }, { kind: 'independent', site: 'Loom' }]);
   });
 });

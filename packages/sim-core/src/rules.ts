@@ -77,7 +77,7 @@ export const HULL_BASELINES: Readonly<Record<HullId, HullBaseline>> = {
 };
 
 const legacyHullIds: Readonly<Record<string, HullId | undefined>> = {
-  Interceptor:'INTERCEPTOR', Scout:'SCOUT', Scanner:'SCANNER', Dreadnought:'DREADNOUGHT',
+  Interceptor:'INTERCEPTOR', Scout:'SCOUT', Scanner:'SCANNER', Destroyer:'DESTROYER', Dreadnought:'DREADNOUGHT',
 };
 
 export const hullIdOf = (assetClass: AssetClass | string): HullId | undefined =>
