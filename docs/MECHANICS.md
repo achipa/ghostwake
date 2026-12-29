@@ -2,7 +2,7 @@
 
 **The promise:** a player can change what happened, but not what another faction can prove happened. A recorded sighting of a shipyard is a reason to attack it *after the sighting*, not a guarantee that it ever finishes its ship.
 
-This is the rules reference for [Stop the Hidden Strike](PLAYTEST_PLAN.md). The [original analysis](Ghostwake%204X%20Mechanics%20Analysis/Ghostwake4XMechanicsAnalysis.html) explains the design risks; [the discussion](discussion.txt) records the alternatives. Use this reference when those sources differ. Rules below are settled unless marked **slice default** (a proposed implementation convention) or **later** (do not implement yet). Timing, costs, map layout and AI scripts belong to the level, not the general rules.
+This is the rules reference for [Stop the Hidden Strike](PLAYTEST_PLAN.md). The [original analysis](../Ghostwake%204X%20Mechanics%20Analysis/Ghostwake4XMechanicsAnalysis.html) explains the design risks; [the discussion](../discussion.txt) records the alternatives. Use this reference when those sources differ. Rules below are settled unless marked **slice default** (a proposed implementation convention) or **later** (do not implement yet). Timing, costs, map layout and AI scripts belong to the level, not the general rules.
 
 ## M1. Three different ways to move through time
 
