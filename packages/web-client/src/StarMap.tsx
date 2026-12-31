@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Asset, AssetClass, AssetIdentity, Disclosure, FactionView, KnownFrame, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
 import { HULL_BASELINES, chartAt, hullIdOf, hullStats, isHull, makeShipBlueprint, scannerId, scoutId, siteName } from '@ghostwake/sim-core/client';
-import { actionTickLabel, assetName, classNameOf, entityName, factName, mapLabel, sizeLabel } from './presentation';
+import { actionTickLabel, assetName, classNameOf, entityName, factName, mapLabel, orderAssetIds, sizeLabel } from './presentation';
 import { pinned } from './Timeline';
 import { Crosshair, LockKeyhole, Navigation, Radar } from 'lucide-react';
 
@@ -77,6 +77,8 @@ interface MapProps {
   readonly onSite: (site: SiteId) => void;
   readonly onFact: (fact: Disclosure, tick?: Tick, site?: SiteId) => void;
   readonly onAsset?: (asset: Asset, additive: boolean) => void;
+  readonly onAssetHover?: (id: string | null) => void;
+  readonly onAssetFocus?: (id: string | null) => void;
   readonly onSelectShips?: (ids: readonly string[], additive: boolean) => void;
   readonly onMove?: (ships: readonly Asset[], target: SiteId) => void;
   readonly editable?: boolean;
@@ -93,7 +95,7 @@ const bounds = (start: Point, end: Point) => ({
   x:Math.min(start.x,end.x), y:Math.min(start.y,end.y), width:Math.abs(end.x-start.x), height:Math.abs(end.y-start.y),
 });
 
-export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onSelectShips, onMove, editable, engaged, producing, callout, wormhole, scoutDwell = 0, scannerLocked }: MapProps) {
+export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onAssetHover, onAssetFocus, onSelectShips, onMove, editable, engaged, producing, callout, wormhole, scoutDwell = 0, scannerLocked }: MapProps) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ asset: Asset; x: number; y: number } | null>(null);
   const boxStart = useRef<{ id: number; origin: Point; x: number; y: number; additive: boolean } | null>(null);
@@ -132,7 +134,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     && (index === 0 || path[index - 1]!.site === site || neighbors(path[index - 1]!.site).includes(site)));
   const destinations = new Set(moving[0] ? neighbors(moving[0].site).filter((site) =>
     moving.every((ship) => neighbors(ship.site).includes(site))) : []);
-  const highlightAsset = highlightedOrder?.kind === 'Build' ? (highlightedOrder.source.kind === 'yard' ? highlightedOrder.source.yardId : undefined) : highlightedOrder?.unitId;
+  const highlightAssets = highlightedOrder ? orderAssetIds(highlightedOrder) : [];
   const highlightSite = highlightedOrder?.kind === 'Build' && highlightedOrder.source.kind === 'independent' ? highlightedOrder.source.site : undefined;
   const routes = selectedShips.map(({id,site}) => ({id,path:[{site},...draft.flatMap((order) =>
     order.kind === 'Move' && order.unitId === id && order.tick > tick ? [order] : []).sort((first,second) => first.tick-second.tick)]}));
@@ -275,8 +277,13 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       const inkedScanner = !!scannerLocked && asset.id === scannerId;
       const pressed = selectedUnits.includes(asset.id);
       const locked = inkedScanner || pinned(asset.id,tick,view.facts);
+      const stats = statTarget(asset,assetName(asset),x,y);
       return <g key={asset.id} className={`ge-piece ge-glyph${pressed ? ' ge-glyph-selected' : ''}`} style={{transform:`translate(${x}px, ${y}px)`}}
-        data-asset={asset.id} data-site={asset.site} data-locked={inkedScanner || pinned(asset.id,tick,view.facts)} data-wormhole-ghost={wormhole && asset.id === scoutId} role="button" aria-label={label} aria-pressed={pressed} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,assetName(asset),x,y)}
+        data-asset={asset.id} data-site={asset.site} data-locked={locked} data-wormhole-ghost={wormhole && asset.id === scoutId} role="button" aria-label={label} aria-pressed={pressed} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...stats}
+        onPointerEnter={(event) => { stats.onPointerEnter?.(); if (event.pointerType !== 'touch') onAssetHover?.(asset.id); }}
+        onPointerLeave={() => { stats.onPointerLeave?.(); onAssetHover?.(null); }}
+        onFocus={(event) => { stats.onFocus?.(); if (event.currentTarget.matches(':focus-visible')) onAssetFocus?.(asset.id); }}
+        onBlur={() => { stats.onBlur?.(); onAssetFocus?.(null); }}
         onClick={(event) => { if (!ignoreClick.current) onAsset?.(asset,event.ctrlKey || event.metaKey); ignoreClick.current = false; }} onKeyDown={(event) => activate(event,() => onAsset?.(asset,event.ctrlKey || event.metaKey))}
         onPointerDown={(event) => { ignoreClick.current = false; if (!editable || structure(asset) || event.button !== 0 || event.ctrlKey || event.metaKey) return;
           drag.current = {asset,x:event.clientX,y:event.clientY}; event.currentTarget.setPointerCapture(event.pointerId); }}
@@ -291,7 +298,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
           } drag.current = null; setPointer(null); }}>
         <title>{label}</title>
         {!locked && <circle r="20" fill="transparent" stroke="none"/>}
-        <g className={locked ? undefined : 'ghost-piece'} data-command-highlight={highlightAsset === asset.id}>
+        <g className={locked ? undefined : 'ghost-piece'} data-command-highlight={highlightAssets.includes(asset.id)}>
           <MapAssetGlyph assetClass={asset.assetClass} locked={locked}
             {...(inkedScanner && !animated.current.has(asset.id) ? { onLockInEnd: () => animated.current.add(asset.id) } : {})}/>
         </g>

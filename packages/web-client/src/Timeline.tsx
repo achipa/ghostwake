@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, Crosshair, Eye, Factory, LockKeyhole, Navigation, Pause, Play, Radar, Radio, RotateCcw, Timer, Trash2, X } from 'lucide-react';
 import type { Disclosure, Draft, Order } from '@ghostwake/sim-core/client';
-import { factTick, orderName, slotKey, slotOf } from './presentation';
+import { factTick, orderAssetIds, orderName, slotKey, slotOf } from './presentation';
 
 export function pinned(id: string, tick: number, facts: readonly Disclosure[]) {
   return facts.some((fact) => {
@@ -30,11 +30,12 @@ interface TimelineProps {
   control: 'Resolve' | 'Pause' | 'Continue' | 'Return to Plan' | 'Retry'; canResolve: boolean;
   onControl: () => void; onScrub: (tick: number) => void;
   onHighlight: (order: Order | null) => void;
+  focusedAssets: readonly string[];
   onRemove: (orders: Draft) => boolean; onRetime: (orders: Draft, target: number) => boolean;
   zeroBased?: boolean; guideRewind?: boolean;
 }
 
-export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canNext, control, canResolve, onControl, onScrub, onHighlight, onRemove, onRetime, zeroBased, guideRewind }: TimelineProps) {
+export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canNext, control, canResolve, onControl, focusedAssets, onScrub, onHighlight, onRemove, onRetime, zeroBased, guideRewind }: TimelineProps) {
   const offsetLabel = zeroBased ? 1 : 0;
   const scroll = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
@@ -99,8 +100,9 @@ export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canN
       const isSpace = event.key === ' ';
       if (isSpace && (event.repeat || (target !== controlButton.current && target?.closest('button, a, [role="button"]')))) return;
       const focusedRuler = target === slider.current;
-      const button = event.key === 'ArrowLeft' || (focusedRuler && event.key === 'ArrowUp') ? previousButton.current
-        : event.key === 'ArrowRight' || (focusedRuler && event.key === 'ArrowDown') ? nextButton.current
+      if (focusedRuler && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) { event.preventDefault(); return; }
+      const button = event.key === 'ArrowUp' ? previousButton.current
+        : event.key === 'ArrowDown' ? nextButton.current
         : isSpace && (control === 'Resolve' || control === 'Continue' || control === 'Return to Plan') ? controlButton.current : null;
       if (!button) return;
       event.preventDefault();
@@ -134,9 +136,10 @@ export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canN
         {groups.get(step)?.map((group) => {
           const order = group[0]!;
           const locked = pinned(order.kind === 'Build' ? order.outputId : order.unitId, step, facts);
+          const emphasis = focusedAssets.length ? (group.some((entry) => orderAssetIds(entry).some((id) => focusedAssets.includes(id))) ? 'related' : 'muted') : undefined;
           const label = `${orderName(order)}, ${step-offsetLabel} → ${step + group.length-offsetLabel}`;
           return <span className="command-hover" key={slotKey(slotOf(order))} onPointerEnter={() => onHighlight(order)} onPointerLeave={() => onHighlight(null)}>
-          <button className="command-chip" title={label} aria-label={label} data-locked={locked} disabled={ordersClosed}
+          <button className="command-chip" title={label} aria-label={label} data-locked={locked} data-emphasis={emphasis} disabled={ordersClosed}
             onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) onHighlight(order); }} onBlur={() => onHighlight(null)}
             onPointerDown={(event) => { if (event.button !== 0) return; gesture.current = { order, start: event.clientY }; suppressClick.current = false; event.currentTarget.setPointerCapture(event.pointerId); }}
             onPointerMove={(event) => { if (gesture.current?.order === order && Math.abs(event.clientY - gesture.current.start) > 5) {
@@ -146,7 +149,13 @@ export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canN
             } }}
             onPointerCancel={() => { gesture.current = null; setOver(null); }}
             onPointerUp={(event) => { if (gesture.current?.order === order && suppressClick.current) { const next = Math.min(end - 1, tickAt(event.clientY)); if (next !== step) onRetime(group,next); } gesture.current = null; setOver(null); }}
-            onClick={() => { if (!suppressClick.current) inspect(order); suppressClick.current = false; }}><OrderIcon order={order}/>{group.length > 1 && <sup>{group.length}</sup>}</button></span>;
+            onClick={() => { if (!suppressClick.current) inspect(order); suppressClick.current = false; }}>
+            <span className="command-icon" aria-hidden="true">
+              {!locked && <span className="command-echoes"><span className="ghost-echo"><OrderIcon order={order}/></span><span className="ghost-echo"><OrderIcon order={order}/></span></span>}
+              <OrderIcon order={order}/>
+            </span>
+            {group.length > 1 && <sup>{group.length}</sup>}
+          </button></span>;
         })}
         {facts.some((fact) => fact.kind !== 'arrival' && factTick(fact) === step) && <LockKeyhole role="img" size={13} className="rail-lock" aria-label={`History locked ${zeroBased ? 'at Tick' : 'in round'} ${step-offsetLabel}`}/>}
       </div></div>)}</div></div>

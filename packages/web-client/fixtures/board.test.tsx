@@ -99,14 +99,14 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
       }
 
       const scrub = (key: string) => page.getByRole('slider',{name:'Timeline position'}).press(key);
-      await scrub('ArrowRight');
+      await scrub('ArrowDown');
       await enemy.locator('.ghost-glyph').waitFor({timeout:3000});
       expect(await enemy.locator('.piece-base').count()).toBe(0);
       expect(await enemy.locator('.ghost-echo').count()).toBe(2);
       await recon.locator('.piece-base').waitFor({timeout:3000});
 
-      await scrub('ArrowLeft');
-      await scrub('ArrowLeft');
+      await scrub('ArrowUp');
+      await scrub('ArrowUp');
       await recon.locator('.ghost-glyph').waitFor({timeout:3000});
       expect(await recon.locator('.piece-base').count()).toBe(0);
       const echoes = recon.locator('.ghost-echo');
@@ -128,7 +128,7 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
 
       await page.emulateMedia({reducedMotion:'reduce'});
       expect(await echoes.evaluateAll((elements) => elements.map((echo) => getComputedStyle(echo).animationName))).toEqual(['none','none']);
-      await scrub('ArrowRight');
+      await scrub('ArrowDown');
       await recon.locator('.piece-base').waitFor({timeout:3000});
       expect(await recon.locator('.ghost-echo').count()).toBe(0);
     });
@@ -199,5 +199,39 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
       expect(await page.getByRole('img',{name:'Locked Shipyard at Barnard b'}).count()).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }, true);
+  }, 20_000);
+
+  it('emphasizes related commands from map hover, keyboard focus and selection', async () => {
+    await checkPage(async (page) => {
+      await page.goto(`${url}?mode=command-focus`);
+      const asset = (id: string) => page.locator(`[data-asset="${id}"]`);
+      const command = (name: RegExp) => page.getByRole('region',{name:'Timeline'}).getByRole('button',{name});
+      const scan = command(/Scanner Mk 1: Scan/);
+      const upload = command(/Scanner Mk 1: Transmit/);
+      const move = command(/Destroyer Mk 1: Move/);
+      const build = command(/Build Destroyer Mk 1/);
+      expect(await scan.locator('.ghost-echo').count()).toBe(0);
+      expect(await move.locator('.ghost-echo').count()).toBe(2);
+      expect(await move.locator('.ghost-echo').first().evaluate((echo) => getComputedStyle(echo).animationName)).toBe('ghost-orbit');
+
+      await asset('recon').click();
+      await page.getByRole('heading',{name:'Timeline',exact:true}).hover();
+      expect(await scan.getAttribute('data-emphasis')).toBe('related');
+      expect(await upload.getAttribute('data-emphasis')).toBe('related');
+      expect(await move.evaluate((chip) => getComputedStyle(chip).opacity)).toBe('0.45');
+
+      await asset('earth-yard').hover();
+      expect(await build.getAttribute('data-emphasis')).toBe('related');
+      expect(await scan.getAttribute('data-emphasis')).toBe('muted');
+      await page.getByRole('heading',{name:'Timeline',exact:true}).hover();
+      expect(await scan.getAttribute('data-emphasis')).toBe('related');
+
+      await asset('earth-yard').press('Enter');
+      expect(await build.getAttribute('data-emphasis')).toBe('related');
+      expect(await upload.getAttribute('data-emphasis')).toBe('muted');
+      await asset('earth-hub').press('Enter');
+      expect(await upload.getAttribute('data-emphasis')).toBe('related');
+      expect(await scan.getAttribute('data-emphasis')).toBe('muted');
+    });
   }, 20_000);
 });

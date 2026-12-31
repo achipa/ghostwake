@@ -45,6 +45,11 @@ export function orderName(order: Order): string {
   return order.kind === 'Build' ? buildName(order) : `${entityName(order.unitId)}: ${order.kind === 'Stance' ? order.stance : actionName(order)}`;
 }
 
+export function orderAssetIds(order: Order): readonly EntityId[] {
+  if (order.kind === 'Build') return order.source.kind === 'yard' ? [order.outputId,order.source.yardId] : [order.outputId];
+  return order.kind === 'Transmit' ? [order.unitId,order.receiverId] : [order.unitId];
+}
+
 export const factTick = (fact: Disclosure) => fact.kind === 'delivery' ? fact.delivery.tick : fact.tick;
 export const mapLabel = (tick: number) => `map ${tick+1}`;
 export const actionTickLabel = (tick: number) => `Tick ${Math.max(0, tick-1)}`;

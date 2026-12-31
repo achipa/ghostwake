@@ -256,10 +256,17 @@ body { margin: 0; }
 .time-rail:focus-within .time-number[data-active=true] { outline:1px dotted var(--focus); outline-offset:-2px; }
 .command-slot { display:flex; flex-wrap:wrap; align-items:center; gap:3px; padding:4px 0 4px 5px; }
 .ge-board .command-chip { height:25px; min-height:25px; width:31px; padding:0; background:#e6f4ed; color:#236b5e; border-color:#b4cfc1; cursor:grab; touch-action:none; }
+.ge-board .command-chip[data-locked=false] { background:#254653; color:#c4f3e6; border-color:#688e8c; }
+.ge-board .command-chip[data-locked=false]:hover:not(:disabled) { background:#325a66; }
+.ge-board .command-chip[data-emphasis=muted] { opacity:.45; }
+.ge-board .command-chip[data-emphasis=related] { border-color:#ffdf99; }
 .ge-board .command-chip[data-locked=true],.rail-lock { color:#a6332c; border-color:#cf958a; }
+.command-icon { position:relative; display:grid; place-items:center; isolation:isolate; }
+.command-echoes, .command-echoes .ghost-echo { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; }
+.command-echoes { z-index:-1; }
 .time-deck .rail-lock { color:#ff9e8d; }
 .flight-icon { width:22px; height:20px; position:relative; display:grid; place-items:center; }
-.flight-icon svg:last-child { position:absolute; right:-1px; bottom:0; background:#e6f4ed; }
+.flight-icon svg:last-child { position:absolute; right:-1px; bottom:0; }
 .chip-inspect { flex-wrap:wrap; flex-shrink:0; gap:4px; padding-top:7px; border-top:1px solid #52727c; font-size:12px; }
 .chip-inspect strong { width:100%; overflow-wrap:anywhere; }
 .ge-board .chip-inspect button { min-height:30px; padding:4px 5px; }

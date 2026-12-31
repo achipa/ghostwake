@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import type { Asset, Disclosure, PlanIssue, SessionCommand, SessionPort } from '@ghostwake/sim-core/client';
+import type { Asset, Disclosure, Draft, PlanIssue, SessionCommand, SessionPort } from '@ghostwake/sim-core/client';
 import { App } from '../src/App';
 import { slotKey, slotOf } from '../src/presentation';
 import { shellState } from './redacted-shell';
@@ -15,7 +15,13 @@ const upload: Disclosure = { kind: 'delivery', id: 'upload', delivery: { tick: 1
 } };
 const blocked: PlanIssue = { code: 'locked-fact', tick: 8, slot: { kind: 'action', tick: 8, unitId: recon.id }, factId: upload.id, message: 'This edit would erase the delivered sample.' };
 const mode = new URLSearchParams(location.search).get('mode');
-let state = mode === 'evidence' ? { ...shellState, tick: 8, view: { ...shellState.view, facts: [upload] }, preview: {
+const focusDraft: Draft = [
+  {kind:'Scan',tick:8,unitId:'recon'},
+  {kind:'Transmit',tick:11,unitId:'recon',receiverId:'earth-hub'},
+  {kind:'Move',tick:8,unitId:'earth-destroyer',site:'proxima-b'},
+  {kind:'Build',tick:8,outputId:'reserve',assetClass:'Destroyer',source:{kind:'yard',yardId:'earth-yard'}},
+];
+let state = mode === 'evidence' || mode === 'command-focus' ? { ...shellState, tick: 8, draft: mode === 'command-focus' ? focusDraft : shellState.draft, view: { ...shellState.view, facts: [upload] }, preview: {
   ...shellState.preview, frames: shellState.preview.frames.map((frame) => frame.tick !== 8 ? frame : { ...frame, units: frame.units.map((unit) => ({ ...unit, actions: unit.actions.map((option) => option.value.kind === 'Move' ? { ...option, issue: blocked } : option) })) }),
 } } : shellState;
 const commands: SessionCommand[] = [];

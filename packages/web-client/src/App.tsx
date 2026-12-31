@@ -98,6 +98,8 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const [runLocks, setRunLocks] = useState<ReadonlySet<string>>(new Set());
   const [confirm, setConfirm] = useState<'resolve' | 'retry' | 'campaign' | null>(null);
   const [selection, setSelection] = useState<readonly string[]>([]);
+  const [mapHover, setMapHover] = useState<string | null>(null);
+  const [mapFocus, setMapFocus] = useState<string | null>(null);
   const setTool = (id: string | null) => setSelection(id ? [id] : []);
   const [site, setSite] = useState('earth');
   const [siteMenu, setSiteMenu] = useState(false);
@@ -139,6 +141,8 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const projected = preview.frames.find((frame) => frame.tick === tick);
   const known = ((play || terminal) ? playbackView.settledFrames.find((frame) => frame.tick === tick) : projected) ?? view.initial;
   const selectedAssets = known.ownAssets.filter((entry) => selection.includes(entry.id));
+  const transientAsset = mapHover ?? mapFocus;
+  const focusedAssets = transientAsset && known.ownAssets.some(({id}) => id === transientAsset) ? [transientAsset] : selectedAssets.map(({id}) => id);
   const asset = selectedAssets.length === 1 ? selectedAssets[0] : undefined;
   const assetSize = asset && hullStats(asset.assetClass)?.size;
   const passive = view.rules.passiveScanning !== false;
@@ -325,7 +329,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       {note && <p className="flight-notice" role="alert">{note}</p>}
       </div>
       <div className="timeline-overlay">
-      <Timeline tick={position} end={end} facts={facts} draft={draft} onHighlight={setHighlighted} readOnly={!!play?.running || !!confirm || !!tourStep} ordersClosed={!editable} canNext={(terminal || failed) ? tick < playbackView.outcome.tick : !play && (!!view.rules.openEnded || tick < view.rules.lastTick)}
+      <Timeline tick={position} end={end} facts={facts} draft={draft} focusedAssets={focusedAssets} onHighlight={setHighlighted} readOnly={!!play?.running || !!confirm || !!tourStep || !!reference} ordersClosed={!editable} canNext={(terminal || failed) ? tick < playbackView.outcome.tick : !play && (!!view.rules.openEnded || tick < view.rules.lastTick)}
         zeroBased={!!mission1} guideRewind={guideRewind} control={play ? play.running ? 'Pause' : 'Continue' : failed ? 'Retry' : 'Resolve'} canResolve={failed || !!play || (!terminal && preview.canResolve)} onControl={transport} onScrub={(next) => scrub(next-1)}
         onRemove={(orders) => edit(orders.map((order) => ({kind:'remove',slot:slotOf(order)})))} onRetime={(orders,next) => {
           const replacements = orders.map((order): Order => ({...order,tick:next+order.tick-orders[0]!.tick}));
@@ -341,7 +345,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       </div>
       <div className="map-wrap"><StarMap view={{...playbackView,facts}} tick={tick} ownAssets={known.ownAssets} scanCeilings={known.scanCeilings} draft={draft} selectedSite={site} selectedUnits={selection} selectedFact={selectedFact}
         wormhole={!!mission1} scoutDwell={projected?.scanDwell[scoutId] ?? 0} scannerLocked={!!visibleIntel}
-        highlightedOrder={highlight} editable={mapEditable} engaged={modes} producing={producing} onSite={selectSite} onFact={inspect}
+        highlightedOrder={highlight} editable={mapEditable} engaged={modes} producing={producing} onSite={selectSite} onFact={inspect} onAssetHover={setMapHover} onAssetFocus={setMapFocus}
         onAsset={(next,add) => {
           const ships = selectedAssets.filter(isHull).map(({id}) => id);
           setSelection(add && isHull(next) ? ships.includes(next.id) ? ships.filter((id) => id !== next.id) : [...ships,next.id]

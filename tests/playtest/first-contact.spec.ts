@@ -100,6 +100,11 @@ test('timeline rows scrub vertically and accept a drag to a later numbered row',
   await expect(ruler(page)).toHaveValue('2');
   await ruler(page).press('ArrowUp');
   await expect(ruler(page)).toHaveValue('1');
+  await ruler(page).press('ArrowRight');
+  await page.getByRole('heading',{name:'First Contact'}).press('ArrowRight');
+  await expect(ruler(page)).toHaveValue('1');
+  await page.getByRole('heading',{name:'First Contact'}).press('ArrowDown');
+  await expect(ruler(page)).toHaveValue('2');
 
   await command.dragTo(number(2));
   await expect(row(2).getByRole('button',{name:'Scanner Mk 1: Move to Proxima b, 2 → 3'})).toBeVisible();
