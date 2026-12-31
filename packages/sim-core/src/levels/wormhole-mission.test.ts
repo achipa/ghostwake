@@ -8,7 +8,8 @@ const start = () => createSession({ level: dawnOfWormholeTravel(), initialSeed: 
 // Order ticks identify the arrival frame (one more than the displayed action tick).
 const move = (unitId: string, tick: number, site: string) => ({ kind: 'Move' as const, unitId, tick, site });
 const launch = (site: string, tick = 1) => move(scoutId, tick, site);
-const recall = (tick = 5) => move(scoutId, tick, 'earth');
+const recall = (tick = 4) => move(scoutId, tick, 'earth');
+const scoutUpload = { kind:'Transmit', unitId:scoutId, tick:5, receiverId:'earth-hub' } as const;
 const scanner: Draft = [
   move(scannerId, 1, 'proxima-b'), move(scannerId, 3, 'earth'), { kind: 'Transmit', unitId: scannerId, tick: 4, receiverId: 'earth-hub' },
 ];
@@ -43,9 +44,17 @@ describe('Dawn of Wormhole Travel', () => {
     const back = session.dispatch({ kind: 'scrub', tick: 0 }).state;
     expect(back.mission1).toEqual(first.mission1);
     expect(back.view.facts).toEqual(first.view.facts);
-    const victory = resolve(session, [...scanner, launch(safe), recall()]);
+    diagnostic(session, [...scanner, launch(safe), recall()], 'MISSING_UPLOAD');
+    const victory = resolve(session, [...scanner, launch(safe), recall(), scoutUpload]);
     expect(victory.view.outcome).toEqual({ kind: 'survey-complete', tick: 5 });
-    expect(victory.view.facts).toEqual(first.view.facts);
+    expect(victory.view.facts).toEqual([
+      ...first.view.facts,
+      expect.objectContaining({ kind:'delivery', delivery:expect.objectContaining({
+        carrier:expect.objectContaining({ id:scoutId }),
+        receiver:expect.objectContaining({ id:'earth-hub' }), tick:5, endpoint:'earth',
+        samples:expect.arrayContaining([expect.objectContaining({ site:safe, minimumSignature:3 })]),
+      }) }),
+    ]);
     expect(victory.mission1?.volatileSystem).toBe(volatile);
     expect(victory.mission1?.diagnostic).toBeUndefined();
   });
@@ -75,7 +84,15 @@ describe('Dawn of Wormhole Travel', () => {
     expect(first.mission1).toMatchObject({ volatileSystem: 'barnard-b', safeSystem: 'proxima-b' });
     diagnostic(session, [...scannerAtRoss, launch('ross-128-b'), recall()], 'NO_CRYSTALS');
     expect(session.getState().view.outcome.kind).not.toBe('survey-complete');
-    expect(resolve(session, [...scannerAtRoss, launch('proxima-b'), recall()]).view.outcome.kind).toBe('survey-complete');
+    expect(resolve(session, [...scannerAtRoss, launch('proxima-b'), recall(), scoutUpload]).view.outcome.kind).toBe('survey-complete');
+  });
+
+  it('does not win when the Scout uploads a neutral scan and cannot rewind that upload', () => {
+    const session = start();
+    resolve(session, [...scanner, launch('barnard-b')]);
+    diagnostic(session, [...scanner, launch('proxima-b'), recall(), scoutUpload], 'WRONG_UPLOAD');
+    expect(session.getState().view.outcome.kind).toBe('plan');
+    expect(session.dispatch({ kind:'plan', draft:[...scanner, launch('ross-128-b'), recall(), scoutUpload] }).ok).toBe(false);
   });
 
   it('clears the pin on Reset and remembers it across empty attempts', () => {
@@ -131,13 +148,8 @@ describe('Dawn of Wormhole Travel', () => {
     expect(session.getState().tick).toBe(5);
   });
 
-  it('rejects locked Scanner edits, even in the implicit dwell slot, and keeps Scout off Ansible', () => {
+  it('rejects locked Scanner edits, even in the implicit dwell slot', () => {
     const session = start();
-    const probe = session.dispatch({ kind: 'edit-draft', requireLegal: true, edits: [{ kind:'upsert',
-      order: { kind: 'Transmit', unitId: scoutId, tick: 2, receiverId: 'earth-hub' },
-    }] });
-    expect(probe.ok).toBe(false);
-    if (!probe.ok) expect(probe.issues[0]?.message).toContain('no Ansible uplink');
     const pinned = resolve(session, [...scanner, launch('barnard-b')]);
     for (const tick of [1, 2, 3, 4]) {
       const result = session.dispatch({ kind: 'edit-draft', edits: [{ kind:'upsert', order: { kind:'Scan', unitId: scannerId, tick } }] });
@@ -158,6 +170,15 @@ describe('Dawn of Wormhole Travel', () => {
     expect(result.state.preview.issues).toContainEqual(expect.objectContaining({ message: 'Transmit requires a friendly hub within range.' }));
     expect(session.dispatch({ kind: 'resolve' }).ok).toBe(false);
     expect(session.getState().view.facts).toEqual([]);
+  });
+
+  it('disables a second ship’s upload to a busy hub for that tick only', () => {
+    const session = start();
+    const { state } = session.dispatch({ kind:'plan', draft:scanner });
+    const upload = (tick: number) => state.preview.frames.find((frame) => frame.tick === tick)
+      ?.units.find((unit) => unit.unitId === scoutId)?.actions.find(({value}) => value.kind === 'Transmit');
+    expect(upload(4)?.issue?.message).toBe('This receiver already has an upload this tick.');
+    expect(upload(5)?.issue).toBeNull();
   });
 
   it('does not pin a preview-only resolve', () => {

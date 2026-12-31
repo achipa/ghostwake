@@ -10,7 +10,11 @@ export const firstContactRetryBrief = {
   report: 'Earth Command still needs a survey of Barnard b or Ross 128 b. After scanning, return the Scanner to Earth to transmit the report.',
 };
 
-const surveyReport = { title: 'Wormhole stabilized', report: 'Scanner-1 locked the polarity report, and Scout-1 brought the stabilizing crystals back to Earth in time.' };
+const surveyReport = {
+  title: 'Wormhole stabilized',
+  report: 'Scanner-1 locked the polarity report, and Scout-1 brought the stabilizing crystals back to Earth in time.',
+  completionReport: 'Congratulations! The unstable wormhole has been closed, and now we know enough to safely travel across the wormholes.',
+};
 
 const resetDiscovery = 'The wormhole team announced one last world-changing discovery. A tachyon burst at the site of our first crossing can reset the universe to the moment that wormhole opened. The alien Dreadnought is about to annihilate Earth. Our only chance is to trigger the tachyon beam to start another cycle and stop it from ever entering orbit. What we remember may guide us, but it is not proof of what will happen in the next cycle.';
 const ageClue = 'Scans of the Dreadnought show it is newer than our ships! How is that possible?';
@@ -46,6 +50,7 @@ const debriefs = {
 interface MissionReport {
   title: string;
   report: string;
+  completionReport?: string;
   discovery?: string;
   quote?: string;
   next?: string;

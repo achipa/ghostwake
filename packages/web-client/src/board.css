@@ -50,6 +50,7 @@ body { margin: 0; }
 .ge-board :is(button, select, input):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ge-board .ge-primary:not(:disabled) { background: #176859; border-color: #176859; color: white; }
 .ge-board .ge-primary:hover:not(:disabled) { background: #0c514a; }
+.ge-board .utility-upload:disabled { border-color:#176859; }
 .ge-header, .ge-brand, .ge-command, .ge-hint, .ge-panel-title { display: flex; align-items: center; gap: 10px; }
 .ge-header { justify-content: space-between; padding: 10px 18px; border-bottom: 1px solid #a9c1bd; }
 .ge-brand-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border: 1px solid #94bdb0; border-radius: 8px; background: #d4e8df; color: #226d64; }

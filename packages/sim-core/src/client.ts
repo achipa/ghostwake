@@ -10,7 +10,7 @@ export type {
 export type FactId = string;
 export { isAnsible, isHull, scanReading, scanThresholds, siteName } from './model.js';
 export type { Mission1DiagnosticCode, Mission1Status } from './levels/wormhole-mission.js';
-export { scannerId, scoutId, scoutUplinkNotice, wormholeDeadline } from './levels/wormhole-mission.js';
+export { crystalSignature, scannerId, scoutId, wormholeDeadline } from './levels/wormhole-mission.js';
 export { BUILDING_TYPES, HULL_BASELINES, hullIdOf, hullStats, makeShipBlueprint, markMaterialSurcharge, passiveScanThresholds, validateLineage, yardBuildTicks } from './rules.js';
 export type TemplateId = string;
 export type PlayerBuildClass = 'Interceptor' | 'Scanner' | 'Destroyer' | 'AnsibleHub' | 'Habitat';

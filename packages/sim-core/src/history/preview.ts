@@ -145,6 +145,7 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
     }
     const scans = new Map<string, 'Scan' | 'Raid'>();
     const transmissions = new Map<string, string>();
+    const receiversInUse = new Set<string>();
     for (const order of current) {
       if (order.kind === 'Build') continue;
       const asset = assets.get(order.unitId);
@@ -190,7 +191,12 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
         } else if (!hubs.some((hub) => hub.id === order.receiverId
           && inRange(neighbors, asset.site, hub.site, hub.assetClass === 'CARRIER' ? 1 : rules.hubRangeHops))) {
           issue(order, 'Transmit requires a friendly hub within range.');
-        } else transmissions.set(asset.id, order.receiverId);
+        } else if (receiversInUse.has(order.receiverId)) {
+          issue(order, 'This receiver already has an upload this tick.');
+        } else {
+          transmissions.set(asset.id, order.receiverId);
+          receiversInUse.add(order.receiverId);
+        }
       }
     }
     if (rules.passiveScanning !== false) for (const asset of assets.values()) {

@@ -239,8 +239,11 @@ test('lose undefended, then keep the upload and win on a same-cycle rewind', asy
   await resolve(page);
   await expect(button(page,'Tick 8: Shipyard destroyed at Ross 128 b')).toBeVisible({timeout:10_000});
   await continueFlight(page);
+  const completion = page.getByRole('dialog',{name:'Incoming transmission'});
+  await expect(completion).toBeVisible();
+  await completion.getByRole('button',{name:'OK'}).click();
   await expect(page.getByRole('status')).toHaveText('Strike stopped');
-  await expect(evidence(page).getByRole('listitem')).toHaveCount(1);
+  await expect(evidence(page).getByRole('button',{name:'Tick 6: Upload at Earth'})).toHaveCount(1);
   await expect(button(page,'Tick 8: Shipyard destroyed at Ross 128 b')).toBeVisible();
   await expect(page.locator('.ge-attempt')).toHaveText('Cycle 02');
 });

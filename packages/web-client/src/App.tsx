@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Box, Check, Crosshair, Eye, Factory, Flag, History, Home, LockKeyhole, Navigation, Orbit, Radar, Radio, RotateCcw, Satellite, Shield, Users, X } from 'lucide-react';
 import type { Action, Asset, Disclosure, DraftEdit, Order, SessionPort, SessionState } from '@ghostwake/sim-core/client';
-import { chartAt, hullIdOf, hullStats, isAnsible, isHull, isPlayerBuildClass, makeShipBlueprint, scanReading, scanThresholds, scannerId, scoutId, scoutUplinkNotice, siteName, wormholeDeadline } from '@ghostwake/sim-core/client';
+import { HULL_BASELINES, chartAt, crystalSignature, hullIdOf, hullStats, isAnsible, isHull, isPlayerBuildClass, makeShipBlueprint, passiveScanThresholds, scanReading, scanThresholds, scannerId, scoutId, siteName, wormholeDeadline } from '@ghostwake/sim-core/client';
 import { StarMap } from './StarMap';
 import { Timeline } from './Timeline';
 import { ClassReference, type ClassReferenceKind } from './ClassReference';
@@ -110,7 +110,6 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const [missionOpen, setMissionOpen] = useState(true);
   const [timelineOpen, setTimelineOpen] = useState(true);
   const [reference, setReference] = useState<ClassReferenceKind | null>(null);
-  const [runLocks, setRunLocks] = useState<ReadonlySet<string>>(new Set());
   const [confirm, setConfirm] = useState<'resolve' | 'retry' | 'campaign' | null>(null);
   const [selection, setSelection] = useState<readonly string[]>([]);
   const [mapHover, setMapHover] = useState<string | null>(null);
@@ -141,7 +140,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const tick = play?.step ?? state.tick;
   const position = tick+1;
   const facts = play ? [...play.previous,...play.incoming.slice(0,play.received)] : view.facts;
-  const finalizedEvents = facts.filter((fact) => runLocks.has(fact.id));
+  const finalizedEvents = facts.filter(isLockDisclosure).sort((a,b) => factTick(a)-factTick(b));
   const pin = play?.mission1;
   const reportTick = pin?.transmitTick;
   const scannerReport = reportTick === undefined ? undefined : facts.find((fact) =>
@@ -239,11 +238,17 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const lostHome = facts.some((fact) => fact.kind === 'capture' && fact.site === 'earth');
   const failed = lostHome || (terminal && (view.outcome.kind === 'earth-lost' || view.outcome.kind === 'lockout'));
   const debrief = missionDebrief(facts,terminal ? view.outcome.kind : undefined,stage);
+  const completion = terminal && (complete || view.outcome.kind === 'strike-stopped') ? debrief : null;
+  const [completionAcknowledged, setCompletionAcknowledged] = useState(false);
+  const completionDialog = useRef<HTMLDialogElement>(null);
+  const showCompletion = !!completion && !completionAcknowledged;
+  useEffect(() => { if (showCompletion) completionDialog.current?.showModal(); }, [showCompletion]);
   const dispatch = debrief ?? (stage === 2 && attempt > 1 ? firstContactRetryBrief : missionBriefs[stage]);
   const end = mission1 ? wormholeDeadline + 1 : terminal || failed ? playbackView.outcome.tick+1 : play ? Math.max(play.plannedEnd,position) : view.rules.openEnded ? plannedEnd : Math.min(view.rules.lastTick+1,plannedEnd);
   const diagnostic = play ? undefined : mission1?.diagnostic;
   const scoutAway = mission1 && known.ownAssets.some(({id,site}) => id === scoutId && site !== 'earth');
-  const retrievalProgress = scoutAway ? Math.min(projected?.scanDwell[scoutId] ?? 0, 3) : 0;
+  const retrievalTicks = passiveScanThresholds(crystalSignature,HULL_BASELINES.SCOUT.scanEfficiencyBonus).length;
+  const retrievalProgress = scoutAway ? Math.min(projected?.scanDwell[scoutId] ?? 0, retrievalTicks) : 0;
   const guideRewind = !!diagnostic && ['VOLATILE_SCAN_BREACH', 'LATE_RECALL', 'SEQUENTIAL_TIMEOUT', 'PARTIAL_REWIND_TIMEOUT', 'NO_CRYSTALS'].includes(diagnostic.code);
   const requestRetry = () => setConfirm('retry');
   const delivered = new Set(facts.flatMap((fact) => fact.kind === 'delivery' && fact.delivery.carrier.id === 'recon'
@@ -328,7 +333,6 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
     const previous = view.facts.filter((fact) => fact.kind !== 'arrival');
     const seen = new Set(previous.map((fact) => fact.id));
     const incoming = result.state.view.facts.filter((fact) => !seen.has(fact.id)).sort((a,b) => factTick(a)-factTick(b));
-    setRunLocks(new Set(incoming.filter(isLockDisclosure).map((fact) => fact.id)));
     setPlay({step:0,end:result.state.view.outcome.tick,plannedEnd:end,running:true,previous,view:result.state.view,mission1:result.state.mission1,
       incoming,received:0,stop:null,discoveryAcknowledged:false});
   }
@@ -342,6 +346,8 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const actionFrame = preview.frames.find((frame) => frame.tick === actionStep);
   const options = actionFrame?.units.find((entry) => entry.unitId === asset?.id);
   const uploads = options?.actions.filter(({value}) => value.kind === 'Transmit') ?? [];
+  const hull = asset && hullIdOf(asset.assetClass);
+  const utilityShip = !!hull && HULL_BASELINES[hull].role === 'UTILITY';
   const nextStance = draft.find((order) => order.kind === 'Stance' && order.unitId === asset?.id && order.tick === actionStep);
   const nextRaid = draft.some((order) => order.kind === 'Raid' && order.unitId === asset?.id && order.tick === actionStep);
   const nextEngaged = (view.rules.automaticEngage && nextRaid) || (nextStance?.kind === 'Stance' ? nextStance.stance === 'Engage'
@@ -436,10 +442,11 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
             return <button key={name} aria-labelledby={`mode-${floor}`} aria-describedby={`effect-${floor}`} disabled={!required} onClick={() => place(asset,{kind:'Scan'},rounds)}>
               <strong id={`mode-${floor}`}>{name}</strong><small>{rounds} {rounds === 1 ? 'round' : 'rounds'}</small><span id={`effect-${floor}`}>{description}</span></button>;
           })}</div>}
-          {asset.id === scoutId && <small>{scoutUplinkNotice}.</small>}
-          {asset.id === scannerId && view.rules.hubRangeHops === 0 && <small>The Ansible Hub only receives locally.</small>}
-          <small>Next map: {position} → {position + 1}</small>
-          {uploads.map(({value,issue}) => value.kind === 'Transmit' && <button key={value.receiverId} disabled={!!issue} title={issue?.message} onClick={() => place(asset,value)}><Radio size={15}/>Transmit to {entityName(value.receiverId)}</button>)}
+          {mission1 && view.rules.hubRangeHops === 0 && <small>The Ansible Hub only receives locally.</small>}
+          <small>{mission1 ? `Tick ${tick} → ${tick + 1}` : `Next map: ${position} → ${position + 1}`}</small>
+          {utilityShip && !uploads.length && <button className="ge-primary utility-upload" disabled
+            title={view.rules.transmitDisabledFor?.includes(asset.id) ? 'This ship has no Ansible uplink.' : 'Transmit requires a friendly hub within range.'}><Radio size={15}/>Transmit</button>}
+          {uploads.map(({value,issue}) => value.kind === 'Transmit' && <button key={value.receiverId} className={utilityShip ? 'ge-primary utility-upload' : undefined} disabled={!!issue} title={issue?.message} onClick={() => place(asset,value)}><Radio size={15}/>Transmit to {entityName(value.receiverId)}</button>)}
           {canEngage && canRaid && <button title="Targets detected hostile ships first, then a shipyard located by sensors or uploaded intel." onClick={() => place(asset,{kind:'Raid'})}><Crosshair size={15}/>Raid system</button>}
           {scanTargets && <div className="scan-modes" role="group" aria-label="Passive scan shortcuts">
             <div className="scan-shortcut-label"><Radar size={15}/><strong>Passive scan</strong></div>
@@ -470,7 +477,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
     <aside id="mission-log" className="mission-log" aria-label="Mission and log" hidden={!missionOpen}><section className="briefing" data-debrief={failed} aria-label={debrief ? 'Mission debrief' : 'Mission briefing'}><p className="ge-kicker">{debrief ? 'Mission debrief' : 'Mission briefing'}</p><h2><Flag size={18}/>{dispatch.title}</h2>
       {missionPicker}
       {mission1 && <section className="wormhole-hud" aria-label="Mission progress"><strong>Wormhole Critical: Tick {tick} / {wormholeDeadline}</strong>
-        {retrievalProgress > 0 && <p>Scan &amp; Retrieval: {retrievalProgress}/3</p>}
+        {retrievalProgress > 0 && <p>Scan &amp; Retrieval: {retrievalProgress}/{retrievalTicks}</p>}
         {visibleIntel && <p className="wormhole-intel"><LockKeyhole size={15}/> LOCKED INTEL: {visibleIntel}</p>}
         {diagnostic && <p className="wormhole-diagnostic" role="alert" data-diagnostic={diagnostic.code}>
           <strong>{['VOLATILE_SCAN_BREACH', 'RESET_TRAP'].includes(diagnostic.code) ? 'Volatile Resonance Breach' : 'Mission failed'}: </strong>{diagnostic.message}
@@ -520,6 +527,13 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
         <button ref={tourNext} className="ge-primary" onClick={() => setTour(tour + 1 < walkthrough.length ? tour + 1 : null)}>{tour + 1 < walkthrough.length ? 'Next' : 'Start mission'}</button></div>
     </section>}
     {reference && <ClassReference kind={reference} onClose={() => setReference(null)}/>}
+    {showCompletion && completion && <dialog ref={completionDialog} className="resolve-dialog" aria-labelledby="completion-title" aria-describedby="completion-copy"
+      onClose={() => setCompletionAcknowledged(true)}>
+      <h2 id="completion-title">{completion.title}</h2>
+      <p id="completion-copy">{completion.completionReport ?? completion.report}</p>
+      {completion.quote && <blockquote className="mission-transmission">{completion.quote}</blockquote>}
+      <div><button autoFocus className="ge-primary" onClick={() => completionDialog.current?.close()}>OK</button></div>
+    </dialog>}
     {discovery && <dialog ref={discoveryDialog} className="resolve-dialog" aria-labelledby="discovery-title" aria-describedby="discovery-copy"
       onCancel={(event) => { event.preventDefault(); acknowledgeDiscovery(); }}>
       <h2 id="discovery-title">Scanner report</h2>

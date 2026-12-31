@@ -7,9 +7,10 @@ const isOuter = (site: string): site is OuterSite => outerSites.some((outer) => 
 export const scannerId = 'scanner-1';
 export const scoutId = 'scout-1';
 export const wormholeDeadline = 5;
+export const crystalSignature = 3;
 
 export type Mission1DiagnosticCode = 'RESET_TRAP' | 'VOLATILE_SCAN_BREACH' | 'LATE_RECALL'
-  | 'SEQUENTIAL_TIMEOUT' | 'PARTIAL_REWIND_TIMEOUT' | 'MISSING_RETURN_TRIP' | 'NO_CRYSTALS'
+  | 'SEQUENTIAL_TIMEOUT' | 'PARTIAL_REWIND_TIMEOUT' | 'MISSING_RETURN_TRIP' | 'MISSING_UPLOAD' | 'NO_CRYSTALS' | 'WRONG_UPLOAD'
   | 'UNSCANNED_BLIND_BREACH' | 'LOCKED_SCANNER_EDIT';
 export type Mission1Status = {
   readonly hadLockedScannerInPriorAttempt: boolean;
@@ -19,7 +20,6 @@ export type Mission1Status = {
   | { readonly volatileSystem: OuterSite; readonly safeSystem: OuterSite; readonly transmitTick: number; readonly lockedIntel: string }
 );
 
-export const scoutUplinkNotice = 'Equipped with deep-scan sample collector; no Ansible uplink\u2014must return samples to Earth';
 export const lockedScannerEditMessage = (tick: number) =>
   `Scanner-1's path is locked through Tick ${tick} because it transmitted its report. Leave Scanner-1 alone and edit your dashed Ghost Scout-1 at Tick 0 instead.`;
 
@@ -36,11 +36,13 @@ function coaching(code: Exclude<Mission1DiagnosticCode, 'LOCKED_SCANNER_EDIT' | 
   switch (code) {
     case 'RESET_TRAP': return `Reset erased your Scanner's lock, so the unstable vein wasn't pinned anymore and shifted to ${volatileName}. Keep the locked report\u2014scrub the timeline slider back to Tick 0 instead of resetting.`;
     case 'VOLATILE_SCAN_BREACH': return `Your Scanner's warning (DO NOT SCAN ${volatileName.toUpperCase()}) is now locked in history\u2014but Scout-1 never transmitted, so it's still a Ghost. Don't Reset! Scrub the timeline back to Tick 0 and redirect Scout-1 to ${safeName}.`;
-    case 'LATE_RECALL': return `Good instinct pulling Scout-1 off ${volatileName}, but there aren't enough ticks left to cross to ${safeName} and return before Tick 5. Don't react in the present\u2014scrub back to Tick 0 and change where Scout-1 launched.`;
-    case 'SEQUENTIAL_TIMEOUT': return `The wormhole goes critical at Tick 5\u2014too fast to wait for Scanner-1 before launching. Your Scanner's report is already locked; scrub back to Tick 0 and launch Scout-1 to ${safeName} in parallel.`;
-    case 'PARTIAL_REWIND_TIMEOUT': return `So close\u2014Scout-1 needs all 5 ticks to fly out, complete its 3-tick scan & retrieval, and return to Earth. Scrub all the way back to Tick 0 so it leaves Earth immediately for ${safeName}.`;
-    case 'MISSING_RETURN_TRIP': return `Scout-1 finished scanning and retrieving the stabilizing crystals at ${safeName}\u2014now bring them home! Queue a move back to Earth at Tick 4 before the wormhole collapses.`;
+    case 'LATE_RECALL': return `Good instinct pulling Scout-1 off ${volatileName}, but there aren't enough ticks left to cross to ${safeName}, return, and transmit. Don't react in the present\u2014scrub back to Tick 0 and change where Scout-1 launched.`;
+    case 'SEQUENTIAL_TIMEOUT': return `The wormhole goes critical at Tick ${wormholeDeadline}\u2014too fast to wait for Scanner-1 before launching. Your Scanner's report is already locked; scrub back to Tick 0 and launch Scout-1 to ${safeName} in parallel.`;
+    case 'PARTIAL_REWIND_TIMEOUT': return `So close\u2014Scout-1 needs all ${wormholeDeadline} ticks to fly out, scan for size L, return to Earth, and transmit. Scrub all the way back to Tick 0 so it leaves Earth immediately for ${safeName}.`;
+    case 'MISSING_RETURN_TRIP': return `Scout-1 finished scanning and retrieving the stabilizing crystals at ${safeName}\u2014now bring them home! Queue a move back to Earth at Tick 3 and transmit at Tick 4.`;
+    case 'MISSING_UPLOAD': return 'Scout-1 returned to Earth with the scan. Transmit to Earth Hub at Tick 4.';
     case 'NO_CRYSTALS': return `Scout-1 finished scanning, but this world has no stabilizing crystals. Keep the locked report and scrub back to Tick 0 to launch Scout-1 to ${safeName}.`;
+    case 'WRONG_UPLOAD': return 'Scout-1 uploaded a scan without stabilizing crystals. The upload locked its path, so reset the attempt to try again.';
   }
 }
 
@@ -83,24 +85,35 @@ export function evaluateWormholeResolve(epoch: EpochResult, previous: Mission1St
     if (scan?.kind === 'sample' && isOuter(scan.site)) {
       const count = lastScan?.site === scan.site && lastScan.tick === tick - 1 ? lastScan.count + 1 : 1;
       lastScan = { site: scan.site, tick, count };
+      const volatile = status.volatileSystem;
       if (count === 3) {
-        const volatile = status.volatileSystem;
         if (volatile === 'uncollapsed') return finish(tick, { code: 'UNSCANNED_BLIND_BREACH', message: blindMessage });
         if (volatile === scan.site) {
           return fail(tick, collapsedNow && previous.hadLockedScannerInPriorAttempt ? 'RESET_TRAP' : 'VOLATILE_SCAN_BREACH', volatile, status.safeSystem);
         }
-        if (scan.site === status.safeSystem) retrievedAt = tick;
-        else scannedNeutral = true;
+      }
+      if (volatile !== 'uncollapsed' && scan.minimumSignature <= crystalSignature) {
+        if (scan.site === status.safeSystem) retrievedAt ??= tick;
+        else if (scan.site !== volatile) scannedNeutral = true;
       }
     }
-    if (retrievedAt !== undefined && tick > retrievedAt && moves.some((move) => move.tick === tick && move.to === 'earth')) {
+    if (retrievedAt !== undefined && epoch.events.some((event) => event.kind === 'delivery' && event.tick === tick
+      && event.carrier.id === scoutId && event.endpoint === 'earth'
+      && event.samples.some((sample) => sample.tick === retrievedAt && sample.site === status.safeSystem))) {
       return finish(tick, undefined, true);
     }
   }
   const { volatileSystem: volatile, safeSystem: safe } = status;
   if (volatile === 'uncollapsed') return finish(wormholeDeadline, { code: 'UNSCANNED_BLIND_BREACH', message: blindMessage });
-  if (retrievedAt !== undefined && retrievedAt < wormholeDeadline) return fail(wormholeDeadline, 'MISSING_RETURN_TRIP', volatile, safe);
-  if (scannedNeutral) return fail(wormholeDeadline, 'NO_CRYSTALS', volatile, safe);
+  if (retrievedAt !== undefined && retrievedAt <= wormholeDeadline - 2) {
+    const scanTick = retrievedAt;
+    const returned = moves.some((move) => move.to === 'earth' && move.tick > scanTick && move.tick < wormholeDeadline);
+    return fail(wormholeDeadline, returned ? 'MISSING_UPLOAD' : 'MISSING_RETURN_TRIP', volatile, safe);
+  }
+  if (scannedNeutral) {
+    const uploaded = epoch.events.some((event) => event.kind === 'delivery' && event.carrier.id === scoutId);
+    return fail(wormholeDeadline, uploaded ? 'WRONG_UPLOAD' : 'NO_CRYSTALS', volatile, safe);
+  }
   if (launch?.to === volatile && launch.tick <= 2 && moves.some((move) => move.from === volatile && move.tick >= 3)) {
     return fail(wormholeDeadline, 'LATE_RECALL', volatile, safe);
   }
@@ -120,7 +133,7 @@ export function dawnOfWormholeTravel(): HiddenStrikeLevel {
       AnsibleHub: { signature: 3, attack: 0, armor: 0, defense: 3 },
     },
     jobs: {}, hubRangeHops: 0, movementCooldowns: false, passiveScanning: true,
-    scanSites: outerSites, transmitDisabledFor: [scoutId],
+    scanSites: outerSites,
     scanMinimumByDwell: { standard: [4, 3, 2, 1], Scanner: [3, 2, 1] },
   } as const;
   const id = 'dawn-of-wormhole-travel';

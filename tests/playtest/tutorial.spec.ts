@@ -97,6 +97,7 @@ test('rewind the Ghost Scout without losing the Scanner report, then start First
   const badge = (name: string) => map.getByRole('img',{name,exact:true});
   await expect(page.getByRole('heading',{name:'Dawn of Wormhole Travel'})).toBeVisible();
   await expect(missionProgress.getByText('Wormhole Critical: Tick 0 / 5')).toBeVisible();
+  await expect(page.locator('.time-number')).toHaveText(['0','1','2','3','4','5']);
   await expect(page.locator('.map-controls')).not.toContainText('Wormhole Critical');
   const completedScan = badge('Earth scan complete');
   await expect(completedScan.locator('.lucide-check')).toBeVisible();
@@ -112,19 +113,19 @@ test('rewind the Ghost Scout without losing the Scanner report, then start First
   await move(page,'scout-1',0,'barnard-b');
   await step(page,2);
   await expect(map.getByText('Star chart / t 2',{exact:true})).toBeVisible();
-  await expect(missionProgress.getByText('Scan & Retrieval: 1/3')).toBeVisible();
+  await expect(missionProgress.getByText('Scan & Retrieval: 1/2')).toBeVisible();
   await expect(map.getByText(/Scan & Retrieval/)).toHaveCount(0);
   await expect(badge('Barnard b detection ceiling: XL')).toBeVisible();
   await expect(badge('Proxima b detection ceiling: L')).toHaveAccessibleDescription('The badge shows the smallest object size detectable at Proxima b on this map. Size L and larger can be detected.');
   await piece(page,'scout-1').press('Enter');
-  await expect(page.getByText(/no Ansible uplink/)).toBeVisible();
+  await expect(button(page,'Transmit')).toBeDisabled();
   await expect(button(page,'Transmit to Earth Hub')).toHaveCount(0);
   await piece(page,'scanner-1').press('Enter');
   await expect(button(page,'Transmit to Earth Hub')).toHaveCount(0);
   await expect(page.getByText('The Ansible Hub only receives locally.',{exact:false})).toBeVisible();
   await button(page,'Select Earth').press('Enter');
   await expect(piece(page,'scanner-1')).toHaveAttribute('data-site','earth');
-  await expect(missionProgress.getByText('Scan & Retrieval: 2/3')).toBeVisible();
+  await expect(missionProgress.getByText('Scan & Retrieval: 2/2')).toBeVisible();
   await expect(map.getByRole('img',{name:/Proxima b detection ceiling/})).toHaveCount(0);
   await order(page,'scanner-1',3,'Transmit to Earth Hub');
   await resolve(page);
@@ -146,7 +147,6 @@ test('rewind the Ghost Scout without losing the Scanner report, then start First
   await expect(piece(page,'scanner-1')).toHaveAttribute('data-locked','true');
   await continueFlight(page);
   await expect(page.locator('[data-diagnostic="VOLATILE_SCAN_BREACH"]')).toContainText("Don't Reset! Scrub the timeline back to Tick 0");
-  await expect(missionProgress.getByText('Scan & Retrieval: 3/3')).toBeVisible();
   const rewindHint = page.locator('.time-number[data-rewind="true"]');
   await expect(rewindHint).toHaveText('0');
   await expect(rewindHint).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -161,13 +161,28 @@ test('rewind the Ghost Scout without losing the Scanner report, then start First
   await button(page,'Select Barnard b').press('Enter');
   await expect(page.getByRole('alert').filter({hasText:"Scanner-1's path is locked through Tick 3"})).toBeVisible();
   await move(page,'scout-1',0,'ross-128-b');
-  await move(page,'scout-1',4,'earth');
+  await move(page,'scout-1',3,'earth');
+  await expect(ruler(page)).toHaveValue('4');
+  await expect(missionProgress.getByText('Wormhole Critical: Tick 4 / 5')).toBeVisible();
+  await piece(page,'scout-1').press('Enter');
+  const finalUpload = button(page,'Transmit to Earth Hub');
+  await expect(finalUpload).toHaveClass(/ge-primary/);
+  await finalUpload.click();
   await resolve(page);
   await expect(piece(page,'scout-1')).toHaveAttribute('data-site','ross-128-b');
   await expect(piece(page,'scanner-1')).toHaveAttribute('data-locked','true');
   await expect(page.getByRole('status')).toHaveText('Resolving');
+  await continueFlight(page);
+  const completion = page.getByRole('dialog',{name:'Wormhole stabilized'});
+  await expect(completion).toHaveAccessibleDescription('Congratulations! The unstable wormhole has been closed, and now we know enough to safely travel across the wormholes.');
+  await completion.getByRole('button',{name:'OK'}).click();
   await expect(page.getByRole('status')).toHaveText('Victory');
+  await expect(evidence(page).getByRole('button',{name:/Upload at Earth/})).toHaveText([
+    'Tick 4: Upload at Earth', 'Tick 5: Upload at Earth',
+  ]);
   await expect(page.locator('.time-number[data-active="true"]')).toHaveText(['5']);
+  await expect(piece(page,'scout-1')).toHaveAttribute('data-locked','true');
+  await expect(piece(page,'earth-hub')).toHaveAttribute('data-locked','true');
   await expect(rewindHint).toHaveCount(0);
   await expect(discovery).toHaveCount(0);
   await expect(report).toBeVisible();

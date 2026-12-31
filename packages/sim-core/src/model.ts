@@ -222,7 +222,7 @@ export interface OrderIssue {
   readonly slot: OrderSlot;
   readonly tick: Tick;
   readonly code: 'duplicate-slot' | 'invalid-tick' | 'illegal-job' | 'yard-occupied' | 'materials' | 'workforce'
-    | 'people' | 'invalid-move' | 'invalid-receiver' | 'invalid-action';
+    | 'people' | 'invalid-move' | 'invalid-receiver' | 'receiver-busy' | 'invalid-action';
 }
 
 export type UnitTuple = readonly [EntityId, AssetClass, SiteId];
