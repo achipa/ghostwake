@@ -316,14 +316,15 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       <div className="map-controls">
         <div className="chart-caption"><span><Orbit size={15}/> System chart</span><span>{mission1 ? `Tick ${tick}` : tick === 0 ? '1 · Starting position' : `Map ${position}`}</span></div>
         <button aria-expanded={missionOpen} aria-controls="mission-log" onClick={() => setMissionOpen(!missionOpen)}><Flag size={15}/>Mission &amp; log</button>
-      </div>
-      <div className="timeline-overlay">
       {mission1 && <div className="wormhole-hud"><strong>Wormhole Critical: Tick {tick} / {wormholeDeadline}</strong>
         {visibleIntel && <p className="wormhole-intel"><LockKeyhole size={15}/> LOCKED INTEL: {visibleIntel}</p>}
         {diagnostic && <p className="wormhole-diagnostic" role="alert" data-diagnostic={diagnostic.code}>
           <strong>{['VOLATILE_SCAN_BREACH', 'RESET_TRAP'].includes(diagnostic.code) ? 'Volatile Resonance Breach' : 'Mission failed'}: </strong>{diagnostic.message}
         </p>}
       </div>}
+      {note && <p className="flight-notice" role="alert">{note}</p>}
+      </div>
+      <div className="timeline-overlay">
       <Timeline tick={position} end={end} facts={facts} draft={draft} onHighlight={setHighlighted} readOnly={!!play?.running || !!confirm || !!tourStep} ordersClosed={!editable} canNext={(terminal || failed) ? tick < playbackView.outcome.tick : !play && (!!view.rules.openEnded || tick < view.rules.lastTick)}
         zeroBased={!!mission1} guideRewind={guideRewind} control={play ? play.running ? 'Pause' : 'Continue' : failed ? 'Retry' : 'Resolve'} canResolve={failed || !!play || (!terminal && preview.canResolve)} onControl={transport} onScrub={(next) => scrub(next-1)}
         onRemove={(orders) => edit(orders.map((order) => ({kind:'remove',slot:slotOf(order)})))} onRetime={(orders,next) => {
@@ -332,7 +333,6 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
           if (replacements.some((order) => occupied.has(slotKey(slotOf(order))))) { setNote('Another command already occupies that slot.'); return false; }
           return edit([...orders.map((order) => ({kind:'remove' as const,slot:slotOf(order)})),...replacements.map((order) => ({kind:'upsert' as const,order}))]);
         }}/>
-      {note && <p className="flight-notice" role="alert">{note}</p>}
       </div>
       <div className="ge-legend" aria-label="Map legend">
         <button aria-haspopup="dialog" onClick={() => setReference('ship')}><Navigation size={14}/>Ships</button>

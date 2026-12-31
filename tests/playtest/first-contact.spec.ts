@@ -46,13 +46,16 @@ test('mission and log overlay toggles without resizing the map or hiding the tim
   await expect(evidence(page)).toBeVisible();
 });
 
-test('the translucent timeline sits above the map and the bottom legend opens base class tables', async ({page}) => {
+test('the translucent timeline sits on the left and the bottom legend opens base class tables', async ({page}) => {
   await start(page);
   const timeline = page.getByRole('region',{name:'Timeline'});
   const chart = page.getByRole('group',{name:'Star map'});
   const ships = button(page,'Ships');
   const buildings = button(page,'Buildings');
-  expect((await timeline.boundingBox())!.y).toBeLessThan((await chart.boundingBox())!.y);
+  const timelineBounds = (await timeline.boundingBox())!;
+  const missionBounds = (await page.getByRole('complementary',{name:'Mission and log'}).boundingBox())!;
+  expect(timelineBounds.y).toBeCloseTo(missionBounds.y);
+  expect(timelineBounds.x + timelineBounds.width).toBeLessThan(missionBounds.x);
   expect((await ships.boundingBox())!.y).toBeGreaterThan((await chart.boundingBox())!.y);
   await expect(timeline).toHaveCSS('background-color','rgba(23, 46, 60, 0.4)');
 
@@ -76,6 +79,31 @@ test('the translucent timeline sits above the map and the bottom legend opens ba
   await buildingDialog.getByRole('button',{name:'Close'}).click();
   await expect(buildingDialog).toBeHidden();
   await expect(buildings).toBeFocused();
+});
+
+test('timeline rows scrub vertically and accept a drag to a later numbered row', async ({page}, testInfo) => {
+  await start(page);
+  await move(page,'recon',1,'proxima-b');
+  const timeline = page.getByRole('region',{name:'Timeline'});
+  const row = (step: number) => timeline.locator(`[data-step="${step}"]`);
+  const number = (step: number) => row(step).locator('.time-number');
+  const command = row(1).getByRole('button',{name:'Scanner Mk 1: Move to Proxima b, 1 → 2'});
+  const first = (await number(1).boundingBox())!;
+  const third = (await number(3).boundingBox())!;
+  const chip = (await command.boundingBox())!;
+  expect(first.y).toBeLessThan(third.y);
+  expect(first.x + first.width).toBeLessThan(chip.x);
+  if (testInfo.project.use.hasTouch) await number(1).tap();
+  else await number(1).click();
+  await expect(ruler(page)).toHaveValue('1');
+  await ruler(page).press('ArrowDown');
+  await expect(ruler(page)).toHaveValue('2');
+  await ruler(page).press('ArrowUp');
+  await expect(ruler(page)).toHaveValue('1');
+
+  await command.dragTo(number(2));
+  await expect(row(2).getByRole('button',{name:'Scanner Mk 1: Move to Proxima b, 2 → 3'})).toBeVisible();
+  await expect(row(1).getByRole('button')).toHaveCount(0);
 });
 
 test('Ctrl-click queues simultaneous jumps for both ships', async ({page}) => {
@@ -152,6 +180,10 @@ test('lose undefended, then keep the upload and win on a same-cycle rewind', asy
   await survey(page,'ross-128-b');
   await resolve(page);
   await expect(button(page,'Tick 2: Interceptor Mk 1 destroyed at Ross 128 b')).toBeVisible();
+  const lockedRow = page.locator('.time-row').filter({has: page.getByRole('img',{name:'History locked in round 2',exact:true})});
+  const lock = (await lockedRow.getByRole('img',{name:'History locked in round 2'}).boundingBox())!;
+  const lockedNumber = (await lockedRow.locator('.time-number').boundingBox())!;
+  expect(lock.x).toBeGreaterThanOrEqual(lockedNumber.x + lockedNumber.width);
   await expect(evidence(page)).not.toContainText('Upload at Earth');
   await continueFlight(page);
   await expect(button(page,'Tick 6: Upload at Earth')).toBeVisible();

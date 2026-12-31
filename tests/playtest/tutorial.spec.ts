@@ -52,7 +52,7 @@ test('rewind the Ghost Scout without losing the Scanner report, then start First
   await continueFlight(page);
   await expect(page.locator('[data-diagnostic="VOLATILE_SCAN_BREACH"]')).toContainText("Don't Reset! Scrub the timeline back to Tick 0");
   await expect(page.getByText('Scan & Retrieval: 3/3')).toBeVisible();
-  await expect(page.locator('.grooves [data-rewind="true"]')).toHaveText('0');
+  await expect(page.locator('.time-number[data-rewind="true"]')).toHaveText('0');
   await expect(piece(page,'scout-1')).toHaveAttribute('data-locked','false');
   await expect(piece(page,'scout-1')).toHaveAttribute('data-wormhole-ghost','true');
 
