@@ -164,8 +164,8 @@ export const replaySatisfiesLocks: ReplaySatisfiesLocks = (ledger, candidate) =>
 };
 
 export const projectForFaction: ProjectForFaction = ({ faction, rules, initial, epoch, ledger, echo }) => {
-  const arrival = rules.reportHomeArrival && faction === 'player' && epoch?.outcome.kind !== 'home-lost' &&
-    epoch?.events.find((event) => event.kind === 'move' && event.unit.faction === 'ai' && event.unit.assetClass === 'Dreadnought' && event.to === 'Home');
+  const arrival = rules.reportEarthArrival && faction === 'player' && epoch?.outcome.kind !== 'earth-lost' &&
+    epoch?.events.find((event) => event.kind === 'move' && event.unit.faction === 'ai' && event.unit.assetClass === 'Dreadnought' && event.to === 'earth');
   const report: Disclosure | null = arrival && arrival.kind === 'move' ? {
     kind: 'arrival', id: factId('arrival',arrival.tick,arrival.unit.id), tick: arrival.tick, site: arrival.to, attacker: arrival.unit,
   } : null;
@@ -173,7 +173,7 @@ export const projectForFaction: ProjectForFaction = ({ faction, rules, initial, 
   const chart = chartAt(rules, facts, Infinity);
   const visibleSites = new Set(chart.sites);
   const filterSites = (sites: readonly string[]) => sites.filter((site) => visibleSites.has(site));
-  const visibleRules = rules.explorationHome ? { ...rules, ...chart,
+  const visibleRules = rules.explorationEarth ? { ...rules, ...chart,
     templates: rules.templates.map((template) => ({ ...template, sites: filterSites(template.sites) })),
     jobs: { ...rules.jobs,
       ...(rules.jobs.AnsibleHub && 'sites' in rules.jobs.AnsibleHub
@@ -202,7 +202,7 @@ export const projectForFaction: ProjectForFaction = ({ faction, rules, initial, 
     settledFrames: epoch?.snapshots.filter((snapshot) => snapshot.tick > initial.tick
       && snapshot.tick <= Math.min(epoch.outcome.tick, rules.lastTick)).map(frame) ?? [],
     facts, echo: faction === 'player' ? echo : null,
-    ...(rules.reportHomeArrival && epoch ? { completedSurveySites: [...new Set(epoch.events.flatMap((event) =>
+    ...(rules.reportEarthArrival && epoch ? { completedSurveySites: [...new Set(epoch.events.flatMap((event) =>
       event.kind === 'sample' && event.observer.faction === faction && event.minimumSignature === 1 ? [event.site] : []))] } : {}),
     outcome: epoch?.outcome ?? { kind: 'plan', tick: initial.tick },
   });

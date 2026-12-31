@@ -5,6 +5,6 @@ export { resolveEpoch } from './engine/index.js';
 export { createEcho, crystallizeHistory, previewKnown, projectForFaction, replaySatisfiesLocks } from './history/index.js';
 export { createHiddenStrike } from './levels/hidden-strike/index.js';
 export { firstContact } from './levels/first-contact.js';
-export { tutorialLevel } from './levels/tutorial.js';
+export { dawnOfWormholeTravel } from './levels/wormhole-mission.js';
 export { createSession } from './session/index.js';
 export * from './rules.js';

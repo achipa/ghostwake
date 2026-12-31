@@ -3,7 +3,7 @@
   "audience": "authoritative-test-only",
   "setupTick": 0,
   "lastTick": 15,
-  "edges": [["Home", "Fork"], ["Fork", "Anvil"], ["Fork", "Loom"]],
+  "edges": [["earth", "proxima-b"], ["proxima-b", "barnard-b"], ["proxima-b", "ross-128-b"]],
   "classes": {
     "Scout":       {"signature": 1, "attack": 0, "armor": 0, "defense": 1},
     "Scanner":     {"signature": 2, "attack": 0, "armor": 0, "defense": 2},
@@ -19,13 +19,13 @@
     "ai": {"initialMaterials": 12, "incomeByTick": {}, "workforcePerTick": 2}
   },
   "jobs": {
-    "Destroyer": {"materials": 5, "workforce": 2, "duration": 2, "yard": "home-yard", "startTicks": [1, 3, 6, 8]},
-    "AnsibleHub": {"materials": 3, "workforce": 1, "duration": 2, "independent": true, "sites": ["Anvil", "Loom"], "startTicks": [6, 8]},
+    "Destroyer": {"materials": 5, "workforce": 2, "duration": 2, "yard": "earth-yard", "startTicks": [1, 3, 6, 8]},
+    "AnsibleHub": {"materials": 3, "workforce": 1, "duration": 2, "independent": true, "sites": ["barnard-b", "ross-128-b"], "startTicks": [6, 8]},
     "Dreadnought": {"materials": 12, "workforce": 2, "duration": 12, "yard": "strike-yard", "startTicks": [1]}
   },
   "initial": {
-    "player": [["home-hub", "AnsibleHub", "Home"], ["home-yard", "Shipyard", "Home"], ["recon", "Scanner", "Home"], ["home-destroyer", "Destroyer", "Home"]],
-    "aiCommon": [["anvil-picket", "Interceptor", "Anvil"], ["loom-picket", "Interceptor", "Loom"]]
+    "player": [["earth-hub", "AnsibleHub", "earth"], ["earth-yard", "Shipyard", "earth"], ["recon", "Scanner", "earth"], ["earth-destroyer", "Destroyer", "earth"]],
+    "aiCommon": [["barnard-b-picket", "Interceptor", "barnard-b"], ["ross-128-b-picket", "Interceptor", "ross-128-b"]]
   },
   "conventions": {
     "unitTuple": ["entityId", "class", "site"],
@@ -44,27 +44,27 @@
     "scanMinimumByDwell": {"standard": [4, 3, 2, 1], "Scanner": [3, 2, 1]},
     "dwell": "Stationary hulls survey. Arrival combat contacts are not survey samples. A destroyed carrier cannot transmit.",
     "raid": "Ordinary engagements target hulls, with Destroyers screening other ships. Only Raid can target a yard, using current detection or an earlier delivered sighting.",
-    "terminalOrder": ["home-lost", "strike-stopped", "lockout"],
-    "homeLost": "The strike captures Home if no friendly Destroyer survives there.",
+    "terminalOrder": ["earth-lost", "strike-stopped", "lockout"],
+    "earthLost": "The strike captures Earth if no friendly Destroyer survives there.",
     "strikeStopped": "Destroy the strike or destroy its real yard strictly before launch.",
     "disclosure": "Kills and delivered evidence lock. The Scout route through its destruction locks privately. An ordinary hold reports the arrival without locking it."
   },
-  "branches": {"Anvil": ["Fork", "Anvil"], "Loom": ["Fork", "Loom"]},
+  "branches": {"barnard-b": ["proxima-b", "barnard-b"], "ross-128-b": ["proxima-b", "ross-128-b"]},
   "aiCommonBuilds": [[1, "Dreadnought", "strike", "strike-yard"]],
   "variants": [
-    {"id": "anvil", "site": "Anvil", "initial": [["strike-yard", "Shipyard", "Anvil"]], "actions": [[14, "strike", "Move", "Fork"], [15, "strike", "Move", "Home"]]},
-    {"id": "loom", "site": "Loom", "initial": [["strike-yard", "Shipyard", "Loom"]], "actions": [[14, "strike", "Move", "Fork"], [15, "strike", "Move", "Home"]]},
-    {"id": "anvil-early-transit", "site": "Anvil", "initial": [["strike-yard", "Shipyard", "Anvil"]], "actions": [[13, "strike", "Move", "Fork"], [15, "strike", "Move", "Home"]]}
+    {"id": "barnard-b", "site": "barnard-b", "initial": [["strike-yard", "Shipyard", "barnard-b"]], "actions": [[14, "strike", "Move", "proxima-b"], [15, "strike", "Move", "earth"]]},
+    {"id": "ross-128-b", "site": "ross-128-b", "initial": [["strike-yard", "Shipyard", "ross-128-b"]], "actions": [[14, "strike", "Move", "proxima-b"], [15, "strike", "Move", "earth"]]},
+    {"id": "barnard-b-early-transit", "site": "barnard-b", "initial": [["strike-yard", "Shipyard", "barnard-b"]], "actions": [[13, "strike", "Move", "proxima-b"], [15, "strike", "Move", "earth"]]}
   ],
   "selector": {
     "baselineAttemptInput": 0,
-    "orderedSeeds": ["anvil", "loom", "anvil-early-transit"],
+    "orderedSeeds": ["barnard-b", "ross-128-b", "barnard-b-early-transit"],
     "reset": "Reset clears current orders, locks and candidate pruning. The reset seed sets the new site's preference.",
     "resolve": "Choose in cyclic seed order from variants compatible with the ledger, never from the new draft."
   },
   "decisionWindows": {
     "recon": [["opening"], ["short-recon"], ["unescorted"]],
-    "deployment": [[], ["undefended"], ["escort"], ["escort", "hold-home"], ["escort", "hold-home", "raid"], ["escort", "early-raid"]],
+    "deployment": [[], ["undefended"], ["escort"], ["escort", "hold-earth"], ["escort", "hold-earth", "raid"], ["escort", "early-raid"]],
     "production": {"destroyerIds": ["defender", "reserve"], "hubId": "forward-hub", "allowOmission": true, "useJobStartTicks": true},
     "lockout": "Authored replay search combines the survey, deployment and affordable production schedules. Freeform First Contact does not claim this search is exhaustive."
   }

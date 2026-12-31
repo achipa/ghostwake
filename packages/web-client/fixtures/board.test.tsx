@@ -15,9 +15,9 @@ it('renders the redacted opening without draft orders, yard echoes, or enemy int
   expect(html).toContain('aria-label="Star map"');
   expect(html).toContain('aria-label="Timeline position"');
   expect(html).toContain('No current evidence.');
-  expect(html).toContain('Control of Home');
+  expect(html).toContain('Control of Earth');
   expect(html).toContain('First Contact');
-  expect(html).toContain('Survey: Anvil or Loom');
+  expect(html).toContain('Survey: Barnard b or Ross 128 b');
   expect(html).not.toContain('aria-label="Tick 18"');
   expect(html).not.toMatch(/Dreadnought|Last cycle: yard|That ship took longer/);
 });
@@ -29,33 +29,33 @@ it('shows the active scan ceiling on each map and clears it when the scanner mov
   const draft: Draft = [
     { kind: 'Scan', tick: 1, unitId: 'recon' },
     { kind: 'Scan', tick: 2, unitId: 'recon' },
-    { kind: 'Move', tick: 3, unitId: 'recon', site: 'Fork' },
+    { kind: 'Move', tick: 3, unitId: 'recon', site: 'proxima-b' },
     { kind: 'Scan', tick: 4, unitId: 'recon' },
   ];
   const preview = previewKnown(view, draft);
   const renderMap = (tick: number) => renderToStaticMarkup(<App session={{
     getState: () => ({ ...shellState, view, draft, preview, tick }), subscribe: () => () => {}, dispatch: vi.fn(),
   }}/>);
-  expect(renderMap(0)).toContain('aria-label="Home detection ceiling: S" data-scan-ceiling="1"');
-  expect(renderMap(1)).toContain('aria-label="Home detection ceiling: S" data-scan-ceiling="1"');
-  expect(renderMap(2)).toContain('aria-label="Home detection ceiling: S" data-scan-ceiling="1"');
-  expect(renderMap(3)).not.toContain('aria-label="Fork detection ceiling:');
-  expect(renderMap(4)).toContain('aria-label="Fork detection ceiling: L" data-scan-ceiling="3"');
+  expect(renderMap(0)).toContain('aria-label="Earth detection ceiling: S" data-scan-ceiling="1"');
+  expect(renderMap(1)).toContain('aria-label="Earth detection ceiling: S" data-scan-ceiling="1"');
+  expect(renderMap(2)).toContain('aria-label="Earth detection ceiling: S" data-scan-ceiling="1"');
+  expect(renderMap(3)).not.toContain('aria-label="Proxima b detection ceiling:');
+  expect(renderMap(4)).toContain('aria-label="Proxima b detection ceiling: L" data-scan-ceiling="3"');
 });
 
-it('counts an uploaded branch survey but not a sample of Fork itself', () => {
+it('counts an uploaded branch survey but not a sample of Proxima b itself', () => {
   const [receiver,,carrier] = shellState.view.initial.ownAssets;
-  const packet: Disclosure = {kind:'delivery',id:'branch-upload',delivery:{tick:5,carrier:carrier!,receiver:receiver!,endpoint:'Home',path:[],samples:[
-    {tick:2,site:'Fork',observer:carrier!,minimumSignature:3,detected:[]},
+  const packet: Disclosure = {kind:'delivery',id:'branch-upload',delivery:{tick:5,carrier:carrier!,receiver:receiver!,endpoint:'earth',path:[],samples:[
+    {tick:2,site:'proxima-b',observer:carrier!,minimumSignature:3,detected:[]},
   ]}};
   const state = {...shellState,view:{...shellState.view,facts:[packet]}};
   const html = renderToStaticMarkup(<App session={{getState:() => state,subscribe:() => () => {},dispatch:vi.fn()}}/>);
-  expect(html).toContain('Survey: Anvil or Loom</span><small>Pending');
+  expect(html).toContain('Survey: Barnard b or Ross 128 b</span><small>Pending');
   expect(html).toContain('Upload the branch survey</span><small>Pending');
-  const branch = {...packet,delivery:{...packet.delivery,samples:[{...packet.delivery.samples[0]!,site:'Anvil'}]}};
+  const branch = {...packet,delivery:{...packet.delivery,samples:[{...packet.delivery.samples[0]!,site:'barnard-b'}]}};
   const delivered = {...state,view:{...state.view,facts:[branch]}};
   const deliveredHtml = renderToStaticMarkup(<App session={{getState:() => delivered,subscribe:() => () => {},dispatch:vi.fn()}}/>);
-  expect(deliveredHtml).toContain('Survey: Anvil or Loom</span><small>Received');
+  expect(deliveredHtml).toContain('Survey: Barnard b or Ross 128 b</span><small>Received');
   expect(deliveredHtml).toContain('Upload the branch survey</span><small>Delivered');
 });
 
@@ -92,7 +92,7 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
     await checkPage(async (page) => {
       await page.goto(`${url}?mode=evidence`);
       const recon = page.locator('[data-asset="recon"]');
-      const enemy = page.getByRole('img', { name: /Interceptor.* at Anvil/ });
+      const enemy = page.getByRole('img', { name: /Interceptor.* at Barnard b/ });
       for (const ship of [recon,enemy]) {
         await ship.locator('.piece-base').waitFor({timeout:3000});
         expect(await ship.locator('.ghost-echo').count()).toBe(0);
@@ -137,8 +137,8 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
   it('uses solid squares for locked buildings and square echoes for unlocked buildings', async () => {
     await checkPage(async (page) => {
       await page.goto(`${url}?mode=evidence`);
-      const yard = page.getByRole('img', {name:/Shipyard at Anvil/});
-      const hub = page.locator('[data-asset="home-hub"]');
+      const yard = page.getByRole('img', {name:/Shipyard at Barnard b/});
+      const hub = page.locator('[data-asset="earth-hub"]');
       const expectLocked = async (building: typeof yard) => {
         await building.locator('rect.piece-base').waitFor({timeout:3000});
         expect(await building.locator('.ghost-border').count()).toBe(0);
@@ -153,7 +153,7 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
       await expectGhost(hub);
       await page.getByRole('button',{name:'Next map',exact:true}).click();
       await expectGhost(yard);
-      await page.getByRole('button',{name:'Upload at Home, map 12',exact:true}).click();
+      await page.getByRole('button',{name:'Upload at Earth, map 12',exact:true}).click();
       await expectLocked(hub);
     });
   }, 20_000);
@@ -162,8 +162,8 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
     await checkPage(async (page) => {
       await page.goto(url);
       const button = (name: string) => page.getByRole('button', { name, exact: true });
-      await button('Select Loom').press('Space');
-      expect(await button('Select Loom').getAttribute('aria-pressed')).toBe('true');
+      await button('Select Ross 128 b').press('Space');
+      expect(await button('Select Ross 128 b').getAttribute('aria-pressed')).toBe('true');
       await page.locator('[data-asset="recon"]').press('Enter');
       expect(await page.getByRole('group',{name:'Ship mode'}).count()).toBe(0);
       await button('Scan').click();
@@ -190,14 +190,14 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
     await checkPage(async (page) => {
       await page.goto(`${url}?mode=evidence`);
       const button = (name: string) => page.getByRole('button', { name, exact: true });
-      await button('Upload at Home, map 12').tap();
-      await button('Sample at Anvil, map 9').tap();
+      await button('Upload at Earth, map 12').tap();
+      await button('Sample at Barnard b, map 9').tap();
       expect(await page.getByRole('slider',{name:'Timeline position'}).inputValue()).toBe('9');
       expect(await page.getByText(/Signature floor L/).isVisible()).toBe(true);
       await button('Reset attempt').tap();
       expect(await page.getByRole('img', { name: 'Last cycle: yard sighted here, map 9.' }).isVisible()).toBe(true);
       expect(await page.getByText('No current evidence.').isVisible()).toBe(true);
-      expect(await page.getByRole('img',{name:'Locked Shipyard at Anvil'}).count()).toBe(0);
+      expect(await page.getByRole('img',{name:'Locked Shipyard at Barnard b'}).count()).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }, true);
   }, 20_000);

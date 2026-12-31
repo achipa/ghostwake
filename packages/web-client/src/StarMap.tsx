@@ -1,21 +1,24 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Asset, AssetClass, AssetIdentity, Disclosure, FactionView, KnownFrame, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
-import { HULL_BASELINES, chartAt, hullIdOf, hullStats, isHull, makeShipBlueprint } from '@ghostwake/sim-core/client';
-import { assetName, classNameOf, entityName, factName, mapLabel, sizeLabel } from './presentation';
+import { HULL_BASELINES, chartAt, hullIdOf, hullStats, isHull, makeShipBlueprint, scannerId, scoutId, siteName } from '@ghostwake/sim-core/client';
+import { actionTickLabel, assetName, classNameOf, entityName, factName, mapLabel, sizeLabel } from './presentation';
 import { pinned } from './Timeline';
-import { Crosshair, Navigation, Radar } from 'lucide-react';
+import { Crosshair, LockKeyhole, Navigation, Radar } from 'lucide-react';
 
 const positions: Readonly<Record<string, readonly [number, number]>> = {
-  Home: [89, 210], Fork: [305, 210], Anvil: [545, 101], Loom: [545, 319],
+  'earth': [89, 210], 'proxima-b': [305, 210], 'barnard-b': [545, 101], 'ross-128-b': [545, 319],
+};
+const wormholePositions: typeof positions = {
+  earth: [335, 110], 'proxima-b': [130, 110], 'barnard-b': [540, 110], 'ross-128-b': [335, 355],
 };
 
 function planet(site: SiteId): ReactNode {
   switch (site) {
-    case 'Home': return <><circle r="23" fill="#70cfad"/><path d="M-21-8Q-7-18 0-10T21-5L21 5Q7 1 4 10T-16 15L-22 6Z" fill="#347e8c"/><path d="M-10-19Q-15-5-9 8M3-21Q-1-11 1-4" stroke="#c2f2bb" fill="none" opacity=".65"/></>;
-    case 'Fork': return <><ellipse rx="24" ry="8" transform="rotate(-24)" fill="none" stroke="#ebc98d" strokeWidth="2"/><circle r="14" fill="#d7a374"/><path d="M-20 11Q1 13 20-11M-13 2L12-4" stroke="#ffdfa1" fill="none" strokeWidth="2"/></>;
-    case 'Anvil': return <><path d="M-20-9-6-21 13-18 22-4 16 14-3 20-19 8Z" fill="#dc8879"/><path d="M-19 8-6 1 1-12 13-18M-6 1 4 9 16 14M4 9 16-4 22-4" stroke="#844f61" fill="none" strokeWidth="2"/><circle cx="-8" cy="-10" r="3" fill="#f3bd9b"/></>;
-    case 'Loom': return <><circle r="16" fill="#baa8d5"/><path d="M-25 3Q-17-8 6-7T25 0Q15 11-7 10T-25 3Z" fill="none" stroke="#d9c7ed" strokeWidth="2" transform="rotate(24)"/><path d="M-10-9Q1-14 10-5M-3 5Q4 3 11 7" stroke="#78678f" fill="none"/></>;
+    case 'earth': return <><circle r="23" fill="#70cfad"/><path d="M-21-8Q-7-18 0-10T21-5L21 5Q7 1 4 10T-16 15L-22 6Z" fill="#347e8c"/><path d="M-10-19Q-15-5-9 8M3-21Q-1-11 1-4" stroke="#c2f2bb" fill="none" opacity=".65"/></>;
+    case 'proxima-b': return <><ellipse rx="24" ry="8" transform="rotate(-24)" fill="none" stroke="#ebc98d" strokeWidth="2"/><circle r="14" fill="#d7a374"/><path d="M-20 11Q1 13 20-11M-13 2L12-4" stroke="#ffdfa1" fill="none" strokeWidth="2"/></>;
+    case 'barnard-b': return <><path d="M-20-9-6-21 13-18 22-4 16 14-3 20-19 8Z" fill="#dc8879"/><path d="M-19 8-6 1 1-12 13-18M-6 1 4 9 16 14M4 9 16-4 22-4" stroke="#844f61" fill="none" strokeWidth="2"/><circle cx="-8" cy="-10" r="3" fill="#f3bd9b"/></>;
+    case 'ross-128-b': return <><circle r="16" fill="#baa8d5"/><path d="M-25 3Q-17-8 6-7T25 0Q15 11-7 10T-25 3Z" fill="none" stroke="#d9c7ed" strokeWidth="2" transform="rotate(24)"/><path d="M-10-9Q1-14 10-5M-3 5Q4 3 11 7" stroke="#78678f" fill="none"/></>;
     default: return <circle r="17" fill="#80abba"/>;
   }
 }
@@ -80,6 +83,9 @@ interface MapProps {
   readonly engaged?: ReadonlySet<string>;
   readonly producing?: ReadonlySet<string>;
   readonly callout?: { site: string; label: string } | undefined;
+  readonly wormhole?: boolean;
+  readonly scoutDwell?: number;
+  readonly scannerLocked?: boolean;
 }
 
 type Point = { x: number; y: number };
@@ -87,7 +93,7 @@ const bounds = (start: Point, end: Point) => ({
   x:Math.min(start.x,end.x), y:Math.min(start.y,end.y), width:Math.abs(end.x-start.x), height:Math.abs(end.y-start.y),
 });
 
-export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onSelectShips, onMove, editable, engaged, producing, callout }: MapProps) {
+export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onSelectShips, onMove, editable, engaged, producing, callout, wormhole, scoutDwell = 0, scannerLocked }: MapProps) {
   const gridId = useId();
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ asset: Asset; x: number; y: number } | null>(null);
@@ -115,7 +121,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     const timer = window.setTimeout(() => setLeaving(null),250);
     return () => window.clearTimeout(timer);
   }, [leaving]);
-  const point = (site: SiteId) => positions[site] ?? [90 + (sites.indexOf(site) % 4) * 155, 100 + Math.floor(sites.indexOf(site) / 4) * 150] as const;
+  const point = (site: SiteId) => (wormhole ? wormholePositions : positions)[site] ?? [90 + (sites.indexOf(site) % 4) * 155, 100 + Math.floor(sites.indexOf(site) / 4) * 150] as const;
   const polyline = (path: readonly { readonly site: SiteId }[]) => path.map(({ site }) => point(site).join(',')).join(' ');
   const isWake = (fact: Disclosure): fact is Extract<Disclosure, { kind: 'wake' | 'delivery' }> => fact.kind === 'wake' || fact.kind === 'delivery';
   const selected = ownAssets.filter(({id}) => selectedUnits.includes(id));
@@ -135,8 +141,8 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     if (fact.kind === 'delivery') {
       const { delivery } = fact;
       return [
-        ...(delivery.tick === tick ? [{ fact, site: delivery.endpoint, label: factName(fact), shape: 'lock' as const }] : []),
-        ...delivery.samples.filter((sample) => sample.tick === tick).map((sample) => ({ fact, site: sample.site, label: `Sample at ${sample.site}, map ${sample.tick+1}`, shape: 'lock' as const })),
+        ...(delivery.tick === tick ? [{ fact, site: delivery.endpoint, label: factName(fact, wormhole), shape: 'lock' as const }] : []),
+        ...delivery.samples.filter((sample) => sample.tick === tick).map((sample) => ({ fact, site: sample.site, label: `Sample at ${siteName(sample.site)}, ${(wormhole ? actionTickLabel : mapLabel)(sample.tick)}`, shape: 'lock' as const })),
       ];
     }
     if (fact.tick !== tick) return [];
@@ -234,7 +240,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       {leaving.sites.filter((site) => !sites.includes(site)).map((site) => {
         const [x,y] = point(site);
         return <g key={site} transform={`translate(${x} ${y})`}><circle r="30" className="ge-orbit"/>{planet(site)}
-          <text textAnchor="middle" y="48" className="ge-site-name">{site}</text></g>;
+          <text textAnchor="middle" y="48" className="ge-site-name">{siteName(site)}</text></g>;
       })}
     </g>}
     <g aria-hidden="true">{edges.map((edge) => lane(edge))}
@@ -246,32 +252,34 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     {sites.map((site) => {
       const [x, y] = point(site);
       const ceiling = Object.hasOwn(scanCeilings, site) ? scanCeilings[site] : undefined;
-      const scanSize = ceiling === undefined ? undefined : sizeLabel[ceiling];
-      const scanDescription = `The badge shows the smallest object size detectable at ${site} on this map. Size ${scanSize} and larger can be detected.`;
+      const scanSize = wormhole || ceiling === undefined ? undefined : sizeLabel[ceiling];
+      const scanDescription = `The badge shows the smallest object size detectable at ${siteName(site)} on this map. Size ${scanSize} and larger can be detected.`;
       const echoes = view.echo?.yardSightings.filter((sighting) => sighting.asset.site === site) ?? [];
       const capture = view.echo?.capture?.site === site ? view.echo.capture : null;
       return <g key={site} transform={`translate(${x} ${y})`}>
-        <g role="button" tabIndex={0} aria-label={`Select ${site}`} aria-pressed={selectedSite === site} data-move-target={destinations.has(site)} onClick={() => onSite(site)} onKeyDown={(event) => activate(event, () => onSite(site))} className="ge-site ge-chart-enter">
+        <g role="button" tabIndex={0} aria-label={`Select ${siteName(site)}`} aria-pressed={selectedSite === site} data-move-target={destinations.has(site)} onClick={() => onSite(site)} onKeyDown={(event) => activate(event, () => onSite(site))} className="ge-site ge-chart-enter">
           <circle r="35" className="ge-site-hit"/><g className="ge-planet-body" data-uncharted={!explored.has(site)}><g data-command-highlight={highlightSite === site}><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
           {!explored.has(site) && <text className="ge-uncharted" textAnchor="middle" y="6" aria-label="System uncharted"><title>System uncharted</title>?</text>}
-          <text x={ceiling === undefined ? 0 : -4} y="48" className="ge-site-name" textAnchor={ceiling === undefined ? 'middle' : 'end'}>{site}</text>
+          <text x={scanSize ? -4 : 0} y="48" className="ge-site-name" textAnchor={scanSize ? 'end' : 'middle'}>{siteName(site)}</text>
         </g>
-        {scanSize && <g transform="translate(2 33)" className="ge-scan-ceiling" role="img" aria-label={`${site} detection ceiling: ${scanSize}`} data-scan-ceiling={ceiling} aria-description={scanDescription}>
+        {scanSize && <g transform="translate(2 33)" className="ge-scan-ceiling" role="img" aria-label={`${siteName(site)} detection ceiling: ${scanSize}`} data-scan-ceiling={ceiling} aria-description={scanDescription}>
           <title>{scanDescription}</title>
           <rect width="39" height="19" rx="4"/><Radar x={3} y={2} width={15} height={15} aria-hidden="true"/><text x="28" y="14" textAnchor="middle">{scanSize}</text>
         </g>}
         {echoes.length > 0 && <g transform="translate(-36 -20)" role="img" aria-label={echoes.map((sighting) => `Last cycle: yard sighted here, map ${sighting.tick+1}.`).join(' ')} className="ge-echo-mark"><title>{echoes.map((sighting) => `Last cycle: yard sighted here, map ${sighting.tick+1}.`).join(' ')}</title><circle r="8"/><path d="M-3-2H3V3H-3Z"/></g>}
-        {capture && <g transform="translate(-36 20)" role="img" aria-label={`Last cycle: ${site} captured, map ${capture.tick+1}.`} className="ge-echo-mark"><title>Last cycle: {site} captured, map {capture.tick+1}.</title><circle r="8"/><path d="M-3 4V-4H4L2-1H-3" fill="none"/></g>}
+        {capture && <g transform="translate(-36 20)" role="img" aria-label={`Last cycle: ${siteName(site)} captured, map ${capture.tick+1}.`} className="ge-echo-mark"><title>Last cycle: {siteName(site)} captured, map {capture.tick+1}.</title><circle r="8"/><path d="M-3 4V-4H4L2-1H-3" fill="none"/></g>}
         {evidence.filter((marker) => marker.site === site).map(({ fact, label, shape }, index) => <g key={`${fact.id}-${index}`} transform={`translate(${37 + (index % 2) * 25} ${-22 + Math.floor(index / 2) * 25})`} role="button" tabIndex={0} aria-label={`${label} on map`} onClick={() => onFact(fact, tick, site)} onKeyDown={(event) => activate(event, () => onFact(fact, tick, site))} className="ge-map-fact"><title>{label}</title><circle r="12" fill="#142832"/><path d={shape === 'lock' ? 'M-5-1H5V6H-5ZM-3-1V-4Q0-8 3-4V-1' : 'M0-6 6 0 0 6-6 0Z'} fill="none"/></g>)}
       </g>;
     })}
     {ownAssets.filter((asset) => sites.includes(asset.site)).map((asset) => {
       const [x,y] = assetPosition(asset);
-      const label = `${assetName(asset)} at ${asset.site}`;
+      const label = `${assetName(asset)} at ${siteName(asset.site)}`;
+      const deepScan = wormhole && asset.id === scoutId && asset.site !== 'earth' ? Math.min(scoutDwell, 3) : 0;
+      const inkedScanner = !!scannerLocked && asset.id === scannerId;
       const pressed = selectedUnits.includes(asset.id);
-      const locked = pinned(asset.id,tick,view.facts);
+      const locked = inkedScanner || pinned(asset.id,tick,view.facts);
       return <g key={asset.id} className={`ge-piece ge-glyph${pressed ? ' ge-glyph-selected' : ''}`} style={{transform:`translate(${x}px, ${y}px)`}}
-        data-asset={asset.id} data-site={asset.site} data-locked={locked} role="button" aria-label={label} aria-pressed={pressed} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,assetName(asset),x,y)}
+        data-asset={asset.id} data-site={asset.site} data-locked={inkedScanner || pinned(asset.id,tick,view.facts)} data-wormhole-ghost={wormhole && asset.id === scoutId} role="button" aria-label={label} aria-pressed={pressed} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,assetName(asset),x,y)}
         onClick={(event) => { if (!ignoreClick.current) onAsset?.(asset,event.ctrlKey || event.metaKey); ignoreClick.current = false; }} onKeyDown={(event) => activate(event,() => onAsset?.(asset,event.ctrlKey || event.metaKey))}
         onPointerDown={(event) => { ignoreClick.current = false; if (!editable || structure(asset) || event.button !== 0 || event.ctrlKey || event.metaKey) return;
           drag.current = {asset,x:event.clientX,y:event.clientY}; event.currentTarget.setPointerCapture(event.pointerId); }}
@@ -285,12 +293,18 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
             if (target) onMove?.(dragFleet(asset),target);
           } drag.current = null; setPointer(null); }}>
         <title>{label}</title>
-        {!locked && <circle r="15" fill="transparent" stroke="none"/>}
+        {!locked && <circle r="20" fill="transparent" stroke="none"/>}
         <g className={locked ? undefined : 'ghost-piece'} data-command-highlight={highlightAsset === asset.id}>
-          <MapAssetGlyph assetClass={asset.assetClass} locked={locked}/>
+          <MapAssetGlyph assetClass={asset.assetClass} locked={locked}
+            {...(inkedScanner && !animated.current.has(asset.id) ? { onLockInEnd: () => animated.current.add(asset.id) } : {})}/>
         </g>
         {engaged?.has(asset.id) && <Crosshair x={4} y={-16} width={13} height={13} className="piece-badge" aria-label="Engage mode"/>}
         {producing?.has(asset.id) && <Navigation x={5} y={-16} width={14} height={14} className="piece-badge" aria-label="Building a ship"/>}
+        {inkedScanner && <LockKeyhole x={6} y={-19} width={14} height={14} className="piece-badge" aria-label="Locked Scanner report"/>}
+        {deepScan > 0 && <g className="scout-dwell" transform="translate(0 -35)" pointerEvents="none">
+          <text textAnchor="middle" y="-6">Scan &amp; Retrieval: {deepScan}/3</text>
+          {[1, 2, 3].map((pip) => <circle key={pip} cx={(pip-2)*9} r="3" data-filled={pip <= deepScan}/>)}
+        </g>}
       </g>;
     })}
     {[...contacts.values()].map(({asset,site,seenAt},index,entries) => {
@@ -300,7 +314,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
         const lastKnown = seenAt < tick;
         const locked = !lastKnown && pinned(asset.id,tick,view.facts);
         const arrivalOnly = !locked && view.facts.some((fact) => fact.kind === 'arrival' && fact.tick === tick && fact.attacker.id === asset.id);
-        const label = lastKnown ? `Last known ${name} at ${site}, ${mapLabel(seenAt)}` : `${arrivalOnly ? '' : 'Locked '}${name} at ${site}`;
+        const label = lastKnown ? `Last known ${name} at ${siteName(site)}, ${mapLabel(seenAt)}` : `${arrivalOnly ? '' : 'Locked '}${name} at ${siteName(site)}`;
         return <g key={asset.id} role="img" aria-label={label} data-last-known={lastKnown} className="ge-glyph enemy-piece" transform={`translate(${x} ${y})`}
           data-locked={locked} tabIndex={isHull(asset) ? 0 : undefined} {...statTarget(asset,lastKnown ? `Last known ${name}` : name,x,y)}>
           <title>{label}</title>

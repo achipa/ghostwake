@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { button, continueFlight, evidence, move, order, piece, resolve, ruler, sites, step, survey } from './board';
+import { button, continueFlight, evidence, move, order, piece, resolve, ruler, sites, step } from './board';
 
-test('orientation introduces the board without revealing the branches', async ({page}) => {
+test('orientation introduces passive scanning and the three destinations from Earth', async ({page}) => {
   await page.goto('/');
   const tour = page.getByRole('dialog');
   await expect(tour).toHaveAccessibleName('Mission objectives');
@@ -10,50 +10,74 @@ test('orientation introduces the board without revealing the branches', async ({
   await tour.getByRole('button',{name:'Next',exact:true}).click();
   await expect(tour).toHaveAccessibleName('Timeline');
   await tour.getByRole('button',{name:'Start mission',exact:true}).click();
-  await expect(sites(page)).toHaveCount(2);
+  await expect(sites(page)).toHaveCount(4);
 });
 
-test('the return chart reveals both branches, then locks the survey into First Contact', async ({page}) => {
-  test.setTimeout(60_000);
-  await page.goto('/');
+test('rewind the Ghost Scout without losing the Scanner report, then start First Contact fresh', async ({page}) => {
+  await page.goto('/?mission=dawn-of-wormhole-travel');
   await button(page,'Skip tutorial').click();
-  await expect(page.getByRole('heading',{name:'Survey Run'})).toBeVisible();
-  await expect(sites(page)).toHaveCount(2);
-  await expect(page.locator('.ge-lane')).toHaveCount(1);
-  await move(page,'recon',1,'Fork');
-  await order(page,'recon',2,'Scan to object of size L or larger (Cruiser/Tender)');
-  await move(page,'recon',3,'Home');
-  await order(page,'recon',4,'Transmit to Home Hub');
-  await expect(sites(page)).toHaveCount(2);
-  await resolve(page);
-  await expect(button(page,'Routes charted at Fork, map 5')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Dawn of Wormhole Travel'})).toBeVisible();
+  await expect(page.getByText('Wormhole Critical: Tick 0 / 5')).toBeVisible();
   await expect(sites(page)).toHaveCount(4);
   await expect(page.locator('.ge-lane')).toHaveCount(3);
-  await continueFlight(page);
-  await expect(button(page,'Next mission')).toBeVisible();
-  await expect(button(page,'Upload at Home, map 5')).toBeVisible();
+  await expect(page.getByText('Workforce',{exact:true})).toHaveCount(0);
 
-  await step(page,4);
-  await expect(sites(page)).toHaveCount(2);
-  await expect(page.locator('.ge-lane')).toHaveCount(1);
-  await ruler(page).press('ArrowRight');
-  await expect(sites(page)).toHaveCount(4);
+  await move(page,'scanner-1',0,'proxima-b');
+  await move(page,'scout-1',0,'barnard-b');
+  await step(page,2);
+  await expect(page.getByText('Scan & Retrieval: 1/3')).toBeVisible();
+  await piece(page,'scout-1').press('Enter');
+  await expect(page.getByText(/no Ansible uplink/)).toBeVisible();
+  await expect(button(page,'Transmit to Earth Hub')).toHaveCount(0);
+  await piece(page,'scanner-1').press('Enter');
+  await expect(button(page,'Transmit to Earth Hub')).toHaveCount(0);
+  await expect(page.getByText('The Ansible Hub only receives locally.',{exact:false})).toBeVisible();
+  await button(page,'Select Earth').press('Enter');
+  await expect(piece(page,'scanner-1')).toHaveAttribute('data-site','earth');
+  await expect(page.getByText('Scan & Retrieval: 2/3')).toBeVisible();
+  await order(page,'scanner-1',3,'Transmit to Earth Hub');
+  await resolve(page);
+
+  const report = page.getByText('LOCKED INTEL: DO NOT SCAN BARNARD B \u2014 SAFE CRYSTALS AT ROSS 128 B');
+  await expect(page.getByRole('button',{name:'Pause',exact:true})).toBeVisible();
+  await expect(piece(page,'scanner-1')).toHaveAttribute('data-site','proxima-b');
+  await expect(piece(page,'scout-1')).toHaveAttribute('data-site','barnard-b');
+  await expect(piece(page,'scanner-1')).toHaveAttribute('data-locked','false');
+  await expect(report).toHaveCount(0);
+  await expect(report).toBeVisible();
+  await expect(piece(page,'scanner-1')).toHaveAttribute('data-site','earth');
+  await expect(page.getByRole('status').filter({hasText:'Playback paused'})).toBeVisible();
+  await expect(ruler(page)).toHaveValue('4');
+  await expect(piece(page,'scanner-1')).toHaveAttribute('data-locked','true');
+  await continueFlight(page);
+  await expect(page.locator('[data-diagnostic="VOLATILE_SCAN_BREACH"]')).toContainText("Don't Reset! Scrub the timeline back to Tick 0");
+  await expect(page.getByText('Scan & Retrieval: 3/3')).toBeVisible();
+  await expect(page.locator('.grooves [data-rewind="true"]')).toHaveText('0');
+  await expect(piece(page,'scout-1')).toHaveAttribute('data-locked','false');
+  await expect(piece(page,'scout-1')).toHaveAttribute('data-wormhole-ghost','true');
+
+  await ruler(page).press('Home');
+  await expect(ruler(page)).toHaveValue('0');
+  await expect(report).toBeVisible();
+  await piece(page,'scanner-1').press('Enter');
+  await button(page,'Select Barnard b').press('Enter');
+  await expect(page.getByRole('alert').filter({hasText:"Scanner-1's path is locked through Tick 3"})).toBeVisible();
+  await move(page,'scout-1',0,'ross-128-b');
+  await move(page,'scout-1',4,'earth');
+  await resolve(page);
+  await expect(piece(page,'scout-1')).toHaveAttribute('data-site','ross-128-b');
+  await expect(piece(page,'scanner-1')).toHaveAttribute('data-locked','true');
+  await expect(page.getByRole('status')).toHaveText('Resolving');
+  await expect(page.getByRole('status')).toHaveText('Victory');
+  await expect(report).toBeVisible();
+
   await button(page,'Next mission').click();
   await expect(page.getByRole('heading',{name:'First Contact'})).toBeVisible();
-  await expect(piece(page,'home-yard')).toHaveCount(0);
-  await expect(ruler(page)).toHaveValue('5');
-  await expect(evidence(page)).toContainText('Upload at Home, map 5');
-  await expect(button(page,'Scanner Mk 1: Move to Fork, 1 → 2')).toHaveAttribute('data-locked','true');
-  await step(page,4);
-  await expect(sites(page)).toHaveCount(2);
-  await expect(page.locator('.ge-lane')).toHaveCount(1);
-  await step(page,5);
-  await survey(page,'Anvil',true,4);
-  await resolve(page);
-  await expect(button(page,'Interceptor Mk 1 destroyed at Anvil, map 7')).toBeVisible();
-  await continueFlight(page);
-  await expect(button(page,'Upload at Home, map 11')).toBeVisible();
-  await continueFlight(page);
-  await expect(button(page,'Destroyer Mk 1 destroyed at Home, map 20')).toBeVisible({timeout:10_000});
-  await expect(button(page,'Home lost')).toBeVisible();
+  await expect(ruler(page)).toHaveValue('1');
+  await expect(sites(page)).toHaveCount(4);
+  for (const name of ['Earth','Proxima b','Barnard b','Ross 128 b']) await expect(button(page,`Select ${name}`)).toBeVisible();
+  await expect(piece(page,'scout-1')).toHaveCount(0);
+  await expect(piece(page,'earth-destroyer')).toBeVisible();
+  await expect(evidence(page)).toContainText('No current evidence.');
+  await expect(page.locator('.command-chip')).toHaveCount(0);
 });

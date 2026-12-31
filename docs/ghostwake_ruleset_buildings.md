@@ -40,7 +40,7 @@
 | **`HABITAT`** | None | **People / tick** (growth) + local stockpile cap | Growth rate + stockpile cap | **In-Space:** Compact forward crew buffer; fragile if locked. **On-World:** Bulk empire workforce; hardest to wipe out. |
 | **`SHIPYARD`** | Raw Mat + People *(consumable)* | Builds **Ship Hulls** (`1` active hull per Yard) | Max hull size allowed and/or build-time shaver | **In-Space:** Base build time (`1/2/3/4` ticks); exposed to orbital raids. **On-World:** `+1` build tick (`2/3/4/5`), shielded by surface. |
 | **`LAB`** | Raw Mat + People *(borrowed)* | Produces **Ship Blueprints** (`1` active project per Lab) | Highest Ship `Mk` ceiling unlockable (or `-1` tick shaver) | **In-Space:** `-1` research tick (min 1); **mid-cycle destruction kills borrowed People permanently**. **On-World:** Lower Raw Mat cost; shielded by `+1` scan tick. |
-| **`ANSIBLE_HUB`** | None *(spokes Signature on use)* | **Reception Radius** (hops) enabling `Transmit` | Reception radius (hops), lower active signature spike | **In-Space:** Cheap forward relay; prime $t+1$ raid target. **On-World:** Durable home-sector wake anchor. |
+| **`ANSIBLE_HUB`** | None *(spokes Signature on use)* | **Reception Radius** (hops) enabling `Transmit` | Reception radius (hops), lower active signature spike | **In-Space:** Cheap forward relay; prime $t+1$ raid target. **On-World:** Durable local wake anchor. |
 | **`BASTION`** *(opt.)* | None *(or light People)* | Local deterministic defense + anti-scout picket | Domain Attack/Defense, Armor, local scan dwell bonus | **In-Space:** Orbital picket screen against scouts/raiders. **On-World:** Heavy bombardment soak protecting surface buildings. |
 
 ---

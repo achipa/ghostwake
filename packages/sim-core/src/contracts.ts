@@ -6,7 +6,7 @@ import type {
   PathStep, ReplayDraft, ReplayFixtures, ScenarioFixture, Snapshot, StrikeSite, Tick, VariantId,
 } from './model.js';
 
-export type PhysicalTerminal = { readonly kind: 'home-lost'; readonly capture: Capture }
+export type PhysicalTerminal = { readonly kind: 'earth-lost'; readonly capture: Capture }
   | { readonly kind: 'strike-stopped' | 'survey-complete' };
 export interface EpochInput {
   readonly setup: EpochSetup;
@@ -60,6 +60,7 @@ export interface DecisionInput {
   readonly isLegal: (candidate: Draft, ledger: HistoryLedger) => boolean;
 }
 export interface HiddenStrikeLevel {
+  readonly missionId?: 'dawn-of-wormhole-travel' | 'first-contact';
   readonly initialDraft?: Draft;
   readonly publicRules: PlanningRules;
   readonly baselineSeed: AttemptSeed;
@@ -77,7 +78,6 @@ export type CreateHiddenStrike = (scenario: ScenarioFixture, replays: ReplayFixt
 export interface SessionOptions {
   readonly level: HiddenStrikeLevel;
   readonly initialSeed: AttemptSeed;
-  readonly continueFrom?: SessionPort | undefined;
   readonly seedForReset: (nextAttempt: number) => AttemptSeed;
 }
 export type CreateSession = (options: SessionOptions) => SessionPort;

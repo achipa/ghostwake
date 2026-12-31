@@ -15,11 +15,11 @@ const recon = { id: 'recon', assetClass: 'Scanner', faction: 'player' } as const
 const yard = { id: 'strike-yard', assetClass: 'Shipyard', faction: 'ai' } as const;
 const hiddenHull = { id: 'strike', assetClass: 'Dreadnought', faction: 'ai' } as const;
 const upload: Delivery = {
-  tick: 6, carrier: recon, endpoint: 'Home',
-  receiver: { id: 'home-hub', assetClass: 'AnsibleHub', faction: 'player', site: 'Home' },
-  path: ['Home', 'Fork', 'Anvil', 'Anvil', 'Fork', 'Home', 'Home']
+  tick: 6, carrier: recon, endpoint: 'earth',
+  receiver: { id: 'earth-hub', assetClass: 'AnsibleHub', faction: 'player', site: 'earth' },
+  path: ['earth', 'proxima-b', 'barnard-b', 'barnard-b', 'proxima-b', 'earth', 'earth']
     .map((site, tick) => ({ tick, site })),
-  samples: [{ tick: 3, observer: recon, site: 'Anvil', minimumSignature: 3, detected: [yard] }],
+  samples: [{ tick: 3, observer: recon, site: 'barnard-b', minimumSignature: 3, detected: [yard] }],
 };
 const delivered = (delivery: Delivery = upload): EngineEvent => ({ kind: 'delivery', ...delivery });
 const detections = (detected: readonly AssetIdentity[]): Delivery => ({
@@ -40,9 +40,9 @@ describe('W4 ledger', () => {
     expect(crystallizeHistory(ledger, replay(delivered()))).toEqual(ledger);
     expect(ledger.facts.player).toEqual([{ kind: 'delivery', id: expect.any(String), delivery: upload }]);
     expect(ledger.facts.ai).toEqual([{
-      kind: 'wake', id: expect.any(String), tick: upload.tick, carrier: recon, endpoint: 'Home', path: upload.path,
+      kind: 'wake', id: expect.any(String), tick: upload.tick, carrier: recon, endpoint: 'earth', path: upload.path,
     }]);
-    expect(createEcho(ledger.facts.player)?.yardSightings).toEqual([{ tick: 3, asset: { ...yard, site: 'Anvil' } }]);
+    expect(createEcho(ledger.facts.player)?.yardSightings).toEqual([{ tick: 3, asset: { ...yard, site: 'barnard-b' } }]);
     expect(createEcho(ledger.facts.ai)).toBeNull();
     expect(replaySatisfiesLocks(ledger, replay(delivered()))).toEqual({ ok: true });
     expect(replaySatisfiesLocks(ledger, replay(delivered(detections([yard, hiddenHull])))).ok).toBe(false);
@@ -50,12 +50,12 @@ describe('W4 ledger', () => {
   });
 
   it('pins the exact credited kill without locking a private scan or an unrelated move', () => {
-    const kill = { kind: 'kill', tick: 10, killer: hiddenHull, victim: recon, site: 'Anvil' } as const;
+    const kill = { kind: 'kill', tick: 10, killer: hiddenHull, victim: recon, site: 'barnard-b' } as const;
     const privateSample = { kind: 'sample', ...upload.samples[0]! } as const;
     const ledger = crystallizeHistory(empty, replay(privateSample, kill));
     expect(ledger.facts.player).toEqual(ledger.facts.ai);
     expect(ledger.facts.player.map((fact) => fact.kind)).toEqual(['kill']);
-    expect(replaySatisfiesLocks(ledger, replay(kill, { kind: 'move', tick: 15, unit: yard, from: 'Loom', to: 'Fork' }))).toEqual({ ok: true });
+    expect(replaySatisfiesLocks(ledger, replay(kill, { kind: 'move', tick: 15, unit: yard, from: 'ross-128-b', to: 'proxima-b' }))).toEqual({ ok: true });
     const check = replaySatisfiesLocks(ledger, replay({ ...kill, killer: { ...hiddenHull, id: 'replacement' } }));
     expect(check).toEqual({ ok: false, missingLockIds: ledger.locks.filter((lock) => lock.kind === 'kill'
       || (lock.kind === 'existence-deadline' && lock.asset.id === hiddenHull.id)).map((lock) => lock.id) });
@@ -64,27 +64,27 @@ describe('W4 ledger', () => {
 
 describe('W4 faction projection and preview', () => {
   it('shows the strongest friendly passive scan per site and breaks coverage on a move', () => {
-    const variant = level.getVariant('anvil')!;
+    const variant = level.getVariant('barnard-b')!;
     const setup = { ...variant.setup, lastTick: 6, passiveScanning: true, initialAssets: [
       ...variant.setup.initialAssets,
-      { id: 'escort', faction: 'player', assetClass: 'Interceptor', site: 'Home' } as const,
-      { id: 'enemy-scanner', faction: 'ai', assetClass: 'Scanner', site: 'Loom' } as const,
+      { id: 'escort', faction: 'player', assetClass: 'Interceptor', site: 'earth' } as const,
+      { id: 'enemy-scanner', faction: 'ai', assetClass: 'Scanner', site: 'ross-128-b' } as const,
     ] };
     const draft: Draft = [
-      { kind: 'Move', tick: 2, unitId: 'recon', site: 'Fork' },
-      { kind: 'Move', tick: 2, unitId: 'escort', site: 'Fork' },
+      { kind: 'Move', tick: 2, unitId: 'recon', site: 'proxima-b' },
+      { kind: 'Move', tick: 2, unitId: 'escort', site: 'proxima-b' },
     ];
     const epoch = resolveEpoch({ setup, orders: { player: draft, ai: [] } });
     const rules = { ...level.publicRules, lastTick: setup.lastTick, passiveScanning: true };
     const view = projectForFaction({ faction: 'player', rules, initial: epoch.snapshots[0]!, epoch, ledger: empty, echo: null });
-    const ceilings = [{ Home: 1 }, { Home: 1 }, { Home: 1 }, ...[3,2,1,1].map((Fork) => ({ Home: 1, Fork }))];
+    const ceilings = [{ earth: 1 }, { earth: 1 }, { earth: 1 }, ...[3,2,1,1].map((threshold) => ({ earth: 1, 'proxima-b': threshold }))];
     expect([view.initial, ...view.settledFrames].map((frame) => frame.scanCeilings)).toEqual(ceilings);
     expect(previewKnown(view, draft).frames.map((frame) => frame.scanCeilings)).toEqual(ceilings);
   });
 
   it.each(replayFixtures.mainRuns)('replays visible own actions and preserves deliveries on $variant', ({ variant, reconSite, recon: route }) => {
     const ai = level.getVariant(variant)!;
-    const draft = level.expandReplayDraft([route, 'escort', 'hold-home'], reconSite);
+    const draft = level.expandReplayDraft([route, 'escort', 'hold-earth'], reconSite);
     const epoch = resolve(ai, draft);
     const ledger = crystallizeHistory(empty, epoch);
     const view = project(epoch, ledger);
@@ -117,19 +117,19 @@ describe('W4 faction projection and preview', () => {
   });
 
   it('does not distinguish hidden launch sites before disclosure', () => {
-    const draft = level.expandReplayDraft(['short-recon', 'escort', 'hold-home'], 'Anvil');
-    const anvil = resolve(level.getVariant('anvil')!, draft);
-    const loom = resolve(level.getVariant('loom')!, draft);
-    expect(anvil.events).not.toEqual(loom.events);
-    const anvilView = project(anvil);
-    const loomView = project(loom);
-    expect(anvilView).toEqual(loomView);
-    expect(previewKnown(anvilView, draft)).toEqual(previewKnown(loomView, draft));
+    const draft = level.expandReplayDraft(['short-recon', 'escort', 'hold-earth'], 'barnard-b');
+    const barnard = resolve(level.getVariant('barnard-b')!, draft);
+    const ross = resolve(level.getVariant('ross-128-b')!, draft);
+    expect(barnard.events).not.toEqual(ross.events);
+    const barnardView = project(barnard);
+    const rossView = project(ross);
+    expect(barnardView).toEqual(rossView);
+    expect(previewKnown(barnardView, draft)).toEqual(previewKnown(rossView, draft));
   });
 
   it('keeps terminal settled frames distinct from the full preview horizon', () => {
-    const ai = level.getVariant('anvil')!;
-    const draft = level.expandReplayDraft(['short-recon', 'escort', 'hold-home','raid'], 'Anvil');
+    const ai = level.getVariant('barnard-b')!;
+    const draft = level.expandReplayDraft(['short-recon', 'escort', 'hold-earth','raid'], 'barnard-b');
     const epoch = resolve(ai, draft);
     const view = project(epoch, crystallizeHistory(empty, epoch));
     expect(view.outcome).toEqual({ kind: 'strike-stopped', tick: 8 });
@@ -141,8 +141,8 @@ describe('W4 faction projection and preview', () => {
   });
 
   it('checks build slots, affordability and completion before orders', () => {
-    const ai = level.getVariant('anvil')!;
-    const build = level.expandReplayDraft(['build-one'], 'Anvil').find((order) => order.kind === 'Build')!;
+    const ai = level.getVariant('barnard-b')!;
+    const build = level.expandReplayDraft(['build-one'], 'barnard-b').find((order) => order.kind === 'Build')!;
     const view = project(resolve(ai, []));
     const beforeCompletion = build.tick + view.rules.jobs.Destroyer!.duration - 1;
     const order = { kind: 'Wait', tick: beforeCompletion, unitId: build.outputId } as const;

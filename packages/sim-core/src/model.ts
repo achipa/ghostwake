@@ -3,6 +3,10 @@ import type { DevelopmentFactor } from './rules.js';
 export type Tick = number;
 export type EntityId = string;
 export type SiteId = string;
+const siteNames: Readonly<Record<string, string>> = {
+  earth: 'Earth', 'proxima-b': 'Proxima b', 'barnard-b': 'Barnard b', 'ross-128-b': 'Ross 128 b',
+};
+export const siteName = (site: SiteId) => Object.hasOwn(siteNames, site) ? siteNames[site]! : site;
 export type VariantId = string;
 export type AttemptSeed = number;
 export type Faction = 'player' | 'ai';
@@ -19,7 +23,7 @@ export type BuildClass = HullClass | StructureClass;
 export const isHull = (asset: { assetClass: AssetClass }): asset is { assetClass: HullClass } =>
   !['Shipyard','AnsibleHub','Habitat','EXTRACTOR','HABITAT','SHIPYARD','LAB','ANSIBLE_HUB','BASTION'].includes(asset.assetClass);
 export type Stance = 'Passive' | 'Engage';
-export type TerminalReason = 'home-lost' | 'strike-stopped' | 'survey-complete' | 'lockout';
+export type TerminalReason = 'earth-lost' | 'strike-stopped' | 'survey-complete' | 'lockout';
 export type Outcome = { readonly kind: 'plan'; readonly tick: Tick }
   | { readonly kind: TerminalReason; readonly tick: Tick };
 
@@ -114,6 +118,8 @@ export interface SensorRules {
   readonly movementCooldowns?: boolean;
   readonly minimumVolleyDamage?: boolean;
   readonly routeChartOnTransmit?: boolean;
+  readonly scanSites?: readonly SiteId[];
+  readonly transmitDisabledFor?: readonly EntityId[];
 }
 export const scanThresholds = (rules: SensorRules, assetClass: AssetClass) =>
   rules.scanMinimumByDwell[assetClass === 'Scout' || assetClass === 'Scanner' ? 'Scanner' : 'standard'];
@@ -129,7 +135,7 @@ export function scanReading(rules: SensorRules, assetClass: AssetClass, previous
 
 export interface EpochSetup extends SensorRules {
   readonly refuelNodes?: Readonly<Partial<Record<Faction, readonly SiteId[]>>>;
-  readonly explorationHome?: SiteId;
+  readonly explorationEarth?: SiteId;
   readonly arrivalCombat?: boolean;
   readonly persistentStances?: boolean;
   readonly automaticEngage?: boolean;
@@ -225,9 +231,9 @@ export type ActionTuple = readonly [Tick, EntityId, 'Move' | 'Transmit', string]
   | readonly [Tick, EntityId, 'Stance', Stance]
   | readonly [Tick, EntityId, 'Wait' | 'Scan' | 'Raid'];
 export type OrderTuple = ActionTuple | BuildTuple;
-export type StrikeSite = 'Anvil' | 'Loom';
+export type StrikeSite = 'barnard-b' | 'ross-128-b';
 export type ReconOrderSet = 'opening' | 'short-recon' | 'unescorted';
-export type DeploymentOrderSet = 'undefended' | 'escort' | 'hold-home' | 'raid' | 'early-raid';
+export type DeploymentOrderSet = 'undefended' | 'escort' | 'hold-earth' | 'raid' | 'early-raid';
 export type OrderSetName = ReconOrderSet | DeploymentOrderSet | 'build-one';
 export interface VariantFixture {
   readonly id: VariantId;
@@ -246,7 +252,7 @@ export interface ScenarioFixture {
   readonly jobs: Required<JobRules>;
   readonly initial: { readonly player: readonly UnitTuple[]; readonly aiCommon: readonly UnitTuple[] };
   readonly conventions: SensorRules & Readonly<Record<'unitTuple' | 'buildTuple' | 'actionTuple', readonly string[]>>
-    & Readonly<Record<'default' | 'hubOverlap' | 'dwell' | 'raid' | 'homeLost' | 'strikeStopped' | 'disclosure', string>>
+    & Readonly<Record<'default' | 'hubOverlap' | 'dwell' | 'raid' | 'earthLost' | 'strikeStopped' | 'disclosure', string>>
     & Pick<EpochSetup, 'arrivalCombat' | 'automaticEngage' | 'persistentStances' | 'raidUsesSurveyIntel'>
     & { readonly terminalOrder: readonly TerminalReason[] };
   readonly branches: Readonly<Record<StrikeSite, Edge>>;

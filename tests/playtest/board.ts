@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
+import { siteName } from '../../packages/sim-core/src/model';
 
 const compose = fileURLToPath(new URL('./compose.tsx',import.meta.url)).replaceAll('\\','/');
 export const button = (page: Page,name: string) => page.getByRole('button',{name,exact:true});
@@ -31,7 +32,7 @@ export async function step(page: Page,target: number) {
 export async function move(page: Page,id: string,tick: number,site: string) {
   await step(page,tick);
   await piece(page,id).press('Enter');
-  await button(page,`Select ${site}`).press('Enter');
+  await button(page,`Select ${siteName(site)}`).press('Enter');
   await expect(piece(page,id)).toHaveAttribute('data-site',site);
 }
 
@@ -41,21 +42,21 @@ export async function order(page: Page,id: string,tick: number,label: string) {
   await button(page,label).click();
 }
 
-export async function survey(page: Page,site: 'Anvil' | 'Loom',hold = true,offset = 0) {
-  for (const id of ['recon','home-destroyer']) {
-    await move(page,id,offset+1,'Fork');
+export async function survey(page: Page,site: 'barnard-b' | 'ross-128-b',hold = true,offset = 0) {
+  for (const id of ['recon','earth-destroyer']) {
+    await move(page,id,offset+1,'proxima-b');
     await move(page,id,offset+2,site);
   }
   await order(page,'recon',offset+3,'Scan to object of size L or larger (Cruiser/Tender)');
-  await move(page,'recon',offset+4,'Fork');
+  await move(page,'recon',offset+4,'proxima-b');
   await piece(page,'recon').press('Enter');
-  await expect(button(page,'Transmit to Home Hub')).toHaveCount(0);
+  await expect(button(page,'Transmit to Earth Hub')).toHaveCount(0);
   await piece(page,'recon').press('Enter');
-  await move(page,'recon',offset+5,'Home');
-  await order(page,'recon',offset+6,'Transmit to Home Hub');
+  await move(page,'recon',offset+5,'earth');
+  await order(page,'recon',offset+6,'Transmit to Earth Hub');
   if (hold) {
-    await move(page,'home-destroyer',offset+3,'Fork');
-    await move(page,'home-destroyer',offset+4,'Home');
+    await move(page,'earth-destroyer',offset+3,'proxima-b');
+    await move(page,'earth-destroyer',offset+4,'earth');
   }
 }
 
@@ -69,6 +70,6 @@ export async function continueFlight(page: Page) {
 }
 
 export async function resetAfterLoss(page: Page) {
-  await button(page,'Home lost').click();
+  await button(page,'Earth lost').click();
   await button(page,'Retry mission').click();
 }

@@ -20,7 +20,7 @@ const fleetInput = (initialAssets: Asset[], player: Order[], ai: Order[], lastTi
     initialAssets, lastTick, scanMinimumByDwell: { standard: [1], Scanner: [1] } },
   orders: { player, ai },
 });
-const unit = (id: string, faction: Faction, assetClass: Asset['assetClass'] = 'Interceptor', site = 'Home'): Asset => ({ id, faction, assetClass, site });
+const unit = (id: string, faction: Faction, assetClass: Asset['assetClass'] = 'Interceptor', site = 'earth'): Asset => ({ id, faction, assetClass, site });
 const engage = (unitId: string, tick = 1, kind: 'Scan' | 'Raid' = 'Scan'): Order[] => [
   { tick, unitId, kind }, { tick, unitId, kind: 'Stance', stance: 'Engage' },
 ];
@@ -28,7 +28,7 @@ const engage = (unitId: string, tick = 1, kind: 'Scan' | 'Raid' = 'Scan'): Order
 describe('combat boundaries', () => {
   it('credits both dead killers when surplus is equal', () => {
     const result = resolveEpoch(fleetInput([unit('z-player', 'player'), unit('a-ai', 'ai')], engage('z-player'), engage('a-ai')));
-    expect(kills(result)).toEqual([[1, 'z-player', 'a-ai', 'Home'], [1, 'a-ai', 'z-player', 'Home']]);
+    expect(kills(result)).toEqual([[1, 'z-player', 'a-ai', 'earth'], [1, 'a-ai', 'z-player', 'earth']]);
     expect(result.snapshots[1]?.assets).toEqual([]);
   });
 
@@ -38,7 +38,7 @@ describe('combat boundaries', () => {
     const result = resolveEpoch({ ...input, setup: { ...input.setup, classes: { ...classes,
       Interceptor: { ...classes.Interceptor, attack: 6 }, Dreadnought: { ...classes.Dreadnought, attack: 9 },
     } } });
-    expect(kills(result)).toEqual([[1, 'A', 'foe', 'Home'], [1, 'foe', 'light', 'Home'], [1, 'foe', 'z', 'Home']]);
+    expect(kills(result)).toEqual([[1, 'A', 'foe', 'earth'], [1, 'foe', 'light', 'earth'], [1, 'foe', 'z', 'earth']]);
     expect(result.snapshots[1]?.assets.map(asset => asset.id)).toEqual(['A']);
   });
 
@@ -54,7 +54,7 @@ describe('combat boundaries', () => {
   it('spends damage on lower Defense first, then ascending ordinal ID', () => {
     const result = resolveEpoch(fleetInput([unit('attacker', 'player'), unit('a-heavy', 'ai'),
       unit('c-light', 'ai', 'Scout'), unit('b-light', 'ai', 'Scout')], engage('attacker'), []));
-    expect(kills(result)).toEqual([[1, 'attacker', 'b-light', 'Home'], [1, 'attacker', 'c-light', 'Home']]);
+    expect(kills(result)).toEqual([[1, 'attacker', 'b-light', 'earth'], [1, 'attacker', 'c-light', 'earth']]);
     expect(result.events.find(event => event.kind === 'combat')).toMatchObject({ pools: [
       { targets: ['b-light', 'c-light', 'a-heavy'], armor: 1, damage: 3 }, { attack: 0 },
     ] });
@@ -65,14 +65,14 @@ describe('combat boundaries', () => {
     const result = resolveEpoch({ ...input, setup: { ...input.setup, scanMinimumByDwell: { standard: [2], Scanner: [1] }, classes: { ...classes,
       Scout: { ...classes.Scout, armor: 100 },
     } } });
-    expect(kills(result)).toEqual([[1, 'attack', 'visible', 'Home']]);
+    expect(kills(result)).toEqual([[1, 'attack', 'visible', 'earth']]);
     expect(result.events.find(event => event.kind === 'combat')).toMatchObject({ pools: [{ targets: ['visible'], armor: 0 }, { contributors: [] }] });
   });
 
   it('raids only the lowest-ID detected yard and does not carry Engage into the next tick', () => {
     const result = resolveEpoch(fleetInput([unit('attack', 'player'), unit('yardB', 'ai', 'Shipyard'), unit('yardA', 'ai', 'Shipyard')],
       [...engage('attack', 1, 'Raid'), { tick: 2, unitId: 'attack', kind: 'Raid' }], [], 2));
-    expect(kills(result)).toEqual([[1, 'attack', 'yardA', 'Home']]);
+    expect(kills(result)).toEqual([[1, 'attack', 'yardA', 'earth']]);
     expect(result.orderIssues).toMatchObject([{ tick: 2, code: 'invalid-action' }]);
   });
 });
@@ -80,34 +80,34 @@ describe('combat boundaries', () => {
 describe('production and phase boundaries', () => {
   it.each([[1,false,false],[2,false,false],[3,false,true],[4,false,true],[4,true,false]] as const)(
     'samples a passing Scout on round %i (break: %s, seen: %s)', (arrival, interrupted, seen) => {
-      const observer = unit('observer','player','Scout','Fork');
-      const visitor = unit('visitor','ai','Scout','Home');
+      const observer = unit('observer','player','Scout','proxima-b');
+      const visitor = unit('visitor','ai','Scout','earth');
       const orders: Order[] = [1,2,3,4,5,6].filter((tick) => !interrupted || tick !== 2)
         .map((tick) => ({kind:'Scan',unitId:observer.id,tick}));
-      const input = fleetInput([observer,visitor],orders,[{kind:'Move',unitId:visitor.id,tick:arrival,site:'Fork'},
-        {kind:'Move',unitId:visitor.id,tick:arrival+1,site:'Anvil'}],6);
+      const input = fleetInput([observer,visitor],orders,[{kind:'Move',unitId:visitor.id,tick:arrival,site:'proxima-b'},
+        {kind:'Move',unitId:visitor.id,tick:arrival+1,site:'barnard-b'}],6);
       const result = resolveEpoch({...input,setup:{...input.setup,scanMinimumByDwell:scenario.conventions.scanMinimumByDwell}});
       expect(result.orderIssues).toEqual([]);
       expect(result.events.flatMap((event) => event.kind === 'sample' && event.observer.id === observer.id &&
         event.detected.some((asset) => asset.id === visitor.id) ? [event.tick] : [])).toEqual(seen ? [arrival] : []);
     });
   const build = (outputId: string, tick: number): Order => ({ kind: 'Build', tick, assetClass: 'Interceptor', outputId,
-    source: { kind: 'yard', yardId: 'home-yard' } });
-  const hub = (tick: number): Order => ({ kind: 'Build', tick, assetClass: 'AnsibleHub', outputId: 'forward', source: { kind: 'independent', site: 'Anvil' } });
+    source: { kind: 'yard', yardId: 'earth-yard' } });
+  const hub = (tick: number): Order => ({ kind: 'Build', tick, assetClass: 'AnsibleHub', outputId: 'forward', source: { kind: 'independent', site: 'barnard-b' } });
 
   it('enforces yard, materials and workforce, applying income before reserving new work', () => {
-    const board = [unit('home-yard', 'player', 'Shipyard')];
+    const board = [unit('earth-yard', 'player', 'Shipyard')];
     const result = resolveEpoch(fleetInput(board, [build('first', 1), build('second', 1), build('third', 3), hub(6), build('poor', 6)], [], 8));
     expect(result.orderIssues.map(issue => issue.code)).toEqual(['yard-occupied', 'materials']);
     expect(result.snapshots[6]?.economy.player).toEqual({ materials: 0, workforceUsed: 1, workforceTotal: 2 });
-    expect(result.snapshots[8]?.assets).toContainEqual(unit('forward', 'player', 'AnsibleHub', 'Anvil'));
+    expect(result.snapshots[8]?.assets).toContainEqual(unit('forward', 'player', 'AnsibleHub', 'barnard-b'));
     const concurrent = resolveEpoch(fleetInput(board, [build('ship', 6), hub(6)], [], 8));
     expect(concurrent.orderIssues.map(issue => issue.code)).toEqual(['workforce']);
     expect(concurrent.snapshots[6]?.economy.player).toEqual({ materials: 10, workforceUsed: 1, workforceTotal: 2 });
   });
 
   it('cancels an unfinished job without a refund and releases workforce only on the following tick', () => {
-    const result = resolveEpoch(fleetInput([unit('home-yard', 'player', 'Shipyard'), unit('raider', 'ai')], [build('never', 1)], engage('raider', 2, 'Raid'), 3));
+    const result = resolveEpoch(fleetInput([unit('earth-yard', 'player', 'Shipyard'), unit('raider', 'ai')], [build('never', 1)], engage('raider', 2, 'Raid'), 3));
     expect(result.snapshots.map(snapshot => snapshot.economy.player.workforceUsed)).toEqual([0, 2, 2, 0]);
     expect(result.snapshots.map(snapshot => snapshot.economy.player.materials)).toEqual([10, 5, 5, 5]);
     expect(result.events.filter(event => event.tick === 2).map(event => event.kind)).toEqual(['sample', 'combat', 'kill', 'job-cancelled']);
@@ -115,42 +115,42 @@ describe('production and phase boundaries', () => {
   });
 
   it('completes a job before movement and does not cancel it if the yard dies on completion tick', () => {
-    const result = resolveEpoch(fleetInput([unit('home-yard', 'player', 'Shipyard'), unit('raider', 'ai')],
-      [build('new', 1), { kind: 'Move', tick: 3, unitId: 'new', site: 'Fork' }], engage('raider', 3, 'Raid'), 3));
+    const result = resolveEpoch(fleetInput([unit('earth-yard', 'player', 'Shipyard'), unit('raider', 'ai')],
+      [build('new', 1), { kind: 'Move', tick: 3, unitId: 'new', site: 'proxima-b' }], engage('raider', 3, 'Raid'), 3));
     expect(result.events.filter(event => event.tick === 3).map(event => event.kind)).toEqual(['job-completed', 'move', 'sample', 'combat', 'kill']);
-    expect(result.snapshots[3]?.assets).toContainEqual(unit('new', 'player', 'Interceptor', 'Fork'));
+    expect(result.snapshots[3]?.assets).toContainEqual(unit('new', 'player', 'Interceptor', 'proxima-b'));
     expect(result.snapshots[3]?.jobs.player).toMatchObject([{ status: 'completed' }]);
   });
 
   it('calls the objective with the settled trace after delivery and stops before later work', () => {
-    const input = fleetInput([unit('home-yard', 'player', 'Shipyard'), unit('relay', 'player', 'AnsibleHub'), unit('carrier', 'player', 'Scanner')],
+    const input = fleetInput([unit('earth-yard', 'player', 'Shipyard'), unit('relay', 'player', 'AnsibleHub'), unit('carrier', 'player', 'Scanner')],
       [{ kind: 'Scan', tick: 1, unitId: 'carrier' }, { kind: 'Transmit', tick: 2, unitId: 'carrier', receiverId: 'relay' }, build('future', 3)], [], 4);
     const observed: { tick: number; snapshotCount: number; lastEvent: string | undefined }[] = [];
     const result = resolveEpoch({ ...input, evaluateTerminal: (trace, settled) => {
       expect(trace.snapshots.at(-1)).toBe(settled);
       observed.push({ tick: settled.tick, snapshotCount: trace.snapshots.length, lastEvent: trace.events.at(-1)?.kind });
-      return settled.tick === 2 ? { kind: 'home-lost', capture: { attacker: unit('foe', 'ai', 'Dreadnought'), tick: 2, site: 'Home' } } : null;
+      return settled.tick === 2 ? { kind: 'earth-lost', capture: { attacker: unit('foe', 'ai', 'Dreadnought'), tick: 2, site: 'earth' } } : null;
     } });
     expect(observed).toEqual([{ tick: 1, snapshotCount: 2, lastEvent: 'sample' }, { tick: 2, snapshotCount: 3, lastEvent: 'delivery' }]);
-    expect(result.outcome).toEqual({ kind: 'home-lost', tick: 2 });
+    expect(result.outcome).toEqual({ kind: 'earth-lost', tick: 2 });
     expect(result.events.map(event => event.kind)).toEqual(['sample', 'delivery', 'capture']);
     expect(result.snapshots.at(-1)?.jobs.player).toEqual([]);
   });
 
   it('resets dwell on Wait, Move and Transmit; never falls back to another Hub and never recalls delivery', () => {
-    const board = [unit('carrier', 'player', 'Scanner'), unit('relay', 'player', 'AnsibleHub', 'Home'),
-      unit('other', 'player', 'AnsibleHub', 'Home'), unit('out-of-range', 'player', 'AnsibleHub', 'Fork'), unit('foe', 'ai', 'Interceptor', 'Loom')];
+    const board = [unit('carrier', 'player', 'Scanner'), unit('relay', 'player', 'AnsibleHub', 'earth'),
+      unit('other', 'player', 'AnsibleHub', 'earth'), unit('out-of-range', 'player', 'AnsibleHub', 'proxima-b'), unit('foe', 'ai', 'Interceptor', 'ross-128-b')];
     const scan = (tick: number): Order => ({ kind: 'Scan', tick, unitId: 'carrier' });
     const send = (tick: number, receiverId: string): Order => ({ kind: 'Transmit', tick, unitId: 'carrier', receiverId });
     const input = fleetInput(board, [scan(1), scan(2), scan(4), send(5, 'out-of-range'), scan(6),
-      send(7, 'relay'), { kind: 'Move', tick: 8, unitId: 'carrier', site: 'Fork' }, scan(9)],
-    [{ kind: 'Move', tick: 11, unitId: 'foe', site: 'Fork' }, ...engage('foe', 12)], 12);
+      send(7, 'relay'), { kind: 'Move', tick: 8, unitId: 'carrier', site: 'proxima-b' }, scan(9)],
+    [{ kind: 'Move', tick: 11, unitId: 'foe', site: 'proxima-b' }, ...engage('foe', 12)], 12);
     const result = resolveEpoch({ ...input, setup: { ...input.setup, scanMinimumByDwell: { standard: [2], Scanner: [3, 2, 1] } } });
     expect(samples(result, 'carrier').map(tuple => tuple.slice(0, 4))).toEqual([
-      [1, 'carrier', 'Home', 3], [2, 'carrier', 'Home', 2], [4, 'carrier', 'Home', 3], [6, 'carrier', 'Home', 3], [9, 'carrier', 'Fork', 3],
+      [1, 'carrier', 'earth', 3], [2, 'carrier', 'earth', 2], [4, 'carrier', 'earth', 3], [6, 'carrier', 'earth', 3], [9, 'carrier', 'proxima-b', 3],
     ]);
-    expect(uploadTuples(result)).toEqual([[7, 'carrier', 'Home', 'relay', [1, 2, 4, 6]]]);
-    expect(kills(result)).toEqual([[12, 'foe', 'carrier', 'Fork']]);
+    expect(uploadTuples(result)).toEqual([[7, 'carrier', 'earth', 'relay', [1, 2, 4, 6]]]);
+    expect(kills(result)).toEqual([[12, 'foe', 'carrier', 'proxima-b']]);
     expect(result.orderIssues.map(issue => issue.code)).toEqual(['invalid-receiver']);
   });
 });
