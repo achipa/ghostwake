@@ -321,6 +321,7 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       if (source.kind === 'yard' && !assets.has(source.yardId)) recordJob('job-cancelled', tick, faction, { ...job, status: 'cancelled' });
     }
 
+    const receiversInUse = new Set<EntityId>();
     for (const carrier of localAssets) {
       const action = actions.get(carrier.id);
       if (action?.kind !== 'Transmit' || !assets.has(carrier.id)) continue;
@@ -337,6 +338,11 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
         issue(carrier.faction, { ...action, tick, unitId: carrier.id }, 'invalid-receiver');
         continue;
       }
+      if (receiversInUse.has(receiver.id)) {
+        issue(carrier.faction, { ...action, tick, unitId: carrier.id }, 'receiver-busy');
+        continue;
+      }
+      receiversInUse.add(receiver.id);
       const samples = buffers.get(carrier.id);
       if (!samples?.length) continue;
       if (setup.routeChartOnTransmit) {

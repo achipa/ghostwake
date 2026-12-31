@@ -4,6 +4,11 @@
 
 - Do not paraphrase strings unless explicitly directed. Only typo and punctuation fixes are allowed without explicit direction.
 
+## Shared unit mechanics
+
+- Never add mission-specific rules that override which commands units can use. Every ship must be able to use the commands allowed by the shared game mechanics for its class and current state.
+- Before adding any per-unit override, ask for and receive separate explicit confirmation, even if the request already explicitly asks for the override.
+
 ## Shared map rendering
 
 - Use the same state-driven rendering rules on every mission and map. Missions may supply gameplay data and state, but must not customize or replace map presentation or suppress shared feedback based on mission identity.

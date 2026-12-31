@@ -25,6 +25,26 @@ const engage = (unitId: string, tick = 1, kind: 'Scan' | 'Raid' = 'Scan'): Order
   { tick, unitId, kind }, { tick, unitId, kind: 'Stance', stance: 'Engage' },
 ];
 
+it('allows one upload per receiver per tick without losing the rejected ship’s samples', () => {
+  const ships = ['scout-a', 'scout-b', 'scout-c'];
+  const result = resolveEpoch(fleetInput([
+    ...ships.map((id) => unit(id, 'player', 'Scout')),
+    unit('hub-a', 'player', 'AnsibleHub'), unit('hub-b', 'player', 'AnsibleHub'),
+  ], [
+    ...ships.map((unitId): Order => ({ kind:'Scan', unitId, tick:1 })),
+    { kind:'Transmit', unitId:'scout-a', tick:2, receiverId:'hub-a' },
+    { kind:'Transmit', unitId:'scout-b', tick:2, receiverId:'hub-a' },
+    { kind:'Transmit', unitId:'scout-c', tick:2, receiverId:'hub-b' },
+    { kind:'Transmit', unitId:'scout-b', tick:3, receiverId:'hub-a' },
+  ], [], 3));
+  expect(uploadTuples(result)).toEqual([
+    [2, 'scout-a', 'earth', 'hub-a', [1]],
+    [2, 'scout-c', 'earth', 'hub-b', [1]],
+    [3, 'scout-b', 'earth', 'hub-a', [1]],
+  ]);
+  expect(result.orderIssues).toContainEqual(expect.objectContaining({ code:'receiver-busy' }));
+});
+
 describe('combat boundaries', () => {
   it('credits both dead killers when surplus is equal', () => {
     const result = resolveEpoch(fleetInput([unit('z-player', 'player'), unit('a-ai', 'ai')], engage('z-player'), engage('a-ai')));
