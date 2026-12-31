@@ -5,7 +5,7 @@ import { siteName } from '../../packages/sim-core/src/model';
 const compose = fileURLToPath(new URL('./compose.tsx',import.meta.url)).replaceAll('\\','/');
 export const button = (page: Page,name: string) => page.getByRole('button',{name,exact:true});
 export const ruler = (page: Page) => page.getByRole('slider',{name:'Timeline position'});
-export const evidence = (page: Page) => page.getByRole('region',{name:'Evidence'});
+export const evidence = (page: Page) => page.getByRole('region',{name:'Finalized events log'});
 export const piece = (page: Page,id: string) => page.locator(`[data-asset="${id}"]`);
 export const sites = (page: Page) => page.getByRole('group',{name:'Star map'}).getByRole('button',{name:/^Select /});
 
