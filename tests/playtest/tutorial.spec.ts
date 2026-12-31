@@ -6,11 +6,13 @@ test('orientation introduces passive scanning and the three destinations from Ea
   const tour = page.getByRole('dialog');
   await expect(tour).toHaveAccessibleName('Mission objectives');
   await tour.getByRole('button',{name:'Next',exact:true}).click();
-  await expect(tour).toHaveAccessibleName('System chart');
+  await expect(tour).toHaveAccessibleName('Star chart');
   await tour.getByRole('button',{name:'Next',exact:true}).click();
   await expect(tour).toHaveAccessibleName('Timeline');
   await tour.getByRole('button',{name:'Start mission',exact:true}).click();
   await expect(sites(page)).toHaveCount(4);
+  await expect(page.locator('.chart-caption').getByText('Star chart',{exact:true})).toBeVisible();
+  await expect(page.locator('.chart-caption').getByText('Time tick 0',{exact:true})).toBeVisible();
 });
 
 test('rewind the Ghost Scout without losing the Scanner report, then start First Contact fresh', async ({page}) => {
@@ -34,6 +36,8 @@ test('rewind the Ghost Scout without losing the Scanner report, then start First
   await move(page,'scanner-1',0,'proxima-b');
   await move(page,'scout-1',0,'barnard-b');
   await step(page,2);
+  await expect(page.locator('.chart-caption').getByText('Time tick 2',{exact:true})).toBeVisible();
+  await expect(map.getByText('Star chart / Time tick 2',{exact:true})).toBeVisible();
   await expect(missionProgress.getByText('Scan & Retrieval: 1/3')).toBeVisible();
   await expect(map.getByText(/Scan & Retrieval/)).toHaveCount(0);
   await expect(badge('Barnard b detection ceiling: XL')).toBeVisible();

@@ -227,7 +227,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       if (boxStart.current?.id === event.pointerId) { boxStart.current = null; setBox(null); }
     }}>
     <path d="M22 48V23H47M623 23H648V48M22 368V393H47M623 393H648V368" fill="none" stroke="#55727b"/>
-    <text x="33" y="39" className="ge-map-code">SYSTEM CHART / {String(tick).padStart(2, '0')}</text>
+    <text x="33" y="39" className="ge-map-code">Star chart / Time tick {tick}</text>
     {leaving && <g aria-hidden="true" className="ge-chart-exit" pointerEvents="none">
       {leaving.edges.filter((edge) => !edges.some((current) => edgeKey(current) === edgeKey(edge))).map((edge) => lane(edge,true))}
       {leaving.sites.filter((site) => !sites.includes(site)).map((site) => {

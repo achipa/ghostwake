@@ -18,7 +18,7 @@ const outcomeText = { plan:'Planning', 'earth-lost':'Earth lost', 'strike-stoppe
 const missionNames = {1:'Dawn of Wormhole Travel',2:'First Contact'};
 const walkthrough = [
   { area: '.briefing', title: 'Mission objectives', text: 'Complete these objectives to finish the mission.' },
-  { area: '.map-wrap', title: 'System chart', text: 'Select a ship and a connected planet to move. While stationary at an exoplanet, Scanner-1 sweeps in one tick and Scout-1 scans and retrieves crystal samples in three.' },
+  { area: '.map-wrap', title: 'Star chart', text: 'Select a ship and a connected planet to move. While stationary at an exoplanet, Scanner-1 sweeps in one tick and Scout-1 scans and retrieves crystal samples in three.' },
   { area: '.time-deck', title: 'Timeline', text: 'Press Resolve to watch your orders play out tick by tick. Playback pauses when new evidence locks. Press Continue to resume, or rewind to change orders that are still Ghosts.' },
 ] as const;
 const scanModes = [
@@ -321,7 +321,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       {onResetCampaign && <button aria-label="Reset campaign" title="Reset campaign" onClick={() => setConfirm('campaign')}><History size={16}/></button>}</div></header>
     <div className="operations" inert={!!tourStep}><section className="flight-board" aria-label="Flight desk">
       <div className="map-controls">
-        <div className="chart-caption"><span><Orbit size={15}/> System chart</span><span>{tick === 0 ? '1 · Starting position' : `Map ${position}`}</span></div>
+        <div className="chart-caption"><span><Orbit size={15}/> Star chart</span><span>Time tick {tick}</span></div>
         <button aria-expanded={missionOpen} aria-controls="mission-log" onClick={() => setMissionOpen(!missionOpen)}><Flag size={15}/>Mission &amp; log</button>
       {note && <p className="flight-notice" role="alert">{note}</p>}
       </div>
