@@ -18,7 +18,7 @@ test('deep links show the four systems with no player production', async ({page}
   await button(page,'Skip tutorial').click();
   await expect(page.getByRole('heading',{name:'Dawn of Wormhole Travel'})).toBeVisible();
   await expect(sites(page)).toHaveCount(4);
-  await page.getByRole('combobox',{name:'Mission picker'}).selectOption('2');
+  await page.getByRole('region',{name:'Mission briefing'}).getByRole('combobox',{name:'Mission picker'}).selectOption('2');
   await expect(page.getByRole('heading',{name:'First Contact'})).toBeVisible();
   await expect(evidence(page)).toContainText('No events finalized in this run.');
 });

@@ -1,15 +1,33 @@
 import { expect, test } from '@playwright/test';
 import { button, continueFlight, evidence, move, order, piece, resolve, ruler, sites, step } from './board';
 
-test('orientation introduces passive scanning and the three destinations from Earth', async ({page}) => {
+test('orientation introduces the Star chart, Timeline and Mission, in order', async ({page}) => {
   await page.goto('/');
   const tour = page.getByRole('dialog');
-  await expect(tour).toHaveAccessibleName('Mission objectives');
-  await tour.getByRole('button',{name:'Next',exact:true}).click();
   await expect(tour).toHaveAccessibleName('Star chart');
+  await expect(tour).toContainText('commands are only plans: they do not execute until you resolve the timeline.');
+  await expect(tour).not.toContainText(/Scanner-1|Scout-1|exoplanet|mission/i);
+  await expect(tour.locator('select')).toHaveCount(0);
   await tour.getByRole('button',{name:'Next',exact:true}).click();
   await expect(tour).toHaveAccessibleName('Timeline');
+  await expect(tour.locator('strong')).toHaveText('Resolve');
+  await expect(tour).toContainText('Resolve to execute your planned commands');
+  await expect(tour.locator('select')).toHaveCount(0);
+  await tour.getByRole('button',{name:'Next',exact:true}).click();
+  await expect(tour).toHaveAccessibleName('Mission');
+  await expect(tour).toContainText('Open Mission & log to find the mission briefing');
+  await expect(tour).not.toContainText(/Dawn|Wormhole|Scanner|Scout/);
+  await expect(tour.locator('select')).toHaveCount(0);
   await tour.getByRole('button',{name:'Start mission',exact:true}).click();
+  await expect(tour).toBeHidden();
+  const briefing = page.getByRole('region',{name:'Mission briefing'});
+  await expect(briefing.getByRole('combobox',{name:'Mission picker'})).toBeVisible();
+  await expect(page.locator('.ge-header select')).toHaveCount(0);
+  const resolveButton = page.getByRole('region',{name:'Timeline'}).getByRole('button',{name:'Resolve',exact:true});
+  await expect(resolveButton.locator('strong')).toHaveCSS('font-weight','700');
+  await resolveButton.click();
+  await expect(page.getByRole('dialog',{name:'Resolve this timeline?'})).toBeVisible();
+  await button(page,'Cancel').click();
   await expect(sites(page)).toHaveCount(4);
   await expect(page.locator('.chart-caption').getByText('Star chart',{exact:true})).toBeVisible();
   await expect(page.locator('.chart-caption').getByText('Time tick 0',{exact:true})).toBeVisible();

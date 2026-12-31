@@ -17,9 +17,9 @@ const building = (asset: Asset) => !isHull(asset);
 const outcomeText = { plan:'Planning', 'earth-lost':'Earth lost', 'strike-stopped':'Strike stopped', 'survey-complete':'Survey complete', lockout:'Timeline locked out' };
 const missionNames = {1:'Dawn of Wormhole Travel',2:'First Contact'};
 const walkthrough = [
-  { area: '.briefing', title: 'Mission objectives', text: 'Complete these objectives to finish the mission.' },
-  { area: '.map-wrap', title: 'Star chart', text: 'Select a ship and a connected planet to move. While stationary at an exoplanet, Scanner-1 sweeps in one tick and Scout-1 scans and retrieves crystal samples in three.' },
-  { area: '.time-deck', title: 'Timeline', text: 'Press Resolve to watch your orders play out tick by tick. Playback pauses when new evidence locks. Press Continue to resume, or rewind to change orders that are still Ghosts.' },
+  { id: 'chart', area: '.map-wrap', title: 'Star chart', text: "Select a ship, then select a connected system to plan a jump. The ship's menu shows its other available commands. These commands are only plans: they do not execute until you resolve the timeline." },
+  { id: 'timeline', area: '.time-deck', title: 'Timeline', text: <>Press <strong>Resolve</strong> to execute your planned commands tick by tick. Playback pauses when new evidence locks. Press Continue to resume, or rewind to change unlocked commands.</> },
+  { id: 'mission', area: '.mission-log', title: 'Mission', text: <>Open <strong>Mission &amp; log</strong> to find the mission briefing, objectives, and mission picker. The finalized events log records new locks as they appear.</> },
 ] as const;
 const scanModes = [
   {name:'Scan Star', floor:3, description:'Detects large structures.'},
@@ -312,9 +312,9 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
     scrub(step); setSite(location); setFact(fact.id);
   };
 
-  return <main ref={board} className="ge-board" data-tour={tour ?? undefined} aria-label="Ghostwake command board">
+  return <main ref={board} className="ge-board" data-tour={tourStep?.id} aria-label="Ghostwake command board">
     <header className="ge-header" inert={!!tourStep}><div className="ge-brand"><span className="ge-brand-icon"><Orbit size={23}/></span><div><p className="ge-kicker">Ghostwake / Mission 0{stage}</p><h1>{missionNames[stage]}</h1></div></div>
-      <div className="ge-command">{!tourStep && missionPicker}<span className="ge-attempt">Cycle {String(attempt).padStart(2,'0')}</span>{failed
+      <div className="ge-command"><span className="ge-attempt">Cycle {String(attempt).padStart(2,'0')}</span>{failed
         ? <button className="ge-outcome failure-action" onClick={requestRetry}>{lostHome ? 'Earth lost' : outcomeText[view.outcome.kind]}</button>
         : <span role="status" className="ge-outcome">{mission1 && complete ? 'Victory' : play ? (play.running ? 'Resolving' : 'Playback paused') : outcomeText[view.outcome.kind]}</span>}
       <button className={failed ? 'failure-action' : undefined} disabled={(!!play && !failed) || !!confirm} aria-label="Reset attempt" title="Reset current mission attempt" onClick={failed ? requestRetry : () => session.dispatch({kind:'reset'})}><RotateCcw size={16}/></button>
@@ -395,6 +395,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       </section>}
       </div>
     <aside id="mission-log" className="mission-log" aria-label="Mission and log" hidden={!missionOpen}><section className="briefing" data-debrief={failed} aria-label={debrief ? 'Mission debrief' : 'Mission briefing'}><p className="ge-kicker">{debrief ? 'Mission debrief' : 'Mission briefing'}</p><h2><Flag size={18}/>{dispatch.title}</h2>
+      {missionPicker}
       {mission1 && <section className="wormhole-hud" aria-label="Mission progress"><strong>Wormhole Critical: Tick {tick} / {wormholeDeadline}</strong>
         {retrievalProgress > 0 && <p>Scan &amp; Retrieval: {retrievalProgress}/3</p>}
         {visibleIntel && <p className="wormhole-intel"><LockKeyhole size={15}/> LOCKED INTEL: {visibleIntel}</p>}
@@ -433,7 +434,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
     {tourStep && tour !== null && <section className="ge-walkthrough" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-copy" onKeyDown={(event) => {
       if (event.key === 'Escape') setTour(null);
       if (event.key !== 'Tab') return;
-      const inputs = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), select');
+      const inputs = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
       const first = inputs[0];
       const last = inputs[inputs.length - 1];
       if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
@@ -442,7 +443,6 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       }
     }}><p className="ge-kicker">Flight orientation · {tour + 1} / {walkthrough.length}</p><h2 id="tour-title">{tourStep.title}</h2>
       <p id="tour-copy">{tourStep.text}</p>
-      {missionPicker}
       <div className="ge-tour-actions"><button onClick={() => setTour(null)}>Skip tutorial</button>
         <button disabled={tour === 0} onClick={() => setTour(tour - 1)}>Back</button>
         <button ref={tourNext} className="ge-primary" onClick={() => setTour(tour + 1 < walkthrough.length ? tour + 1 : null)}>{tour + 1 < walkthrough.length ? 'Next' : 'Start mission'}</button></div>

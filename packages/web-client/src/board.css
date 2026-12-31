@@ -198,12 +198,11 @@ body { margin: 0; }
 .mission-log :is(.ge-fact-detail, .ge-echo-list) { margin:0; }
 .finalized-events { display:grid; gap:4px; }
 .finalized-events button { width:100%; justify-content:flex-start; }
-.ge-board[data-tour='0'] .briefing,
-.ge-board[data-tour='1'] .map-wrap,
-.ge-board[data-tour='2'] .timeline-overlay { position:relative; z-index:20; outline:2px solid #76e6bc; box-shadow:0 0 0 150vmax #08181bba; }
-.ge-board[data-tour='0'] .mission-log { z-index:20; }
-.ge-board[data-tour='1'] .map-wrap { background-color:#142832; }
-.ge-board[data-tour='2'] .transport .ge-primary { outline:2px solid #279577; outline-offset:2px; }
+.ge-board[data-tour='chart'] .map-wrap,
+.ge-board[data-tour='timeline'] .timeline-overlay,
+.ge-board[data-tour='mission'] .mission-log { z-index:20; outline:2px solid #76e6bc; box-shadow:0 0 0 150vmax #08181bba; }
+.ge-board[data-tour='chart'] .map-wrap { background-color:#142832; }
+.ge-board[data-tour='timeline'] .transport .ge-primary { outline:2px solid #279577; outline-offset:2px; }
 .ge-walkthrough { position:fixed; z-index:21; inset:auto 12px max(12px, env(safe-area-inset-bottom)); width:min(390px, calc(100% - 24px)); margin-inline:auto; padding:14px; border:1px solid #467e71; border-radius:6px; background:#f5f8f6; box-shadow:0 8px 28px #08181b55; }
 .ge-walkthrough h2 { margin-block:4px; }
 .ge-walkthrough #tour-copy { font-size:14px; }
@@ -237,8 +236,7 @@ body { margin: 0; }
 .time-number[data-active=true] { color:#084e46; font-weight:bold; background:#ddede3; }
 .time-row[data-drop=true] { background:#2d675f; }
 .ruler-input { position:absolute; left:0; top:0; width:1px; height:1px; margin:0; opacity:0; pointer-events:none; }
-.ge-command:has(select) { flex-wrap:wrap; }
-.ge-command select, .ge-walkthrough select { max-width:100%; padding:4px; color:#164640; background:#edf5ee; border:1px solid #a9c1bd; border-radius:4px; }
+.briefing select { margin-bottom:8px; color:#164640; background:#edf5ee; border-color:#a9c1bd; }
 .wormhole-hud { margin:0 0 8px; padding:8px; background:#edf5ee; border:1px solid #a9c1bd; border-radius:5px; }
 .wormhole-hud p { margin:6px 0 0; padding:6px 8px; }
 .wormhole-intel { background:#173139; color:#fff1b1; font-weight:700; }
@@ -341,7 +339,7 @@ body { margin: 0; }
 @media (max-width:700px) {
 	.flight-board { --rail-width:116px; --map-inset:8px; }
 	.mission-log { width:min(310px, 100% - var(--rail-width) - 3 * var(--map-inset)); max-height:24%; min-height:min(82px, 100%); margin-inline:var(--map-inset); }
-	.ge-board[data-tour='0'] .mission-log { max-height:65%; }
+	.ge-board[data-tour='mission'] .mission-log { max-height:65%; }
 	.piece-menu { max-height:55%; }
 	.ge-board .transport .ge-primary { flex:1 0 100%; }
 	.ge-board .command-chip { width:26px; }
