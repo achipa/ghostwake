@@ -36,9 +36,9 @@ it('shows the active scan ceiling on each map and clears it when the scanner mov
   const renderMap = (tick: number) => renderToStaticMarkup(<App session={{
     getState: () => ({ ...shellState, view, draft, preview, tick }), subscribe: () => () => {}, dispatch: vi.fn(),
   }}/>);
-  expect(renderMap(0)).toContain('aria-label="Earth detection ceiling: S" data-scan-ceiling="1"');
-  expect(renderMap(1)).toContain('aria-label="Earth detection ceiling: S" data-scan-ceiling="1"');
-  expect(renderMap(2)).toContain('aria-label="Earth detection ceiling: S" data-scan-ceiling="1"');
+  expect(renderMap(0)).toContain('aria-label="Earth scan complete" data-scan-ceiling="1"');
+  expect(renderMap(1)).toContain('aria-label="Earth scan complete" data-scan-ceiling="1"');
+  expect(renderMap(2)).toContain('aria-label="Earth scan complete" data-scan-ceiling="1"');
   expect(renderMap(3)).not.toContain('aria-label="Proxima b detection ceiling:');
   expect(renderMap(4)).toContain('aria-label="Proxima b detection ceiling: L" data-scan-ceiling="3"');
 });
@@ -215,7 +215,7 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
       expect(await move.locator('.ghost-echo').first().evaluate((echo) => getComputedStyle(echo).animationName)).toBe('ghost-orbit');
 
       await asset('recon').click();
-      await page.getByRole('heading',{name:'Timeline',exact:true}).hover();
+      await page.getByRole('button',{name:'Timeline',exact:true}).hover();
       expect(await scan.getAttribute('data-emphasis')).toBe('related');
       expect(await upload.getAttribute('data-emphasis')).toBe('related');
       expect(await move.evaluate((chip) => getComputedStyle(chip).opacity)).toBe('0.45');
@@ -223,7 +223,7 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
       await asset('earth-yard').hover();
       expect(await build.getAttribute('data-emphasis')).toBe('related');
       expect(await scan.getAttribute('data-emphasis')).toBe('muted');
-      await page.getByRole('heading',{name:'Timeline',exact:true}).hover();
+      await page.getByRole('button',{name:'Timeline',exact:true}).hover();
       expect(await scan.getAttribute('data-emphasis')).toBe('related');
 
       await asset('earth-yard').press('Enter');

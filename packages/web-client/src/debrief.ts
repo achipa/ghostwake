@@ -1,7 +1,7 @@
 import type { Disclosure, Outcome } from '@ghostwake/sim-core/client';
 
 export const missionBriefs = {
-  1: { title: 'Stabilize the wormhole', report: "Earth's first experimental wormhole drive goes critical at Tick 5. Of the three reachable exoplanets, one holds stabilizing crystals, one holds a volatile vein, and one has neither." },
+  1: { title: 'Stabilize the wormhole', report: "Our first experimental wormhole does not seem to seal safely. It will go critical at t5. Our long range scans indicate three nearby exoplanets might contain crystals that could close the wormhole." },
   2: { title: 'Signals at the frontier', report: 'Two routes lead out from Proxima b: Barnard b and Ross 128 b. Send the Scanner to survey one branch. Keep the Destroyer at Earth to defend it.' },
 };
 

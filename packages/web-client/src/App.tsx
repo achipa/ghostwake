@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Box, Check, Crosshair, Eye, Factory, Flag, History, Home, LockKeyhole, Navigation, Orbit, Radar, Radio, RotateCcw, Satellite, Shield, Users, X } from 'lucide-react';
 import type { Action, Asset, Disclosure, DraftEdit, Order, SessionPort, SessionState } from '@ghostwake/sim-core/client';
 import { chartAt, hullIdOf, hullStats, isAnsible, isHull, isPlayerBuildClass, makeShipBlueprint, scanReading, scanThresholds, scannerId, scoutId, scoutUplinkNotice, siteName, wormholeDeadline } from '@ghostwake/sim-core/client';
@@ -17,7 +17,19 @@ const building = (asset: Asset) => !isHull(asset);
 const outcomeText = { plan:'Planning', 'earth-lost':'Earth lost', 'strike-stopped':'Strike stopped', 'survey-complete':'Survey complete', lockout:'Timeline locked out' };
 const missionNames = {1:'Dawn of Wormhole Travel',2:'First Contact'};
 const walkthrough = [
-  { id: 'chart', area: '.map-wrap', title: 'Star chart', text: "Select a ship, then select a connected system to plan a jump. The ship's menu shows its other available commands. These commands are only plans: they do not execute until you resolve the timeline." },
+  { id: 'chart', area: '.map-wrap', title: 'Star chart', text: <>
+    <span><strong>Timeline moment:</strong> The moment the star map is displaying, can be moved BOTH forwards and backwards.</span>
+    <span><strong>Planetary location:</strong> A world you can visit on the chart.</span>
+    <span><strong>Wormhole connection:</strong> Every jump takes one tick, regardless of distance.</span>
+  </> },
+  { id: 'anatomy', area: '.map-wrap', title: 'Earth at a glance', text: <>
+    <span><strong>Ghostwake:</strong> This animation means the ship's commands can still be altered.</span>
+    <span><strong>Ship:</strong> A unit that can jump between systems.</span>
+    <span><strong>Planet:</strong> A world you can visit.</span>
+    <span><strong>Planet name:</strong> Identifies the world on the chart.</span>
+    <span><strong>Scanned wake ceiling:</strong> The smallest detectable wake.</span>
+    <span><strong>Building:</strong> A structure at the planet.</span>
+  </> },
   { id: 'timeline', area: '.time-deck', title: 'Timeline', text: <>Press <strong>Resolve</strong> to execute your planned commands tick by tick. Playback pauses when new evidence locks. Press Continue to resume, or rewind to change unlocked commands.</> },
   { id: 'mission', area: '.mission-log', title: 'Mission', text: <>Open <strong>Mission &amp; log</strong> to find the mission briefing, objectives, and mission picker. The finalized events log records new locks as they appear.</> },
 ] as const;
@@ -61,6 +73,7 @@ interface Playback {
   step: number; end: number; plannedEnd: number; running: boolean; previous: readonly Disclosure[];
   incoming: readonly Disclosure[]; received: number; stop: Disclosure | null; view: SessionState['view'];
   mission1: SessionState['mission1'];
+  discoveryAcknowledged: boolean;
 }
 
 function advance(play: Playback): Playback | null {
@@ -95,12 +108,16 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   }, [tourStep]);
   const [play, setPlay] = useState<Playback | null>(null);
   const [missionOpen, setMissionOpen] = useState(true);
+  const [timelineOpen, setTimelineOpen] = useState(true);
   const [reference, setReference] = useState<ClassReferenceKind | null>(null);
   const [runLocks, setRunLocks] = useState<ReadonlySet<string>>(new Set());
   const [confirm, setConfirm] = useState<'resolve' | 'retry' | 'campaign' | null>(null);
   const [selection, setSelection] = useState<readonly string[]>([]);
   const [mapHover, setMapHover] = useState<string | null>(null);
   const [mapFocus, setMapFocus] = useState<string | null>(null);
+  const mapWrap = useRef<HTMLDivElement>(null);
+  const shipAnchor = useRef<SVGGElement>(null);
+  const shipMenu = useRef<HTMLElement>(null);
   const setTool = (id: string | null) => setSelection(id ? [id] : []);
   const [site, setSite] = useState('earth');
   const [siteMenu, setSiteMenu] = useState(false);
@@ -125,10 +142,19 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const position = tick+1;
   const facts = play ? [...play.previous,...play.incoming.slice(0,play.received)] : view.facts;
   const finalizedEvents = facts.filter((fact) => runLocks.has(fact.id));
-  const reportTick = play?.mission1?.transmitTick;
-  const visibleIntel = mission1?.lockedIntel ?? (reportTick !== undefined && facts.some((fact) =>
-    fact.kind === 'delivery' && fact.delivery.carrier.id === scannerId && fact.delivery.tick === reportTick + 1)
-    ? play?.mission1?.lockedIntel : undefined);
+  const pin = play?.mission1;
+  const reportTick = pin?.transmitTick;
+  const scannerReport = reportTick === undefined ? undefined : facts.find((fact) =>
+    fact.kind === 'delivery' && fact.delivery.carrier.id === scannerId && fact.delivery.tick === reportTick + 1);
+  const visibleIntel = mission1?.lockedIntel ?? (scannerReport ? pin?.lockedIntel : undefined);
+  const scannedSystem = scannerReport?.kind === 'delivery' ? scannerReport.delivery.samples.find(({site}) =>
+    play?.view.rules.scanSites?.includes(site))?.site : undefined;
+  const discovery = play?.stop && !play.discoveryAcknowledged && !mission1?.lockedIntel && pin && pin.volatileSystem !== 'uncollapsed' && scannedSystem
+    ? `Crystals in ${siteName(scannedSystem)} are sadly not resonating with the wormhole...${scannedSystem === pin.volatileSystem ? '' : ` But with the crystals in ${siteName(pin.volatileSystem)}!`} This means ${siteName(pin.safeSystem)} is our only hope!`
+    : undefined;
+  const acknowledgeDiscovery = () => setPlay((current) => current && { ...current, discoveryAcknowledged:true });
+  const discoveryDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (discovery) discoveryDialog.current?.showModal(); }, [discovery]);
   const playbackView = play?.view ?? view;
   const chart = chartAt(playbackView.rules, facts, tick);
   const terminal = !play && view.outcome.kind !== 'plan';
@@ -145,6 +171,49 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const transientAsset = mapHover ?? mapFocus;
   const focusedAssets = transientAsset && known.ownAssets.some(({id}) => id === transientAsset) ? [transientAsset] : selectedAssets.map(({id}) => id);
   const asset = selectedAssets.length === 1 ? selectedAssets[0] : undefined;
+  const anchoredShip = mapEditable && asset && isHull(asset) ? asset.id : undefined;
+  useLayoutEffect(() => {
+    if (!anchoredShip) return;
+    let frame: number;
+    const positionMenu = () => {
+      const { current: anchor } = shipAnchor;
+      const { current: menu } = shipMenu;
+      const { current: wrap } = mapWrap;
+      if (anchor?.ownerSVGElement && menu && wrap) {
+        const chart = anchor.ownerSVGElement.getBoundingClientRect();
+        const origin = wrap.getBoundingClientRect();
+        const ship = anchor.getBoundingClientRect();
+        const gap = 8;
+        const left = Math.max(0,chart.left)+gap;
+        const right = Math.min(document.documentElement.clientWidth,chart.right)-gap;
+        const top = Math.max(0,chart.top)+gap;
+        const bottom = Math.min(window.innerHeight,chart.bottom)-gap;
+        const before = ship.left-gap-left;
+        const after = right-ship.right-gap;
+        const idealWidth = Math.min(290,right-left);
+        const side = after >= idealWidth || after >= before ? 'right' : 'left';
+        const sideRoom = side === 'right' ? after : before;
+        const beside = sideRoom >= Math.min(160,idealWidth);
+        const width = beside ? Math.min(idealWidth,sideRoom) : idealWidth;
+        const below = bottom-ship.bottom-gap;
+        const above = ship.top-gap-top;
+        const maxHeight = beside ? bottom-top : Math.max(below,above);
+        menu.style.width = `${width}px`;
+        menu.style.maxHeight = `${maxHeight}px`;
+        const height = menu.offsetHeight;
+        const x = beside ? (side === 'right' ? ship.right+gap : ship.left-gap-width)
+          : Math.min(Math.max(ship.left,left),right-width);
+        const y = beside ? Math.min(Math.max(ship.top+(ship.height-height)/2,top),bottom-height)
+          : below >= above ? ship.bottom+gap : ship.top-gap-height;
+        menu.style.left = `${x-origin.left}px`;
+        menu.style.top = `${y-origin.top}px`;
+      }
+      // The SVG ship can be in flight between rendered ticks.
+      frame = requestAnimationFrame(positionMenu);
+    };
+    positionMenu();
+    return () => cancelAnimationFrame(frame);
+  }, [anchoredShip]);
   const assetSize = asset && hullStats(asset.assetClass)?.size;
   const passive = view.rules.passiveScanning !== false;
   const scanTargets = passive && mapEditable && asset && !building(asset) ? passiveScanTargets(asset,tick,state) : null;
@@ -191,7 +260,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const sightedYard = facts.some((fact) => fact.kind === 'delivery' && fact.delivery.samples.some((sample) =>
     sample.detected.some((contact) => contact.assetClass === 'Shipyard')));
   const held = facts.some((fact) => fact.kind === 'arrival');
-  const hint = stage === 1 ? 'Launch to different worlds at Tick 0. Scanner-1 sweeps on Tick 1, jumps back to Earth on Tick 2, and transmits on Tick 3. Scout-1 scans and retrieves crystals automatically over three stationary ticks.'
+  const hint = mission1 ? undefined
     : sightedYard && held ? 'Earth held. Rewind without changing the upload. Order the Destroyer to raid the sighted yard after the upload but before launch.'
     : sightedYard ? 'Yard sighted. Rewind now to keep the upload locked, then send the Destroyer to raid the yard before launch.'
     : surveyed ? 'Survey received. If it found no yard, escort the Scanner to the other branch.'
@@ -261,7 +330,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
     const incoming = result.state.view.facts.filter((fact) => !seen.has(fact.id)).sort((a,b) => factTick(a)-factTick(b));
     setRunLocks(new Set(incoming.filter(isLockDisclosure).map((fact) => fact.id)));
     setPlay({step:0,end:result.state.view.outcome.tick,plannedEnd:end,running:true,previous,view:result.state.view,mission1:result.state.mission1,
-      incoming,received:0,stop:null});
+      incoming,received:0,stop:null,discoveryAcknowledged:false});
   }
   function transport() {
     if (!play) { if (failed) requestRetry(); else setConfirm('resolve'); return; }
@@ -321,12 +390,12 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       {onResetCampaign && <button aria-label="Reset campaign" title="Reset campaign" onClick={() => setConfirm('campaign')}><History size={16}/></button>}</div></header>
     <div className="operations" inert={!!tourStep}><section className="flight-board" aria-label="Flight desk">
       <div className="map-controls">
-        <div className="chart-caption"><span><Orbit size={15}/> Star chart</span><span>Time tick {tick}</span></div>
+        <button aria-expanded={timelineOpen} aria-controls="timeline-overlay" onClick={() => { setTimelineOpen(!timelineOpen); setHighlighted(null); }}>Timeline</button>
         <button aria-expanded={missionOpen} aria-controls="mission-log" onClick={() => setMissionOpen(!missionOpen)}><Flag size={15}/>Mission &amp; log</button>
       {note && <p className="flight-notice" role="alert">{note}</p>}
       </div>
-      <div className="timeline-overlay">
-      <Timeline tick={position} end={end} facts={facts} draft={draft} focusedAssets={focusedAssets} onHighlight={setHighlighted} readOnly={!!play?.running || !!confirm || !!tourStep || !!reference} ordersClosed={!editable} canNext={(terminal || failed) ? tick < playbackView.outcome.tick : !play && (!!view.rules.openEnded || tick < view.rules.lastTick)}
+      <div id="timeline-overlay" className="timeline-overlay" hidden={!timelineOpen}>
+      <Timeline tick={position} end={end} facts={facts} draft={draft} focusedAssets={focusedAssets} onHighlight={setHighlighted} readOnly={!timelineOpen || !!play?.running || !!confirm || !!tourStep || !!reference} ordersClosed={!editable} canNext={(terminal || failed) ? tick < playbackView.outcome.tick : !play && (!!view.rules.openEnded || tick < view.rules.lastTick)}
         zeroBased={!!mission1} guideRewind={guideRewind} control={play ? play.running ? 'Pause' : 'Continue' : failed ? 'Retry' : 'Resolve'} canResolve={failed || !!play || (!terminal && preview.canResolve)} onControl={transport} onScrub={(next) => scrub(next-1)}
         onRemove={(orders) => edit(orders.map((order) => ({kind:'remove',slot:slotOf(order)})))} onRetime={(orders,next) => {
           const replacements = orders.map((order): Order => ({...order,tick:next+order.tick-orders[0]!.tick}));
@@ -340,7 +409,9 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
         <button aria-haspopup="dialog" onClick={() => setReference('building')}><Factory size={14}/>Buildings</button>
         <span><LockKeyhole size={14} color="#ff937e"/>Locked history</span>
       </div>
-      <div className="map-wrap"><StarMap view={{...playbackView,facts}} tick={tick} ownAssets={known.ownAssets} scanCeilings={known.scanCeilings} draft={draft} selectedSite={site} selectedUnits={selection} selectedFact={selectedFact}
+      <div className="map-wrap" ref={mapWrap}><StarMap view={{...playbackView,facts}} tick={tick} ownAssets={known.ownAssets} scanCeilings={known.scanCeilings} draft={draft} selectedSite={site} selectedUnits={selection} selectedFact={selectedFact}
+        anchorRef={anchoredShip ? shipAnchor : undefined} suppressStats={(mapEditable && selectedAssets.length > 0) || (siteMenu && editable && siteBuilds.length > 0)}
+        tutorial={tourStep?.id === 'chart' ? { kind:'chart' } : tourStep?.id === 'anatomy' ? { kind:'anatomy', site:'earth' } : undefined}
         highlightedOrder={highlight} editable={mapEditable} engaged={modes} producing={producing} onSite={selectSite} onFact={inspect} onAssetHover={setMapHover} onAssetFocus={setMapFocus}
         onAsset={(next,add) => {
           const ships = selectedAssets.filter(isHull).map(({id}) => id);
@@ -354,7 +425,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
         }}
         onMove={(ships,destination) => moveShips(ships,destination,'ready')} callout={play?.stop ? {site:siteOf(play.stop), label:signal(play.stop)} : undefined}/>
       {mapEditable && selectedAssets.length > 1 && <section className="piece-menu" aria-label="Fleet orders"><div className="ge-panel-title"><h2>{selectedAssets.length} ships selected</h2><button aria-label="Clear selection" onClick={() => setTool(null)}><X size={15}/></button></div><small>Choose a shared destination for the next jump.</small></section>}
-      {asset && mapEditable && <section className={scanTargets ? 'piece-menu ship-context-menu' : 'piece-menu'} data-map-side={asset.site === 'earth' ? 'right' : 'left'} aria-label={`${assetName(asset)} orders`}><div className="ge-panel-title"><div><p className="ge-kicker">{siteName(asset.site)} / {assetSize ? `Signature ${sizeLabel[assetSize]}` : 'Structure'}</p><h2>{assetName(asset)}</h2></div><button title="Close orders" aria-label="Close orders" onClick={() => setTool(null)}><X size={15}/></button></div>
+      {asset && mapEditable && <section ref={anchoredShip ? shipMenu : undefined} className={`piece-menu${anchoredShip ? ' anchored-ship-menu' : ''}${scanTargets ? ' ship-context-menu' : ''}`} aria-label={`${assetName(asset)} orders`}><div className="ge-panel-title"><div><p className="ge-kicker">{siteName(asset.site)} / {assetSize ? `Signature ${sizeLabel[assetSize]}` : 'Structure'}</p><h2>{assetName(asset)}</h2></div><button title="Close orders" aria-label="Close orders" onClick={() => setTool(null)}><X size={15}/></button></div>
         {!building(asset) && <>{canEngage && <div className="mode-switch" role="group" aria-label="Ship mode">{(['Passive','Engage'] as const).map((stance) => <button key={stance} aria-pressed={nextEngaged === (stance === 'Engage')} onClick={() => {
           if (edit([{kind:'upsert',order:{kind:'Stance',unitId:asset.id,tick:actionStep,stance}}])) setTool(asset.id);
         }}>{stance === 'Engage' ? <Crosshair size={15}/> : <Eye size={15}/>} {stance === 'Passive' ? 'Observe' : 'Engage'}</button>)}</div>}
@@ -365,6 +436,8 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
             return <button key={name} aria-labelledby={`mode-${floor}`} aria-describedby={`effect-${floor}`} disabled={!required} onClick={() => place(asset,{kind:'Scan'},rounds)}>
               <strong id={`mode-${floor}`}>{name}</strong><small>{rounds} {rounds === 1 ? 'round' : 'rounds'}</small><span id={`effect-${floor}`}>{description}</span></button>;
           })}</div>}
+          {asset.id === scoutId && <small>{scoutUplinkNotice}.</small>}
+          {asset.id === scannerId && view.rules.hubRangeHops === 0 && <small>The Ansible Hub only receives locally.</small>}
           <small>Next map: {position} → {position + 1}</small>
           {uploads.map(({value,issue}) => value.kind === 'Transmit' && <button key={value.receiverId} disabled={!!issue} title={issue?.message} onClick={() => place(asset,value)}><Radio size={15}/>Transmit to {entityName(value.receiverId)}</button>)}
           {canEngage && canRaid && <button title="Targets detected hostile ships first, then a shipyard located by sensors or uploaded intel." onClick={() => place(asset,{kind:'Raid'})}><Crosshair size={15}/>Raid system</button>}
@@ -407,9 +480,8 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       {debrief?.discovery && <p>{debrief.discovery}</p>}
       {debrief?.quote && <blockquote className="mission-transmission">{debrief.quote}</blockquote>}
       {mission1 ? <ul className="objectives">
-        <li>{visibleIntel ? <LockKeyhole size={17}/> : <Radio size={17}/>}<span>Scanner-1: sweep, return to Earth, and transmit</span><small>{visibleIntel ? 'Locked' : 'Pending'}</small></li>
-        <li>{complete ? <Check size={17}/> : <Radar size={17}/>}<span>Scout-1: scan, retrieve, and return to Earth</span><small>{complete ? 'Delivered' : 'Pending'}</small></li>
-        <li><Radio size={17}/><span>{scoutUplinkNotice}. The Ansible Hub only receives locally.</span></li>
+        <li>{visibleIntel ? <Check size={17}/> : <Radar size={17}/>}<span>Find crystals (size L) resonating with unstable wormhole</span></li>
+        <li>{complete ? <Check size={17}/> : <Home size={17}/>}<span>Scan crystals (size L) that resonate with the wormhole and return scan to Earth</span></li>
       </ul> : <ul className="objectives"><li><Shield size={17}/><span>Control of Earth</span>{lostHome ? <button className="failure-action" onClick={requestRetry}>Lost</button> : <strong>Held</strong>}</li>
         <li>{surveyed ? <Check size={17}/> : <Radar size={17}/>}<span>Survey: {surveySites.map(siteName).join(' or ')}</span><small>{surveyed ? 'Received' : surveySites.some((next) => plannedScans.has(next)) ? 'Planned' : 'Pending'}</small></li>
         <li>{surveyed ? <Check size={17}/> : <Home size={17}/>}<span>Upload the branch survey</span><small>{surveyed ? 'Delivered' : homeUploadPlanned ? 'Planned' : 'Pending'}</small></li></ul>}
@@ -417,7 +489,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
         ? 'The Scanner was destroyed. Rewind to see why it cannot be rescued, or continue playback to see what happens at Earth.'
         : 'The Scanner was destroyed. Rewinding cannot undo its locked loss, and no replacement can be built. Reset to escort it from the start of this mission.'}</p>
         {(!play || held) && <button className="failure-action" onClick={requestRetry}><RotateCcw size={15}/>Reset mission</button>}</>
-        : (!debrief || debrief.next) && <p className="field-tip">{debrief?.next ?? hint}</p>}
+        : (debrief ? debrief.next : hint) && <p className="field-tip">{debrief?.next ?? hint}</p>}
       {complete && onNextMission && <button className="ge-primary" onClick={onNextMission}><Flag size={15}/>Next mission</button>}{failed && debrief && <button className="failure-action" onClick={requestRetry}><RotateCcw size={15}/>Prepare next cycle</button>}</section>
       {stage === 2 && Object.keys(view.rules.jobs).length > 0 && <div className="ge-resources"><div><Box size={16}/><span>Materials</span><strong>{known.economy.materials}</strong></div><div><Users size={16}/><span>Workforce</span><strong>{known.economy.workforceUsed}/{known.economy.workforceTotal}</strong></div></div>}
       {habitat && <button className="habitat-completion" disabled={!editable} onClick={() => scrub(habitat.completionTick)}><Users size={15}/>Habitat: +1 workforce on map {habitat.completionTick+1}</button>}
@@ -448,6 +520,12 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
         <button ref={tourNext} className="ge-primary" onClick={() => setTour(tour + 1 < walkthrough.length ? tour + 1 : null)}>{tour + 1 < walkthrough.length ? 'Next' : 'Start mission'}</button></div>
     </section>}
     {reference && <ClassReference kind={reference} onClose={() => setReference(null)}/>}
+    {discovery && <dialog ref={discoveryDialog} className="resolve-dialog" aria-labelledby="discovery-title" aria-describedby="discovery-copy"
+      onCancel={(event) => { event.preventDefault(); acknowledgeDiscovery(); }}>
+      <h2 id="discovery-title">Scanner report</h2>
+      <p id="discovery-copy">{discovery}</p>
+      <div><button autoFocus className="ge-primary" onClick={acknowledgeDiscovery}>OK</button></div>
+    </dialog>}
     {confirm && <dialog ref={dialog} className="resolve-dialog" aria-labelledby="flight-dialog-title" onCancel={() => setConfirm(null)}><p className="ge-kicker">Flight plan</p>
       <h2 id="flight-dialog-title">{confirm === 'campaign' ? 'Reset the campaign?' : confirm === 'retry' ? 'Retry this mission?' : 'Resolve this timeline?'}</h2>
       {confirm === 'retry' && failed && debrief && <><p>{debrief.discovery ?? debrief.report}</p><p>{debrief.next}</p></>}

@@ -68,20 +68,18 @@ export function evaluateWormholeResolve(epoch: EpochResult, previous: Mission1St
 
   // Engine events use arrival ticks; the mission UI labels the preceding action tick.
   for (let tick = 1; tick <= wormholeDeadline; tick++) {
+    const scan = epoch.events.find((event) => event.kind === 'sample' && event.tick === tick && event.observer.id === scoutId);
     // A report transmitted from Earth takes effect before the Scout's scan completes on the same tick.
     if (report?.kind === 'delivery' && report.tick === tick && status.volatileSystem === 'uncollapsed') {
-      const current = moves.filter((move) => move.tick <= tick).at(-1)?.to;
-      const targeted = current && isOuter(current) ? current : launch?.to;
       const scannerTarget = report.samples.filter((sample) => isOuter(sample.site)).at(-1)?.site;
-      const volatile = targeted && isOuter(targeted) ? targeted : scannerTarget && isOuter(scannerTarget) ? scannerTarget : 'proxima-b';
-      // When both ships chose the same world (or Scout stayed at Earth), break the tie in map order.
+      const defaultVolatile = scannerTarget === 'ross-128-b' ? 'barnard-b' : 'ross-128-b';
+      const volatile = scan?.kind === 'sample' && isOuter(scan.site) ? scan.site : defaultVolatile;
       const safe = outerSites.find((site) => site !== volatile && site !== scannerTarget)!;
       status = { ...status, volatileSystem: volatile, safeSystem: safe, transmitTick: tick - 1,
         lockedIntel: `DO NOT SCAN ${siteName(volatile).toUpperCase()} \u2014 SAFE CRYSTALS AT ${siteName(safe).toUpperCase()}` };
       collapsedNow = true;
     }
 
-    const scan = epoch.events.find((event) => event.kind === 'sample' && event.tick === tick && event.observer.id === scoutId);
     if (scan?.kind === 'sample' && isOuter(scan.site)) {
       const count = lastScan?.site === scan.site && lastScan.tick === tick - 1 ? lastScan.count + 1 : 1;
       lastScan = { site: scan.site, tick, count };

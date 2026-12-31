@@ -23,11 +23,12 @@ test('deep links show the four systems with no player production', async ({page}
   await expect(evidence(page)).toContainText('No events finalized in this run.');
 });
 
-test('mission and log overlay toggles without resizing the map or hiding the timeline', async ({page}) => {
+test('timeline and mission overlays toggle independently without resizing the map', async ({page}) => {
   await start(page);
   const toggle = button(page,'Mission & log');
   const map = page.locator('.map-wrap');
   const timeline = page.getByRole('region',{name:'Timeline'});
+  const timelineToggle = button(page,'Timeline');
   const header = await page.locator('.ge-header').boundingBox();
   const initial = (await map.boundingBox())!;
   const viewport = page.viewportSize()!;
@@ -44,6 +45,43 @@ test('mission and log overlay toggles without resizing the map or hiding the tim
   await button(page,'Select Barnard b').click();
   await toggle.click();
   await expect(evidence(page)).toBeVisible();
+  await expect(timelineToggle).toHaveAttribute('aria-expanded','true');
+  await expect(timeline.getByRole('heading',{name:'Timeline'})).toHaveCount(0);
+  await button(page,'Next map').click();
+  await timelineToggle.click();
+  await expect(timelineToggle).toHaveAttribute('aria-expanded','false');
+  await expect(timeline).toBeHidden();
+  await expect(evidence(page)).toBeVisible();
+  expect(await map.boundingBox()).toEqual(initial);
+  await timelineToggle.press('Enter');
+  await expect(timelineToggle).toHaveAttribute('aria-expanded','true');
+  await expect(ruler(page)).toHaveValue('2');
+});
+
+test('ship orders open next to the ship and replace its hover card', async ({page}) => {
+  await start(page);
+  const scanner = piece(page,'recon');
+  const orders = page.getByRole('region',{name:'Scanner Mk 1 orders'});
+  const stats = page.locator('.ship-stats');
+  const expectAdjacent = async () => {
+    await expect(orders).toBeVisible();
+    await expect.poll(async () => {
+      const ship = (await scanner.boundingBox())!;
+      const menu = (await orders.boundingBox())!;
+      const dx = Math.max(ship.x-menu.x-menu.width,menu.x-ship.x-ship.width,0);
+      const dy = Math.max(ship.y-menu.y-menu.height,menu.y-ship.y-ship.height,0);
+      return Math.hypot(dx,dy);
+    }).toBeLessThan(14);
+  };
+  await scanner.hover();
+  await expect(stats).toBeVisible();
+  await scanner.click();
+  await expectAdjacent();
+  await expect(stats).toHaveCount(0);
+  await button(page,'Close orders').click();
+  await move(page,'recon',1,'proxima-b');
+  await scanner.press('Enter');
+  await expectAdjacent();
 });
 
 test('the translucent timeline sits on the left and the bottom legend opens base class tables', async ({page}) => {

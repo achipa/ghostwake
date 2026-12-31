@@ -1,5 +1,9 @@
 # Repository instructions
 
+## User-facing copy
+
+- Do not paraphrase strings unless explicitly directed. Only typo and punctuation fixes are allowed without explicit direction.
+
 ## Shared map rendering
 
 - Use the same state-driven rendering rules on every mission and map. Missions may supply gameplay data and state, but must not customize or replace map presentation or suppress shared feedback based on mission identity.
