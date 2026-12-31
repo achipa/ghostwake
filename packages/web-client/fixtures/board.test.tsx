@@ -88,6 +88,76 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
     }
   }
 
+  it('switches ship rings and echoes as the timeline enters and leaves locked maps', async () => {
+    await checkPage(async (page) => {
+      await page.goto(`${url}?mode=evidence`);
+      const recon = page.locator('[data-asset="recon"]');
+      const enemy = page.getByRole('img', { name: /Interceptor.* at Anvil/ });
+      for (const ship of [recon,enemy]) {
+        await ship.locator('.piece-base').waitFor({timeout:3000});
+        expect(await ship.locator('.ghost-echo').count()).toBe(0);
+      }
+
+      const scrub = (key: string) => page.getByRole('slider',{name:'Timeline position'}).press(key);
+      await scrub('ArrowRight');
+      await enemy.locator('.ghost-glyph').waitFor({timeout:3000});
+      expect(await enemy.locator('.piece-base').count()).toBe(0);
+      expect(await enemy.locator('.ghost-echo').count()).toBe(2);
+      await recon.locator('.piece-base').waitFor({timeout:3000});
+
+      await scrub('ArrowLeft');
+      await scrub('ArrowLeft');
+      await recon.locator('.ghost-glyph').waitFor({timeout:3000});
+      expect(await recon.locator('.piece-base').count()).toBe(0);
+      const echoes = recon.locator('.ghost-echo');
+      expect(await echoes.count()).toBe(2);
+      expect(await echoes.evaluateAll((elements) => elements.map((echo) => {
+        const {animationName,filter,opacity,pointerEvents} = getComputedStyle(echo);
+        return {animationName,filter,opacity,pointerEvents};
+      }))).toEqual(Array(2).fill({animationName:'ghost-orbit',filter:'blur(1.5px)',opacity:'0.38',pointerEvents:'none'}));
+      expect(await echoes.evaluateAll((elements) => elements.map((echo) => {
+        const [orbit] = echo.getAnimations();
+        orbit!.pause();
+        return [0,600].map((time) => {
+          orbit!.currentTime = time;
+          const {e,f} = new DOMMatrixReadOnly(getComputedStyle(echo).transform);
+          return [Math.round(e) || 0,Math.round(f) || 0];
+        });
+      }))).toEqual([[[4,0],[0,4]],[[-4,0],[0,-4]]]);
+      expect(await recon.locator('.ghost-glyph').evaluate((glyph) => getComputedStyle(glyph).animationName)).toBe('none');
+
+      await page.emulateMedia({reducedMotion:'reduce'});
+      expect(await echoes.evaluateAll((elements) => elements.map((echo) => getComputedStyle(echo).animationName))).toEqual(['none','none']);
+      await scrub('ArrowRight');
+      await recon.locator('.piece-base').waitFor({timeout:3000});
+      expect(await recon.locator('.ghost-echo').count()).toBe(0);
+    });
+  }, 20_000);
+
+  it('uses solid squares for locked buildings and square echoes for unlocked buildings', async () => {
+    await checkPage(async (page) => {
+      await page.goto(`${url}?mode=evidence`);
+      const yard = page.getByRole('img', {name:/Shipyard at Anvil/});
+      const hub = page.locator('[data-asset="home-hub"]');
+      const expectLocked = async (building: typeof yard) => {
+        await building.locator('rect.piece-base').waitFor({timeout:3000});
+        expect(await building.locator('.ghost-border').count()).toBe(0);
+      };
+      const expectGhost = async (building: typeof yard) => {
+        await building.locator('.ghost-glyph').waitFor({timeout:3000});
+        expect(await building.locator('.piece-base').count()).toBe(0);
+        expect(await building.locator('rect.ghost-border').count()).toBe(2);
+      };
+
+      await expectLocked(yard);
+      await expectGhost(hub);
+      await page.getByRole('button',{name:'Next map',exact:true}).click();
+      await expectGhost(yard);
+      await page.getByRole('button',{name:'Upload at Home, map 12',exact:true}).click();
+      await expectLocked(hub);
+    });
+  }, 20_000);
+
   it('dispatches slot edits from the selected ship and confirms before resolving', async () => {
     await checkPage(async (page) => {
       await page.goto(url);

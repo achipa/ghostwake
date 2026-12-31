@@ -220,9 +220,18 @@ body { margin: 0; }
 .ge-piece:active { cursor:grabbing; }
 .piece-base { fill:#234952; stroke:#729a97; stroke-width:1; }
 .ge-piece:focus-visible .piece-base,.ge-glyph-selected .piece-base { stroke:#ffdf99; stroke-width:2; }
-.ge-piece[data-locked=true],.enemy-piece,.ge-map .ge-contact { color:#ff9887; fill:#6c353a; }
+.ge-piece[data-locked=true],.enemy-piece:not([data-locked=false]),.ge-map .ge-contact { color:#ff9887; fill:#6c353a; }
 .enemy-piece[data-last-known=true] { opacity:.45; }
-.ge-piece[data-locked=true] .piece-base { stroke:#ff9887; fill:#62353c; }
+.ge-glyph[data-locked=true] .piece-base { stroke:#ff9887; fill:#62353c; }
+.ghost-echoes,.ghost-glyph { color:#a5e4da; fill:#28545e; }
+.ghost-echo { opacity:.38; filter:blur(1.5px); transform:translateX(4px); animation:ghost-orbit 2.4s linear infinite; }
+.ghost-echo:last-child { transform:translateX(-4px); animation-delay:-1.2s; }
+.ghost-border { fill:none; }
+.ge-piece:focus-visible .ghost-glyph,.ge-glyph-selected .ghost-glyph,.ghost-piece[data-command-highlight=true] .ghost-glyph { color:#d5fff2; stroke-width:2.5; }
+@keyframes ghost-orbit {
+	from { transform:rotate(0deg) translateX(4px) rotate(0deg); }
+	to { transform:rotate(360deg) translateX(4px) rotate(-360deg); }
+}
 .enemy-lock-in { pointer-events:none; animation:enemy-lock-in .95s cubic-bezier(.2,.68,.32,1) both; }
 @keyframes enemy-lock-in {
 	from { transform:scale(5); opacity:0; }
@@ -251,6 +260,7 @@ body { margin: 0; }
 .command-hover { display:grid; }
 .command-hover button:disabled { pointer-events:none; }
 [data-command-highlight=true] { animation:command-pulse .85s ease-in-out infinite; }
+.ghost-piece[data-command-highlight=true] { animation:none; }
 [data-command-highlight=true] .piece-base,[data-command-highlight=true] .ge-orbit { stroke:#ffdf99; stroke-width:3; }
 @keyframes command-pulse { 50% { transform:scale(1.28); } }
 .flight-notice { padding:8px 12px; background:#faead8; color:#733e2a; }
@@ -263,5 +273,5 @@ body { margin: 0; }
 .ship-context-menu { position:absolute; z-index:3; inset:6px auto auto 6px; width:min(290px, 53%); min-width:0; max-height:calc(30cqw - 12px); overflow:auto; padding:6px; font-size:12px; }
 .ship-context-menu[data-map-side='right'] { right:6px; left:auto; }
 .ge-board .ship-context-menu button { min-height:28px; padding:3px 5px; }
-@media (prefers-reduced-motion:reduce) { .ge-piece,.ge-planet-body { transition:none; } .enemy-lock-in,.ge-board .failure-action,[data-command-highlight=true],.ge-chart-enter,.ge-chart-exit { animation:none; } .ge-chart-exit { display:none; } }
+@media (prefers-reduced-motion:reduce) { .ge-piece,.ge-planet-body { transition:none; } .ghost-echo,.enemy-lock-in,.ge-board .failure-action,[data-command-highlight=true],.ge-chart-enter,.ge-chart-exit { animation:none; } .ge-chart-exit { display:none; } }
 
