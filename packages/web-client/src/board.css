@@ -176,7 +176,7 @@ body { margin: 0; }
 .map-controls { grid-area:1 / 1; z-index:4; display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:start; gap:5px 8px; padding:10px var(--map-inset) 4px; pointer-events:none; }
 .map-controls .chart-caption { justify-self:start; }
 .map-controls > button { pointer-events:auto; }
-.map-controls :is(.wormhole-hud,.flight-notice) { grid-column:1 / -1; justify-self:center; max-width:min(680px, 100%); border-radius:5px; }
+.map-controls .flight-notice { grid-column:1 / -1; justify-self:center; max-width:min(680px, 100%); border-radius:5px; }
 .timeline-overlay { grid-area:2 / 1; z-index:4; justify-self:start; align-self:start; display:flex; flex-direction:column; width:var(--rail-width); max-height:100%; margin-inline:var(--map-inset); border-radius:6px; color:#edf6f3; }
 .mission-log {
 	grid-area:2 / 1;
@@ -249,10 +249,6 @@ body { margin: 0; }
   .time-number[data-rewind=true] { animation:rewind-detent 1.4s ease-in-out 3 alternate; }
   @keyframes rewind-detent { to { background:#a6d9c4; } }
 }
-.ge-piece[data-wormhole-ghost=true] .piece-base { stroke-dasharray:3 2; fill-opacity:.55; }
-.scout-dwell { fill:#d5f4e3; font:12px system-ui,sans-serif; }
-.scout-dwell circle { fill:#142832; stroke:#78cbad; }
-.scout-dwell circle[data-filled=true] { fill:#78cbad; }
 .time-rail:focus-within .time-number[data-active=true] { outline:1px dotted var(--focus); outline-offset:-2px; }
 .command-slot { display:flex; flex-wrap:wrap; align-items:center; gap:3px; padding:4px 0 4px 5px; }
 .ge-board .command-chip { height:25px; min-height:25px; width:31px; padding:0; background:#e6f4ed; color:#236b5e; border-color:#b4cfc1; cursor:grab; touch-action:none; }

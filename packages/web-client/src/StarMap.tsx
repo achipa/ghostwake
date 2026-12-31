@@ -1,16 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Asset, AssetClass, AssetIdentity, Disclosure, FactionView, KnownFrame, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
-import { HULL_BASELINES, chartAt, hullIdOf, hullStats, isHull, makeShipBlueprint, scannerId, scoutId, siteName } from '@ghostwake/sim-core/client';
-import { actionTickLabel, assetName, classNameOf, entityName, factName, mapLabel, orderAssetIds, sizeLabel } from './presentation';
+import { HULL_BASELINES, chartAt, hullIdOf, hullStats, isHull, makeShipBlueprint, siteName } from '@ghostwake/sim-core/client';
+import { assetName, classNameOf, entityName, factName, mapLabel, orderAssetIds, sizeLabel } from './presentation';
 import { pinned } from './Timeline';
-import { Crosshair, LockKeyhole, Navigation, Radar } from 'lucide-react';
+import { Crosshair, Navigation, Radar } from 'lucide-react';
 
 const positions: Readonly<Record<string, readonly [number, number]>> = {
   'earth': [89, 210], 'proxima-b': [305, 210], 'barnard-b': [545, 101], 'ross-128-b': [545, 319],
-};
-const wormholePositions: typeof positions = {
-  earth: [335, 110], 'proxima-b': [130, 110], 'barnard-b': [540, 110], 'ross-128-b': [335, 355],
 };
 
 function planet(site: SiteId): ReactNode {
@@ -85,9 +82,6 @@ interface MapProps {
   readonly engaged?: ReadonlySet<string>;
   readonly producing?: ReadonlySet<string>;
   readonly callout?: { site: string; label: string } | undefined;
-  readonly wormhole?: boolean;
-  readonly scoutDwell?: number;
-  readonly scannerLocked?: boolean;
 }
 
 type Point = { x: number; y: number };
@@ -95,7 +89,7 @@ const bounds = (start: Point, end: Point) => ({
   x:Math.min(start.x,end.x), y:Math.min(start.y,end.y), width:Math.abs(end.x-start.x), height:Math.abs(end.y-start.y),
 });
 
-export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onAssetHover, onAssetFocus, onSelectShips, onMove, editable, engaged, producing, callout, wormhole, scoutDwell = 0, scannerLocked }: MapProps) {
+export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onAssetHover, onAssetFocus, onSelectShips, onMove, editable, engaged, producing, callout }: MapProps) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ asset: Asset; x: number; y: number } | null>(null);
   const boxStart = useRef<{ id: number; origin: Point; x: number; y: number; additive: boolean } | null>(null);
@@ -122,7 +116,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     const timer = window.setTimeout(() => setLeaving(null),250);
     return () => window.clearTimeout(timer);
   }, [leaving]);
-  const point = (site: SiteId) => (wormhole ? wormholePositions : positions)[site] ?? [90 + (sites.indexOf(site) % 4) * 155, 100 + Math.floor(sites.indexOf(site) / 4) * 150] as const;
+  const point = (site: SiteId) => positions[site] ?? [90 + (sites.indexOf(site) % 4) * 155, 100 + Math.floor(sites.indexOf(site) / 4) * 150] as const;
   const polyline = (path: readonly { readonly site: SiteId }[]) => path.map(({ site }) => point(site).join(',')).join(' ');
   const isWake = (fact: Disclosure): fact is Extract<Disclosure, { kind: 'wake' | 'delivery' }> => fact.kind === 'wake' || fact.kind === 'delivery';
   const selected = ownAssets.filter(({id}) => selectedUnits.includes(id));
@@ -142,8 +136,8 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     if (fact.kind === 'delivery') {
       const { delivery } = fact;
       return [
-        ...(delivery.tick === tick ? [{ fact, site: delivery.endpoint, label: factName(fact, wormhole), shape: 'lock' as const }] : []),
-        ...delivery.samples.filter((sample) => sample.tick === tick).map((sample) => ({ fact, site: sample.site, label: `Sample at ${siteName(sample.site)}, ${(wormhole ? actionTickLabel : mapLabel)(sample.tick)}`, shape: 'lock' as const })),
+        ...(delivery.tick === tick ? [{ fact, site: delivery.endpoint, label: factName(fact), shape: 'lock' as const }] : []),
+        ...delivery.samples.filter((sample) => sample.tick === tick).map((sample) => ({ fact, site: sample.site, label: `Sample at ${siteName(sample.site)}, ${mapLabel(sample.tick)}`, shape: 'lock' as const })),
       ];
     }
     if (fact.tick !== tick) return [];
@@ -251,7 +245,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     {sites.map((site) => {
       const [x, y] = point(site);
       const ceiling = Object.hasOwn(scanCeilings, site) ? scanCeilings[site] : undefined;
-      const scanSize = wormhole || ceiling === undefined ? undefined : sizeLabel[ceiling];
+      const scanSize = ceiling === undefined ? undefined : sizeLabel[ceiling];
       const scanDescription = `The badge shows the smallest object size detectable at ${siteName(site)} on this map. Size ${scanSize} and larger can be detected.`;
       const echoes = view.echo?.yardSightings.filter((sighting) => sighting.asset.site === site) ?? [];
       const capture = view.echo?.capture?.site === site ? view.echo.capture : null;
@@ -273,13 +267,11 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     {ownAssets.filter((asset) => sites.includes(asset.site)).map((asset) => {
       const [x,y] = assetPosition(asset);
       const label = `${assetName(asset)} at ${siteName(asset.site)}`;
-      const deepScan = wormhole && asset.id === scoutId && asset.site !== 'earth' ? Math.min(scoutDwell, 3) : 0;
-      const inkedScanner = !!scannerLocked && asset.id === scannerId;
       const pressed = selectedUnits.includes(asset.id);
-      const locked = inkedScanner || pinned(asset.id,tick,view.facts);
+      const locked = pinned(asset.id,tick,view.facts);
       const stats = statTarget(asset,assetName(asset),x,y);
       return <g key={asset.id} className={`ge-piece ge-glyph${pressed ? ' ge-glyph-selected' : ''}`} style={{transform:`translate(${x}px, ${y}px)`}}
-        data-asset={asset.id} data-site={asset.site} data-locked={locked} data-wormhole-ghost={wormhole && asset.id === scoutId} role="button" aria-label={label} aria-pressed={pressed} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...stats}
+        data-asset={asset.id} data-site={asset.site} data-locked={locked} role="button" aria-label={label} aria-pressed={pressed} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...stats}
         onPointerEnter={(event) => { stats.onPointerEnter?.(); if (event.pointerType !== 'touch') onAssetHover?.(asset.id); }}
         onPointerLeave={() => { stats.onPointerLeave?.(); onAssetHover?.(null); }}
         onFocus={(event) => { stats.onFocus?.(); if (event.currentTarget.matches(':focus-visible')) onAssetFocus?.(asset.id); }}
@@ -299,16 +291,10 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
         <title>{label}</title>
         {!locked && <circle r="20" fill="transparent" stroke="none"/>}
         <g className={locked ? undefined : 'ghost-piece'} data-command-highlight={highlightAssets.includes(asset.id)}>
-          <MapAssetGlyph assetClass={asset.assetClass} locked={locked}
-            {...(inkedScanner && !animated.current.has(asset.id) ? { onLockInEnd: () => animated.current.add(asset.id) } : {})}/>
+          <MapAssetGlyph assetClass={asset.assetClass} locked={locked}/>
         </g>
         {engaged?.has(asset.id) && <Crosshair x={4} y={-16} width={13} height={13} className="piece-badge" aria-label="Engage mode"/>}
         {producing?.has(asset.id) && <Navigation x={5} y={-16} width={14} height={14} className="piece-badge" aria-label="Building a ship"/>}
-        {inkedScanner && <LockKeyhole x={6} y={-19} width={14} height={14} className="piece-badge" aria-label="Locked Scanner report"/>}
-        {deepScan > 0 && <g className="scout-dwell" transform="translate(0 -35)" pointerEvents="none">
-          <text textAnchor="middle" y="-6">Scan &amp; Retrieval: {deepScan}/3</text>
-          {[1, 2, 3].map((pip) => <circle key={pip} cx={(pip-2)*9} r="3" data-filled={pip <= deepScan}/>)}
-        </g>}
       </g>;
     })}
     {[...contacts.values()].map(({asset,site,seenAt},index,entries) => {

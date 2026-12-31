@@ -32,6 +32,7 @@ const scanSizes = [
 ] as const;
 
 function passiveScanTargets(asset: Asset, tick: number, { draft, preview, view }: SessionState) {
+  if (view.rules.scanSites && !view.rules.scanSites.includes(asset.site)) return new Map<number, number>();
   const hull = hullIdOf(asset.assetClass);
   const bonus = (hull && asset.developmentFactors ? makeShipBlueprint(hull, asset.developmentFactors).stats.scanEfficiencyBonus
     : view.rules.classes[asset.assetClass]?.scanEfficiencyBonus ?? hullStats(asset.assetClass)?.scanEfficiencyBonus) ?? 0;
@@ -146,7 +147,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const asset = selectedAssets.length === 1 ? selectedAssets[0] : undefined;
   const assetSize = asset && hullStats(asset.assetClass)?.size;
   const passive = view.rules.passiveScanning !== false;
-  const scanTargets = !mission1 && passive && mapEditable && asset && !building(asset) ? passiveScanTargets(asset,tick,state) : null;
+  const scanTargets = passive && mapEditable && asset && !building(asset) ? passiveScanTargets(asset,tick,state) : null;
   const scanChoices = new Map<number, (typeof scanSizes)[number]>();
   if (scanTargets) for (const option of scanSizes) {
     const target = Math.min(...Array.from(scanTargets, ([minimum, step]) => minimum <= option.size ? step : Infinity));
@@ -172,6 +173,8 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   const dispatch = debrief ?? (stage === 2 && attempt > 1 ? firstContactRetryBrief : missionBriefs[stage]);
   const end = mission1 ? wormholeDeadline + 1 : terminal || failed ? playbackView.outcome.tick+1 : play ? Math.max(play.plannedEnd,position) : view.rules.openEnded ? plannedEnd : Math.min(view.rules.lastTick+1,plannedEnd);
   const diagnostic = play ? undefined : mission1?.diagnostic;
+  const scoutAway = mission1 && known.ownAssets.some(({id,site}) => id === scoutId && site !== 'earth');
+  const retrievalProgress = scoutAway ? Math.min(projected?.scanDwell[scoutId] ?? 0, 3) : 0;
   const guideRewind = !!diagnostic && ['VOLATILE_SCAN_BREACH', 'LATE_RECALL', 'SEQUENTIAL_TIMEOUT', 'PARTIAL_REWIND_TIMEOUT', 'NO_CRYSTALS'].includes(diagnostic.code);
   const requestRetry = () => setConfirm('retry');
   const delivered = new Set(facts.flatMap((fact) => fact.kind === 'delivery' && fact.delivery.carrier.id === 'recon'
@@ -318,14 +321,8 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       {onResetCampaign && <button aria-label="Reset campaign" title="Reset campaign" onClick={() => setConfirm('campaign')}><History size={16}/></button>}</div></header>
     <div className="operations" inert={!!tourStep}><section className="flight-board" aria-label="Flight desk">
       <div className="map-controls">
-        <div className="chart-caption"><span><Orbit size={15}/> System chart</span><span>{mission1 ? `Tick ${tick}` : tick === 0 ? '1 · Starting position' : `Map ${position}`}</span></div>
+        <div className="chart-caption"><span><Orbit size={15}/> System chart</span><span>{tick === 0 ? '1 · Starting position' : `Map ${position}`}</span></div>
         <button aria-expanded={missionOpen} aria-controls="mission-log" onClick={() => setMissionOpen(!missionOpen)}><Flag size={15}/>Mission &amp; log</button>
-      {mission1 && <div className="wormhole-hud"><strong>Wormhole Critical: Tick {tick} / {wormholeDeadline}</strong>
-        {visibleIntel && <p className="wormhole-intel"><LockKeyhole size={15}/> LOCKED INTEL: {visibleIntel}</p>}
-        {diagnostic && <p className="wormhole-diagnostic" role="alert" data-diagnostic={diagnostic.code}>
-          <strong>{['VOLATILE_SCAN_BREACH', 'RESET_TRAP'].includes(diagnostic.code) ? 'Volatile Resonance Breach' : 'Mission failed'}: </strong>{diagnostic.message}
-        </p>}
-      </div>}
       {note && <p className="flight-notice" role="alert">{note}</p>}
       </div>
       <div className="timeline-overlay">
@@ -344,7 +341,6 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
         <span><LockKeyhole size={14} color="#ff937e"/>Locked history</span>
       </div>
       <div className="map-wrap"><StarMap view={{...playbackView,facts}} tick={tick} ownAssets={known.ownAssets} scanCeilings={known.scanCeilings} draft={draft} selectedSite={site} selectedUnits={selection} selectedFact={selectedFact}
-        wormhole={!!mission1} scoutDwell={projected?.scanDwell[scoutId] ?? 0} scannerLocked={!!visibleIntel}
         highlightedOrder={highlight} editable={mapEditable} engaged={modes} producing={producing} onSite={selectSite} onFact={inspect} onAssetHover={setMapHover} onAssetFocus={setMapFocus}
         onAsset={(next,add) => {
           const ships = selectedAssets.filter(isHull).map(({id}) => id);
@@ -369,9 +365,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
             return <button key={name} aria-labelledby={`mode-${floor}`} aria-describedby={`effect-${floor}`} disabled={!required} onClick={() => place(asset,{kind:'Scan'},rounds)}>
               <strong id={`mode-${floor}`}>{name}</strong><small>{rounds} {rounds === 1 ? 'round' : 'rounds'}</small><span id={`effect-${floor}`}>{description}</span></button>;
           })}</div>}
-          <small>Next transition: {mission1 ? tick : position} → {mission1 ? tick + 1 : position + 1}</small>
-          {mission1 && asset.id === scoutId && <small title={scoutUplinkNotice}>{scoutUplinkNotice}. Stay three consecutive ticks at an exoplanet to scan and retrieve samples automatically.</small>}
-          {mission1 && asset.id !== scoutId && <small>Stay one tick at an exoplanet for a passive sweep, then return to Earth to transmit. The Ansible Hub only receives locally.</small>}
+          <small>Next map: {position} → {position + 1}</small>
           {uploads.map(({value,issue}) => value.kind === 'Transmit' && <button key={value.receiverId} disabled={!!issue} title={issue?.message} onClick={() => place(asset,value)}><Radio size={15}/>Transmit to {entityName(value.receiverId)}</button>)}
           {canEngage && canRaid && <button title="Targets detected hostile ships first, then a shipyard located by sensors or uploaded intel." onClick={() => place(asset,{kind:'Raid'})}><Crosshair size={15}/>Raid system</button>}
           {scanTargets && <div className="scan-modes" role="group" aria-label="Passive scan shortcuts">
@@ -401,12 +395,20 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
       </section>}
       </div>
     <aside id="mission-log" className="mission-log" aria-label="Mission and log" hidden={!missionOpen}><section className="briefing" data-debrief={failed} aria-label={debrief ? 'Mission debrief' : 'Mission briefing'}><p className="ge-kicker">{debrief ? 'Mission debrief' : 'Mission briefing'}</p><h2><Flag size={18}/>{dispatch.title}</h2>
+      {mission1 && <section className="wormhole-hud" aria-label="Mission progress"><strong>Wormhole Critical: Tick {tick} / {wormholeDeadline}</strong>
+        {retrievalProgress > 0 && <p>Scan &amp; Retrieval: {retrievalProgress}/3</p>}
+        {visibleIntel && <p className="wormhole-intel"><LockKeyhole size={15}/> LOCKED INTEL: {visibleIntel}</p>}
+        {diagnostic && <p className="wormhole-diagnostic" role="alert" data-diagnostic={diagnostic.code}>
+          <strong>{['VOLATILE_SCAN_BREACH', 'RESET_TRAP'].includes(diagnostic.code) ? 'Volatile Resonance Breach' : 'Mission failed'}: </strong>{diagnostic.message}
+        </p>}
+      </section>}
       <p>{dispatch.report}</p>
       {debrief?.discovery && <p>{debrief.discovery}</p>}
       {debrief?.quote && <blockquote className="mission-transmission">{debrief.quote}</blockquote>}
       {mission1 ? <ul className="objectives">
         <li>{visibleIntel ? <LockKeyhole size={17}/> : <Radio size={17}/>}<span>Scanner-1: sweep, return to Earth, and transmit</span><small>{visibleIntel ? 'Locked' : 'Pending'}</small></li>
         <li>{complete ? <Check size={17}/> : <Radar size={17}/>}<span>Scout-1: scan, retrieve, and return to Earth</span><small>{complete ? 'Delivered' : 'Pending'}</small></li>
+        <li><Radio size={17}/><span>{scoutUplinkNotice}. The Ansible Hub only receives locally.</span></li>
       </ul> : <ul className="objectives"><li><Shield size={17}/><span>Control of Earth</span>{lostHome ? <button className="failure-action" onClick={requestRetry}>Lost</button> : <strong>Held</strong>}</li>
         <li>{surveyed ? <Check size={17}/> : <Radar size={17}/>}<span>Survey: {surveySites.map(siteName).join(' or ')}</span><small>{surveyed ? 'Received' : surveySites.some((next) => plannedScans.has(next)) ? 'Planned' : 'Pending'}</small></li>
         <li>{surveyed ? <Check size={17}/> : <Home size={17}/>}<span>Upload the branch survey</span><small>{surveyed ? 'Delivered' : homeUploadPlanned ? 'Planned' : 'Pending'}</small></li></ul>}
