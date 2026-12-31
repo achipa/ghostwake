@@ -46,6 +46,38 @@ test('mission and log overlay toggles without resizing the map or hiding the tim
   await expect(evidence(page)).toBeVisible();
 });
 
+test('the translucent timeline sits above the map and the bottom legend opens base class tables', async ({page}) => {
+  await start(page);
+  const timeline = page.getByRole('region',{name:'Timeline'});
+  const chart = page.getByRole('group',{name:'Star map'});
+  const ships = button(page,'Ships');
+  const buildings = button(page,'Buildings');
+  expect((await timeline.boundingBox())!.y).toBeLessThan((await chart.boundingBox())!.y);
+  expect((await ships.boundingBox())!.y).toBeGreaterThan((await chart.boundingBox())!.y);
+  await expect(timeline).toHaveCSS('background-color','rgba(23, 46, 60, 0.4)');
+
+  await ships.click();
+  const shipDialog = page.getByRole('dialog',{name:'Ship classes'});
+  await expect(shipDialog.getByRole('table')).toBeVisible();
+  await expect(shipDialog.getByRole('rowheader')).toHaveText([
+    'Interceptor','Scout','Destroyer','Scanner','Cruiser','Tender','Dreadnought','Carrier',
+  ]);
+  await expect(shipDialog.getByRole('row').filter({has: page.getByRole('rowheader',{name:'Dreadnought'})}).getByRole('cell'))
+    .toHaveText(['XL','Combat','4','15','4','18','10','28','4','2','1','3','0','Heavy siege hull; cracks On-World bastions']);
+  await expect(shipDialog).not.toContainText('Mk ');
+  await page.keyboard.press('Escape');
+  await expect(shipDialog).toBeHidden();
+  await expect(ships).toBeFocused();
+
+  await buildings.click();
+  const buildingDialog = page.getByRole('dialog',{name:'Building classes'});
+  await expect(buildingDialog.getByRole('rowheader')).toHaveText(['Extractor','Habitat','Shipyard','Lab','Ansible Hub','Bastion']);
+  await expect(buildingDialog.getByRole('cell',{name:'Adds one tick to hull construction.'})).toBeVisible();
+  await buildingDialog.getByRole('button',{name:'Close'}).click();
+  await expect(buildingDialog).toBeHidden();
+  await expect(buildings).toBeFocused();
+});
+
 test('Ctrl-click queues simultaneous jumps for both ships', async ({page}) => {
   await start(page);
   await piece(page,'recon').click();

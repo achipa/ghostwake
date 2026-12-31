@@ -4,6 +4,7 @@ import type { Action, Asset, Disclosure, DraftEdit, Order, SessionPort, SessionS
 import { chartAt, hullIdOf, hullStats, isAnsible, isHull, isPlayerBuildClass, makeShipBlueprint, scanReading, scanThresholds, scannerId, scoutId, scoutUplinkNotice, siteName, wormholeDeadline } from '@ghostwake/sim-core/client';
 import { StarMap } from './StarMap';
 import { Timeline } from './Timeline';
+import { ClassReference, type ClassReferenceKind } from './ClassReference';
 import { firstContactRetryBrief, missionBriefs, missionDebrief } from './debrief';
 import { actionTickLabel, assetName, buildName, classNameOf, entityName, factDescription, factExplanation, factName, factTick, mapLabel, sizeLabel, slotKey, slotOf } from './presentation';
 import './board.css';
@@ -93,6 +94,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
   }, [tourStep]);
   const [play, setPlay] = useState<Playback | null>(null);
   const [missionOpen, setMissionOpen] = useState(true);
+  const [reference, setReference] = useState<ClassReferenceKind | null>(null);
   const [runLocks, setRunLocks] = useState<ReadonlySet<string>>(new Set());
   const [confirm, setConfirm] = useState<'resolve' | 'retry' | 'campaign' | null>(null);
   const [selection, setSelection] = useState<readonly string[]>([]);
@@ -331,7 +333,11 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
           return edit([...orders.map((order) => ({kind:'remove' as const,slot:slotOf(order)})),...replacements.map((order) => ({kind:'upsert' as const,order}))]);
         }}/>
       {note && <p className="flight-notice" role="alert">{note}</p>}
-      <div className="ge-legend"><span><Navigation size={14}/>Ship</span><span><Factory size={14}/>Structure</span><span><LockKeyhole size={14} color="#ff937e"/>Locked history</span></div>
+      </div>
+      <div className="ge-legend" aria-label="Map legend">
+        <button aria-haspopup="dialog" onClick={() => setReference('ship')}><Navigation size={14}/>Ships</button>
+        <button aria-haspopup="dialog" onClick={() => setReference('building')}><Factory size={14}/>Buildings</button>
+        <span><LockKeyhole size={14} color="#ff937e"/>Locked history</span>
       </div>
       <div className="map-wrap"><StarMap view={{...playbackView,facts}} tick={tick} ownAssets={known.ownAssets} scanCeilings={known.scanCeilings} draft={draft} selectedSite={site} selectedUnits={selection} selectedFact={selectedFact}
         wormhole={!!mission1} scoutDwell={projected?.scanDwell[scoutId] ?? 0} scannerLocked={!!visibleIntel}
@@ -435,6 +441,7 @@ function Board({ session, state, stage = 2, onNextMission, onResetCampaign, onCh
         <button disabled={tour === 0} onClick={() => setTour(tour - 1)}>Back</button>
         <button ref={tourNext} className="ge-primary" onClick={() => setTour(tour + 1 < walkthrough.length ? tour + 1 : null)}>{tour + 1 < walkthrough.length ? 'Next' : 'Start mission'}</button></div>
     </section>}
+    {reference && <ClassReference kind={reference} onClose={() => setReference(null)}/>}
     {confirm && <dialog ref={dialog} className="resolve-dialog" aria-labelledby="flight-dialog-title" onCancel={() => setConfirm(null)}><p className="ge-kicker">Flight plan</p>
       <h2 id="flight-dialog-title">{confirm === 'campaign' ? 'Reset the campaign?' : confirm === 'retry' ? 'Retry this mission?' : 'Resolve this timeline?'}</h2>
       {confirm === 'retry' && failed && debrief && <><p>{debrief.discovery ?? debrief.report}</p><p>{debrief.next}</p></>}
