@@ -112,7 +112,7 @@ export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canN
     return () => window.removeEventListener('keydown', shortcuts);
   }, [control, readOnly]);
   return <section className="time-deck" aria-label="Timeline">
-    <div className="time-head"><h2>Timeline</h2>
+    <div className="time-head">
       <div className="transport"><button ref={previousButton} aria-label="Previous map" title="Previous map" disabled={readOnly || tick <= 1} onClick={() => onScrub(tick - 1)}><ArrowUp size={16}/></button>
       <button ref={nextButton} aria-label="Next map" title="Next map" disabled={readOnly || !canNext} onClick={() => onScrub(tick + 1)}><ArrowDown size={16}/></button>
       <button ref={controlButton} className={`ge-primary${control === 'Retry' ? ' failure-action' : ''}`} disabled={!canResolve} onClick={onControl}>{control === 'Retry' ? <RotateCcw size={15}/> : control === 'Pause' ? <Pause size={15}/> : <Play size={15}/>} {control === 'Resolve' ? <strong>Resolve</strong> : control}</button></div></div>

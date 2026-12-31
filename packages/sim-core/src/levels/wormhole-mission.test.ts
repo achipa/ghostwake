@@ -103,10 +103,21 @@ describe('Dawn of Wormhole Travel', () => {
   it('coaches a sequential launch and a partial rewind separately', () => {
     const session = start();
     diagnostic(session, scanner, 'SEQUENTIAL_TIMEOUT');
-    expect(session.getState().mission1?.volatileSystem).toBe('proxima-b');
+    expect(session.getState().mission1).toMatchObject({ volatileSystem: 'ross-128-b', safeSystem: 'barnard-b' });
     diagnostic(session, [...scanner, launch('barnard-b',2)], 'PARTIAL_REWIND_TIMEOUT');
     diagnostic(session, [...scanner, launch('barnard-b',3)], 'PARTIAL_REWIND_TIMEOUT');
     diagnostic(session, [...scanner, launch('barnard-b')], 'MISSING_RETURN_TRIP');
+  });
+
+  it('uses the default resonance when the Scout arrives but has not scanned by the report', () => {
+    expect(resolve(start(), [...scanner, launch('barnard-b',4)]).mission1)
+      .toMatchObject({ volatileSystem: 'ross-128-b', safeSystem: 'barnard-b' });
+  });
+
+  it('uses Barnard b as the default resonance when the Scanner surveyed Ross 128 b', () => {
+    const scannerAtRoss: Draft = [move(scannerId, 1, 'ross-128-b'), ...scanner.slice(1)];
+    expect(resolve(start(), scannerAtRoss).mission1)
+      .toMatchObject({ volatileSystem: 'barnard-b', safeSystem: 'proxima-b' });
   });
 
   it('fails blind at scan completion or the cutoff and does not pin a report sent after the breach', () => {

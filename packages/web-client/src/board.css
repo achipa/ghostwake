@@ -174,10 +174,11 @@ body { margin: 0; }
 	background:#142832 radial-gradient(circle at 1px 1px, #42606a 1px, transparent 1px) 0 0 / 26px 26px;
 }
 .map-controls { grid-area:1 / 1; z-index:4; display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:start; gap:5px 8px; padding:10px var(--map-inset) 4px; pointer-events:none; }
-.map-controls .chart-caption { justify-self:start; }
+.map-controls > button:first-child { justify-self:start; }
 .map-controls > button { pointer-events:auto; }
 .map-controls .flight-notice { grid-column:1 / -1; justify-self:center; max-width:min(680px, 100%); border-radius:5px; }
-.timeline-overlay { grid-area:2 / 1; z-index:4; justify-self:start; align-self:start; display:flex; flex-direction:column; width:var(--rail-width); max-height:100%; margin-inline:var(--map-inset); border-radius:6px; color:#edf6f3; }
+.timeline-overlay { grid-area:2 / 1; z-index:4; justify-self:start; align-self:start; flex-direction:column; width:var(--rail-width); max-height:100%; margin-inline:var(--map-inset); border-radius:6px; color:#edf6f3; }
+.timeline-overlay:not([hidden]) { display:flex; }
 .mission-log {
 	grid-area:2 / 1;
 	z-index:2;
@@ -199,13 +200,22 @@ body { margin: 0; }
 .finalized-events { display:grid; gap:4px; }
 .finalized-events button { width:100%; justify-content:flex-start; }
 .ge-board[data-tour='chart'] .map-wrap,
+.ge-board[data-tour='anatomy'] .map-wrap,
 .ge-board[data-tour='timeline'] .timeline-overlay,
 .ge-board[data-tour='mission'] .mission-log { z-index:20; outline:2px solid #76e6bc; box-shadow:0 0 0 150vmax #08181bba; }
-.ge-board[data-tour='chart'] .map-wrap { background-color:#142832; }
+.ge-board:is([data-tour='chart'], [data-tour='anatomy']) .map-wrap { background-color:#142832; }
+.ge-board:is([data-tour='chart'], [data-tour='anatomy']) .map-wrap .ge-map { padding:0 var(--map-inset) min(200px, 30dvh); }
+.ge-map-anatomy > rect { fill:none; stroke:#76e6bc; stroke-width:1.5; stroke-dasharray:4 4; }
+.ge-map-tutorial polyline { fill:none; stroke:#a5e4da; stroke-width:1; }
+.ge-map-tutorial circle { fill:#a5e4da; }
+.ge-map-tutorial text { fill:#edf6f3; font-size:16px; font-weight:650; paint-order:stroke; stroke:#142832; stroke-width:3px; }
+.ge-map-overview text { font-size:22px; }
 .ge-board[data-tour='timeline'] .transport .ge-primary { outline:2px solid #279577; outline-offset:2px; }
 .ge-walkthrough { position:fixed; z-index:21; inset:auto 12px max(12px, env(safe-area-inset-bottom)); width:min(390px, calc(100% - 24px)); margin-inline:auto; padding:14px; border:1px solid #467e71; border-radius:6px; background:#f5f8f6; box-shadow:0 8px 28px #08181b55; }
 .ge-walkthrough h2 { margin-block:4px; }
 .ge-walkthrough #tour-copy { font-size:14px; }
+.ge-board:is([data-tour='chart'], [data-tour='anatomy']) .ge-walkthrough { width:min(580px, calc(100% - 24px)); }
+.ge-board:is([data-tour='chart'], [data-tour='anatomy']) #tour-copy > span { display:block; line-height:1.35; }
 .ge-tour-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; margin-top:10px; }
 .briefing { border-top:3px solid #467e71; padding:12px 2px; }
 .briefing[data-debrief=true] { border-color:#b65d56; }
@@ -222,10 +232,8 @@ body { margin: 0; }
 @keyframes failure-pulse { 50% { background:#ffc0b8; border-color:#a63530; } }
 .field-tip { border-left:2px solid #b38845; padding:5px 10px; color:#69512e; }
 .time-deck { display:flex; flex-direction:column; min-height:0; padding:7px; background:#172e3c66; border:1px solid #52727c; border-radius:6px; }
-.time-head,.transport,.chart-caption,.chart-caption span,.mode-switch,.chip-inspect { display:flex; align-items:center; gap:8px; }
+.time-head,.transport,.mode-switch,.chip-inspect { display:flex; align-items:center; gap:8px; }
 .time-head { flex-direction:column; align-items:stretch; flex-shrink:0; gap:5px; }
-.chart-caption { justify-content:space-between; }
-.time-head h2 { font-size:15px; margin:0; }
 .transport { flex-wrap:wrap; gap:4px; }
 .ge-board .transport button { min-width:29px; min-height:30px; padding:4px 5px; }
 .ge-board .transport .ge-primary { flex:1; }
@@ -242,11 +250,7 @@ body { margin: 0; }
 .wormhole-intel { background:#173139; color:#fff1b1; font-weight:700; }
 .wormhole-intel svg { vertical-align:middle; }
 .wormhole-diagnostic { background:#fff1dc; color:#733622; border-left:3px solid #a75235; }
-.time-number[data-rewind=true] { color:#145849; background:#d1ede0; font-weight:bold; box-shadow:inset 0 0 0 2px #328575; }
-@media (prefers-reduced-motion:no-preference) {
-  .time-number[data-rewind=true] { animation:rewind-detent 1.4s ease-in-out 3 alternate; }
-  @keyframes rewind-detent { to { background:#a6d9c4; } }
-}
+.time-number[data-rewind=true] { outline:1px dashed #76e6bc; outline-offset:-2px; }
 .time-rail:focus-within .time-number[data-active=true] { outline:1px dotted var(--focus); outline-offset:-2px; }
 .command-slot { display:flex; flex-wrap:wrap; align-items:center; gap:3px; padding:4px 0 4px 5px; }
 .ge-board .command-chip { height:25px; min-height:25px; width:31px; padding:0; background:#e6f4ed; color:#236b5e; border-color:#b4cfc1; cursor:grab; touch-action:none; }
@@ -265,7 +269,6 @@ body { margin: 0; }
 .chip-inspect strong { width:100%; overflow-wrap:anywhere; }
 .ge-board .chip-inspect button { min-height:30px; padding:4px 5px; }
 .chip-inspect input { width:48px; padding:4px; color:var(--ink); border:1px solid var(--edge); border-radius:3px; font:inherit; }
-.chart-caption { background:#213b45; color:#deeee9; padding:7px 12px; border-radius:5px; font:12px Consolas,monospace; }
 .map-wrap { grid-area:1 / 1 / 4; position:relative; display:grid; grid-template-rows:subgrid; min-height:0; }
 .map-wrap .ge-map { grid-area:2 / 1; height:100%; min-height:0; padding-inline-start:calc(var(--rail-width) + var(--map-inset)); background:transparent; user-select:none; }
 .ge-fleet-box { fill:#76d8c52b; stroke:#76d8c5; }
@@ -349,13 +352,11 @@ body { margin: 0; }
 	.ge-header { padding:8px 12px; }
 	.ge-command { justify-content:flex-start; }
 	.ge-command .ge-attempt { display:none; }
-	.chart-caption { gap:5px; padding:6px; }
-	.chart-caption span { gap:4px; }
 	.time-deck { padding:8px; }
 	.time-head small { display:none; }
 }
 .ship-context-menu { padding:6px; font-size:12px; }
-.ship-context-menu[data-map-side='right'] { justify-self:end; }
+.piece-menu.anchored-ship-menu { position:absolute; grid-area:auto; margin:0; }
 .ge-board .ship-context-menu button { min-height:28px; padding:3px 5px; }
 @media (prefers-reduced-motion:reduce) { .ge-piece,.ge-planet-body { transition:none; } .ghost-echo,.enemy-lock-in,.ge-board .failure-action,[data-command-highlight=true],.ge-chart-enter,.ge-chart-exit { animation:none; } .ge-chart-exit { display:none; } }
 
