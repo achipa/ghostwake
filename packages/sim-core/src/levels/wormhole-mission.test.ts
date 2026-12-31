@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import type { Mission1DiagnosticCode, SessionPort } from '../client.js';
+import type { Draft } from '../model.js';
+import { createSession } from '../session/index.js';
+import { dawnOfWormholeTravel, scannerId, scoutId } from './wormhole-mission.js';
+
+const start = () => createSession({ level: dawnOfWormholeTravel(), initialSeed: 0, seedForReset: () => 1 });
+// Order ticks identify the arrival frame (one more than the displayed action tick).
+const move = (unitId: string, tick: number, site: string) => ({ kind: 'Move' as const, unitId, tick, site });
+const launch = (site: string, tick = 1) => move(scoutId, tick, site);
+const recall = (tick = 5) => move(scoutId, tick, 'earth');
+const scanner: Draft = [
+  move(scannerId, 1, 'proxima-b'), move(scannerId, 3, 'earth'), { kind: 'Transmit', unitId: scannerId, tick: 4, receiverId: 'earth-hub' },
+];
+function resolve(session: SessionPort, draft: Draft) {
+  const planned = session.dispatch({ kind: 'plan', draft });
+  expect(planned.ok).toBe(true);
+  expect(planned.state.preview.issues).toEqual([]);
+  const result = session.dispatch({ kind: 'resolve' });
+  expect(result.ok).toBe(true);
+  return result.state;
+}
+const diagnostic = (session: SessionPort, draft: Draft, code: Mission1DiagnosticCode) =>
+  expect(resolve(session, draft).mission1?.diagnostic?.code).toBe(code);
+
+describe('Dawn of Wormhole Travel', () => {
+  it.each([
+    ['barnard-b','ross-128-b','BARNARD B','ROSS 128 B'],
+    ['proxima-b','barnard-b','PROXIMA B','BARNARD B'],
+    ['ross-128-b','barnard-b','ROSS 128 B','BARNARD B'],
+  ])('pins %s and lets only the Ghost reroute to %s', (volatile, safe, volatileName, safeName) => {
+    const session = start();
+    const first = resolve(session, [...scanner, launch(volatile)]);
+    expect(first.mission1).toMatchObject({
+      volatileSystem: volatile, safeSystem: safe, transmitTick: 3, diagnostic: { code: 'VOLATILE_SCAN_BREACH' },
+      lockedIntel: `DO NOT SCAN ${volatileName} \u2014 SAFE CRYSTALS AT ${safeName}`,
+    });
+    expect(first.tick).toBe(4);
+    expect(first.view.facts).toMatchObject([{ kind: 'delivery', delivery: {
+      carrier: { id: scannerId }, tick: 4, endpoint: 'earth', samples: [{ tick: 2, site: 'proxima-b' }],
+    } }]);
+    expect(first.preview.frames.slice(2, 5).map((frame) => frame.scanDwell[scoutId])).toEqual([1, 2, 3]);
+    const back = session.dispatch({ kind: 'scrub', tick: 0 }).state;
+    expect(back.mission1).toEqual(first.mission1);
+    expect(back.view.facts).toEqual(first.view.facts);
+    const victory = resolve(session, [...scanner, launch(safe), recall()]);
+    expect(victory.view.outcome).toEqual({ kind: 'survey-complete', tick: 5 });
+    expect(victory.view.facts).toEqual(first.view.facts);
+    expect(victory.mission1?.volatileSystem).toBe(volatile);
+    expect(victory.mission1?.diagnostic).toBeUndefined();
+  });
+
+  it('keeps only the report already seen when rewinding unfinished playback', () => {
+    const session = start();
+    const planned = session.dispatch({ kind: 'plan', draft: [...scanner, launch('barnard-b')] });
+    const projected = session.dispatch({ kind: 'resolve', previewOnly: true });
+    expect(projected.state.mission1?.diagnostic?.code).toBe('VOLATILE_SCAN_BREACH');
+    expect(session.getState()).toBe(planned.state);
+
+    const beforeReport = session.dispatch({ kind: 'resolve', keepFacts: [] });
+    expect(beforeReport.state.view.facts).toEqual([]);
+    expect(beforeReport.state.mission1?.volatileSystem).toBe('uncollapsed');
+
+    const afterReport = session.dispatch({ kind: 'resolve', keepFacts: projected.state.view.facts.map((fact) => fact.id) });
+    expect(afterReport.state.view.facts).toEqual(projected.state.view.facts);
+    expect(afterReport.state.mission1).toMatchObject({ volatileSystem: 'barnard-b', safeSystem: 'ross-128-b', transmitTick: 3 });
+    expect(afterReport.state.mission1?.diagnostic).toBeUndefined();
+    expect(afterReport.state.tick).toBe(planned.state.tick);
+  });
+
+  it('does not award crystals for scanning and returning from the Scanner’s neutral world', () => {
+    const session = start();
+    const scannerAtRoss: Draft = [move(scannerId, 1, 'ross-128-b'), ...scanner.slice(1)];
+    const first = resolve(session, [...scannerAtRoss, launch('barnard-b')]);
+    expect(first.mission1).toMatchObject({ volatileSystem: 'barnard-b', safeSystem: 'proxima-b' });
+    diagnostic(session, [...scannerAtRoss, launch('ross-128-b'), recall()], 'NO_CRYSTALS');
+    expect(session.getState().view.outcome.kind).not.toBe('survey-complete');
+    expect(resolve(session, [...scannerAtRoss, launch('proxima-b'), recall()]).view.outcome.kind).toBe('survey-complete');
+  });
+
+  it('clears the pin on Reset and remembers it across empty attempts', () => {
+    const session = start();
+    resolve(session, [...scanner, launch('barnard-b')]);
+    for (let count = 0; count < 2; count++) {
+      const reset = session.dispatch({ kind: 'reset' }).state;
+      expect(reset.mission1).toEqual({ volatileSystem: 'uncollapsed', hadLockedScannerInPriorAttempt: true });
+      expect(reset.view.facts).toEqual([]);
+      expect(reset.draft).toEqual([]);
+    }
+    diagnostic(session, [...scanner, launch('proxima-b')], 'RESET_TRAP');
+    expect(session.getState().mission1?.volatileSystem).toBe('proxima-b');
+  });
+
+  it('coaches an early recall but keeps the original pin and clears interrupted dwell', () => {
+    const session = start();
+    resolve(session, [...scanner, launch('barnard-b')]);
+    const state = resolve(session, [...scanner, launch('barnard-b'), recall(3), launch('ross-128-b',4)]);
+    expect(state.mission1?.diagnostic?.code).toBe('LATE_RECALL');
+    expect(state.preview.frames[3]?.scanDwell[scoutId]).toBeUndefined();
+    expect(state.preview.frames[5]?.scanDwell[scoutId]).toBe(1);
+  });
+
+  it('coaches a sequential launch and a partial rewind separately', () => {
+    const session = start();
+    diagnostic(session, scanner, 'SEQUENTIAL_TIMEOUT');
+    expect(session.getState().mission1?.volatileSystem).toBe('proxima-b');
+    diagnostic(session, [...scanner, launch('barnard-b',2)], 'PARTIAL_REWIND_TIMEOUT');
+    diagnostic(session, [...scanner, launch('barnard-b',3)], 'PARTIAL_REWIND_TIMEOUT');
+    diagnostic(session, [...scanner, launch('barnard-b')], 'MISSING_RETURN_TRIP');
+  });
+
+  it('fails blind at scan completion or the cutoff and does not pin a report sent after the breach', () => {
+    const session = start();
+    const lateReport: Draft = [...scanner.slice(0, 2), { kind: 'Transmit', unitId: scannerId, tick: 5, receiverId:'earth-hub' }];
+    const blind = resolve(session, [...lateReport, launch('barnard-b')]);
+    expect(blind.mission1).toMatchObject({ volatileSystem: 'uncollapsed', diagnostic: { code: 'UNSCANNED_BLIND_BREACH' } });
+    expect(blind.tick).toBe(4);
+    expect(blind.view.facts).toEqual([]);
+    diagnostic(session, [], 'UNSCANNED_BLIND_BREACH');
+    expect(session.getState().tick).toBe(5);
+  });
+
+  it('rejects locked Scanner edits, even in the implicit dwell slot, and keeps Scout off Ansible', () => {
+    const session = start();
+    const probe = session.dispatch({ kind: 'edit-draft', requireLegal: true, edits: [{ kind:'upsert',
+      order: { kind: 'Transmit', unitId: scoutId, tick: 2, receiverId: 'earth-hub' },
+    }] });
+    expect(probe.ok).toBe(false);
+    if (!probe.ok) expect(probe.issues[0]?.message).toContain('no Ansible uplink');
+    const pinned = resolve(session, [...scanner, launch('barnard-b')]);
+    for (const tick of [1, 2, 3, 4]) {
+      const result = session.dispatch({ kind: 'edit-draft', edits: [{ kind:'upsert', order: { kind:'Scan', unitId: scannerId, tick } }] });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.issues[0]).toMatchObject({
+        diagnosticCode: 'LOCKED_SCANNER_EDIT', message: expect.stringContaining('locked through Tick 3'),
+      });
+
+      expect(result.state).toBe(pinned);
+    }
+  });
+
+  it('rejects a Scanner upload from an exoplanet even after a successful sweep', () => {
+    const session = start();
+    const result = session.dispatch({ kind: 'plan', draft: [scanner[0]!,
+      { kind: 'Transmit', unitId: scannerId, tick: 3, receiverId: 'earth-hub' },
+    ] });
+    expect(result.state.preview.issues).toContainEqual(expect.objectContaining({ message: 'Transmit requires a friendly hub within range.' }));
+    expect(session.dispatch({ kind: 'resolve' }).ok).toBe(false);
+    expect(session.getState().view.facts).toEqual([]);
+  });
+
+  it('does not pin a preview-only resolve', () => {
+    const session = start();
+    session.dispatch({ kind: 'plan', draft: [...scanner, launch('barnard-b')] });
+    expect(session.dispatch({ kind: 'resolve', previewOnly: true }).state.mission1?.volatileSystem).toBe('barnard-b');
+    expect(session.getState().mission1?.volatileSystem).toBe('uncollapsed');
+    diagnostic(session, [...scanner, launch('proxima-b')], 'VOLATILE_SCAN_BREACH');
+    expect(session.getState().mission1?.volatileSystem).toBe('proxima-b');
+  });
+});

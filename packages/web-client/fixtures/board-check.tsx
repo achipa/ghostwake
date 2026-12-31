@@ -5,13 +5,13 @@ import { slotKey, slotOf } from '../src/presentation';
 import { shellState } from './redacted-shell';
 
 const recon = shellState.view.initial.ownAssets.find((asset) => asset.id === 'recon')!;
-const receiver = shellState.view.initial.ownAssets.find((asset) => asset.id === 'home-hub')!;
-const yard: Asset = { id: 'disclosed-yard', faction: 'ai', assetClass: 'Shipyard', site: 'Anvil' };
-const interceptor: Asset = { id: 'disclosed-interceptor', faction: 'ai', assetClass: 'Interceptor', site: 'Anvil' };
-const capture = { tick: 18, site: 'Home', attacker: { id: 'disclosed-attacker', faction: 'ai', assetClass: 'Dreadnought' } } as const;
-const upload: Disclosure = { kind: 'delivery', id: 'upload', delivery: { tick: 11, carrier: recon, endpoint: 'Home', receiver,
-  path: [{ site: 'Home', tick: 0 }, { site: 'Anvil', tick: 8 }, { site: 'Fork', tick: 9 }, { site: 'Home', tick: 10 }, { site: 'Home', tick: 11 }],
-  samples: [{ site: 'Anvil', tick: 8, minimumSignature: 3, detected: [yard,interceptor], observer: recon }],
+const receiver = shellState.view.initial.ownAssets.find((asset) => asset.id === 'earth-hub')!;
+const yard: Asset = { id: 'disclosed-yard', faction: 'ai', assetClass: 'Shipyard', site: 'barnard-b' };
+const interceptor: Asset = { id: 'disclosed-interceptor', faction: 'ai', assetClass: 'Interceptor', site: 'barnard-b' };
+const capture = { tick: 18, site: 'earth', attacker: { id: 'disclosed-attacker', faction: 'ai', assetClass: 'Dreadnought' } } as const;
+const upload: Disclosure = { kind: 'delivery', id: 'upload', delivery: { tick: 11, carrier: recon, endpoint: 'earth', receiver,
+  path: [{ site: 'earth', tick: 0 }, { site: 'barnard-b', tick: 8 }, { site: 'proxima-b', tick: 9 }, { site: 'earth', tick: 10 }, { site: 'earth', tick: 11 }],
+  samples: [{ site: 'barnard-b', tick: 8, minimumSignature: 3, detected: [yard,interceptor], observer: recon }],
 } };
 const blocked: PlanIssue = { code: 'locked-fact', tick: 8, slot: { kind: 'action', tick: 8, unitId: recon.id }, factId: upload.id, message: 'This edit would erase the delivered sample.' };
 const mode = new URLSearchParams(location.search).get('mode');
@@ -37,7 +37,7 @@ const session: SessionPort = {
         state = { ...state, draft: [...slots.values()] };
         break;
       }
-      case 'resolve': state = { ...state, tick: 18, view: { ...state.view, outcome: { kind: 'home-lost', tick: 18 }, facts: [{ ...capture, kind: 'capture', id: 'capture' }] } }; break;
+      case 'resolve': state = { ...state, tick: 18, view: { ...state.view, outcome: { kind: 'earth-lost', tick: 18 }, facts: [{ ...capture, kind: 'capture', id: 'capture' }] } }; break;
       case 'reset': state = { ...shellState, attempt: state.attempt + 1, view: { ...shellState.view, echo: { capture, yardSightings: mode === 'evidence' ? [{ tick: 8, asset: yard }] : [] } } }; break;
       case 'apply-template': return { ok: false, state, issues: [{ code: 'invalid-template', message: 'Template rejected by the component fixture.', tick: null, slot: null, factId: null }] };
       case 'plan': state = { ...state, draft: command.draft }; break;

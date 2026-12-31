@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import scenarioJson from '../../../../fixtures/hidden-strike/scenario.json';
 import replayJson from '../../../../fixtures/hidden-strike/replays.json';
 import type { Draft, ReplayDraft, ReplayFixtures, ScenarioFixture, StrikeSite } from '../model.js';
+import { siteName } from '../model.js';
 import type { SessionCommand, SessionPort } from '../client.js';
 import { createHiddenStrike, createSession, firstContact } from '../index.js';
 
@@ -19,16 +20,16 @@ const resolve = (session: SessionPort, draft: Draft, rewindBeforeStrike = false)
   run(session, {kind:'plan',draft});
   if (rewindBeforeStrike) {
     const preview = session.dispatch({kind:'resolve',previewOnly:true});
-    expect(preview.state.view.outcome).toEqual({kind:'home-lost',tick:scenario.lastTick});
+    expect(preview.state.view.outcome).toEqual({kind:'earth-lost',tick:scenario.lastTick});
     return run(session,{kind:'resolve',keepFacts:preview.state.view.facts
-      .filter((fact) => fact.kind === 'delivery' || (fact.kind === 'kill' && fact.site !== 'Home')).map(({id}) => id)});
+      .filter((fact) => fact.kind === 'delivery' || (fact.kind === 'kill' && fact.site !== 'earth')).map(({id}) => id)});
   }
   return run(session, {kind:'resolve'});
 };
 const sampleTuples = (session: SessionPort) => session.getState().view.facts.flatMap((fact) =>
   fact.kind === 'delivery' ? fact.delivery.samples.map((sample) => [sample.tick, sample.observer.id,
     sample.site, sample.minimumSignature, sample.detected.map(({id}) => id)]) : []);
-const expand = (draft: ReplayDraft, site: StrikeSite = 'Anvil') => level.expandReplayDraft(draft,site);
+const expand = (draft: ReplayDraft, site: StrikeSite = 'barnard-b') => level.expandReplayDraft(draft,site);
 const expectOutcome = (session: SessionPort, [kind,tick]: readonly [string,number]) =>
   expect(session.getState().view.outcome).toEqual({kind,tick});
 
@@ -37,24 +38,24 @@ describe('First Contact session', () => {
     const session = start(seed);
     const opening = resolve(session,expand(['opening','undefended']));
     expect(opening.view.facts).toContainEqual(expect.objectContaining({
-      kind:'kill',site:'Fork',killer:expect.objectContaining({assetClass:'Dreadnought'}),
-      victim:expect.objectContaining({id:'home-destroyer'}),
+      kind:'kill',site:'proxima-b',killer:expect.objectContaining({assetClass:'Dreadnought'}),
+      victim:expect.objectContaining({id:'earth-destroyer'}),
     }));
     expectOutcome(session,replays.expected.opening);
     const retry = run(session,{kind:'reset'});
-    expect(retry).toMatchObject({attempt:2,tick:0,draft:[],view:{facts:[],echo:{capture:{tick:scenario.lastTick,site:'Home'},yardSightings:[]}}});
-    const surveyed = resolve(session,expand([recon,'escort','hold-home'],reconSite),true);
+    expect(retry).toMatchObject({attempt:2,tick:0,draft:[],view:{facts:[],echo:{capture:{tick:scenario.lastTick,site:'earth'},yardSightings:[]}}});
+    const surveyed = resolve(session,expand([recon,'escort','hold-earth'],reconSite),true);
     expect(sampleTuples(session)).toEqual([[3,'recon',reconSite,3,['strike-yard']]]);
     expect(surveyed.view.facts.map(({kind}) => kind)).toEqual(['kill','delivery']);
     run(session,{kind:'scrub',tick:6});
-    const won = resolve(session,expand([recon,'escort','hold-home','raid'],reconSite));
+    const won = resolve(session,expand([recon,'escort','hold-earth','raid'],reconSite));
     expectOutcome(session,replays.expected.raid);
     expect(won.attempt).toBe(surveyed.attempt);
     expect(won.view.facts.slice(0,2)).toEqual(surveyed.view.facts);
     expect(won.view.facts.at(-1)).toMatchObject({kind:'kill',site:reconSite,victim:{id:'strike-yard'}});
   });
 
-  it.each(['Anvil','Loom'] as const)('publishes the same ambush and rejection at %s without yard intel', (site) => {
+  it.each(['barnard-b','ross-128-b'] as const)('publishes the same ambush and rejection at %s without yard intel', (site) => {
     const sessions = [start(0),start(1)];
     const ambushes = sessions.map((session) => resolve(session,expand(['unescorted'],site),true));
     expect(ambushes[0]).toEqual(ambushes[1]);
@@ -68,7 +69,7 @@ describe('First Contact session', () => {
       const beforeEdit = run(session,{kind:'scrub',tick:0});
       const result = session.dispatch({kind:'edit-draft',requireLegal:true,edits:expand(['escort'],site)
         .map((order) => ({kind:'upsert',order}))});
-      expect(result).toMatchObject({ok:false,issues:[{code:'locked-fact',message:`The Scanner's destruction at ${site} on tick 2 is locked.`}]});
+      expect(result).toMatchObject({ok:false,issues:[{code:'locked-fact',message:`The Scanner's destruction at ${siteName(site)} on tick 2 is locked.`}]});
       expect(session.getState()).toBe(beforeEdit);
       expect(run(session,{kind:'reset'}).preview.frames[0]?.ownAssets).toContainEqual(expect.objectContaining({id:'recon'}));
     }
@@ -100,7 +101,7 @@ describe('First Contact session', () => {
 
   it('rejects removing the upload or raiding before it without notifying listeners', () => {
     const session = start();
-    const surveyed = resolve(session,expand(['short-recon','escort','hold-home']),true);
+    const surveyed = resolve(session,expand(['short-recon','escort','hold-earth']),true);
     const listener = vi.fn();
     const unsubscribe = session.subscribe(listener);
     const removed = session.dispatch({kind:'edit-draft',edits:[{kind:'remove',slot:{kind:'action',tick:6,unitId:'recon'}}]});
@@ -116,30 +117,30 @@ describe('First Contact session', () => {
 
   it('leaves time to survey the other branch and raid after a first empty sample', () => {
     const session = start(1);
-    const first = expand(['short-recon','escort','hold-home'],'Anvil');
+    const first = expand(['short-recon','escort','hold-earth'],'barnard-b');
     const second: Draft = [
-      {kind:'Move',unitId:'home-destroyer',tick:6,site:'Fork'},
-      {kind:'Move',unitId:'home-destroyer',tick:7,site:'Loom'},
-      {kind:'Move',unitId:'recon',tick:7,site:'Fork'},
-      {kind:'Move',unitId:'recon',tick:8,site:'Loom'},
+      {kind:'Move',unitId:'earth-destroyer',tick:6,site:'proxima-b'},
+      {kind:'Move',unitId:'earth-destroyer',tick:7,site:'ross-128-b'},
+      {kind:'Move',unitId:'recon',tick:7,site:'proxima-b'},
+      {kind:'Move',unitId:'recon',tick:8,site:'ross-128-b'},
       {kind:'Scan',unitId:'recon',tick:9},
-      {kind:'Move',unitId:'recon',tick:10,site:'Fork'},
-      {kind:'Move',unitId:'recon',tick:11,site:'Home'},
-      {kind:'Transmit',unitId:'recon',tick:12,receiverId:'home-hub'},
+      {kind:'Move',unitId:'recon',tick:10,site:'proxima-b'},
+      {kind:'Move',unitId:'recon',tick:11,site:'earth'},
+      {kind:'Transmit',unitId:'recon',tick:12,receiverId:'earth-hub'},
     ];
     resolve(session,[...first,...second,
-      {kind:'Move',unitId:'home-destroyer',tick:9,site:'Fork'},
-      {kind:'Move',unitId:'home-destroyer',tick:10,site:'Home'},
+      {kind:'Move',unitId:'earth-destroyer',tick:9,site:'proxima-b'},
+      {kind:'Move',unitId:'earth-destroyer',tick:10,site:'earth'},
     ],true);
-    expect(sampleTuples(session).filter(([, ,site]) => site === 'Anvil' || site === 'Loom'))
-      .toEqual([[3,'recon','Anvil',3,[]],[9,'recon','Loom',3,['strike-yard']]]);
-    resolve(session,[...first,...second,{kind:'Raid',unitId:'home-destroyer',tick:12}]);
+    expect(sampleTuples(session).filter(([, ,site]) => site === 'barnard-b' || site === 'ross-128-b'))
+      .toEqual([[3,'recon','barnard-b',3,[]],[9,'recon','ross-128-b',3,['strike-yard']]]);
+    resolve(session,[...first,...second,{kind:'Raid',unitId:'earth-destroyer',tick:12}]);
     expectOutcome(session,['strike-stopped',12]);
   });
 
   it('copies caller orders, exposes frozen snapshots, and keeps scrubbing separate from planning', () => {
     const session = start();
-    const draft = [{kind:'Move',unitId:'recon',tick:2,site:'Fork'} as const];
+    const draft = [{kind:'Move',unitId:'recon',tick:2,site:'proxima-b'} as const];
     const planned = run(session,{kind:'plan',draft});
     draft.pop();
     expect(planned.draft).toHaveLength(1);

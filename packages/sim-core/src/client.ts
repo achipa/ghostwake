@@ -8,7 +8,9 @@ export type {
 } from './model.js';
 
 export type FactId = string;
-export { isAnsible, isHull, scanReading, scanThresholds } from './model.js';
+export { isAnsible, isHull, scanReading, scanThresholds, siteName } from './model.js';
+export type { Mission1DiagnosticCode, Mission1Status } from './levels/wormhole-mission.js';
+export { scannerId, scoutId, scoutUplinkNotice, wormholeDeadline } from './levels/wormhole-mission.js';
 export { BUILDING_TYPES, HULL_BASELINES, hullIdOf, hullStats, makeShipBlueprint, markMaterialSurcharge, passiveScanThresholds, validateLineage, yardBuildTicks } from './rules.js';
 export type TemplateId = string;
 export type PlayerBuildClass = 'Interceptor' | 'Scanner' | 'Destroyer' | 'AnsibleHub' | 'Habitat';
@@ -21,15 +23,14 @@ export interface PlanTemplate {
   readonly sites: readonly SiteId[];
 }
 export interface PlanningRules extends SensorRules {
-  readonly explorationHome?: SiteId;
+  readonly explorationEarth?: SiteId;
   readonly arrivalCombat?: boolean;
   readonly refuelNodes?: Readonly<Partial<Record<Faction, readonly SiteId[]>>>;
   readonly chartedSites?: Readonly<Record<SiteId, Tick>>;
-  readonly chartExpansion?: { readonly tick: Tick; readonly previousEdges: readonly Edge[] };
   readonly persistentStances?: boolean;
   readonly automaticEngage?: boolean;
   readonly openEnded?: boolean;
-  readonly reportHomeArrival?: boolean;
+  readonly reportEarthArrival?: boolean;
   readonly setupTick: 0;
   readonly lastTick: Tick;
   readonly sites: readonly SiteId[];
@@ -49,12 +50,11 @@ export type Disclosure =
   | ({ readonly kind: 'capture'; readonly id: FactId } & Capture);
 
 export function chartAt(rules: PlanningRules, facts: readonly Disclosure[], tick: Tick) {
-  if (!rules.explorationHome) return { sites: rules.sites, edges: rules.edges, explored: new Set(rules.sites) };
-  const explored = new Set([rules.explorationHome]);
+  if (!rules.explorationEarth) return { sites: rules.sites, edges: rules.edges, explored: new Set(rules.sites) };
+  const explored = new Set([rules.explorationEarth]);
   for (const [site, since] of Object.entries(rules.chartedSites ?? {})) if (since <= tick) explored.add(site);
   for (const fact of facts) if (fact.kind === 'chart' && fact.tick <= tick) explored.add(fact.visit.site);
-  const available = rules.chartExpansion && tick < rules.chartExpansion.tick ? rules.chartExpansion.previousEdges : rules.edges;
-  const edges = available.filter(([left, right]) => explored.has(left) || explored.has(right));
+  const edges = rules.edges.filter(([left, right]) => explored.has(left) || explored.has(right));
   const visible = new Set([...explored, ...edges.flat()]);
   return { sites: rules.sites.filter((site) => visible.has(site)), edges, explored };
 }
@@ -89,6 +89,7 @@ export interface PlanIssue {
   readonly tick: Tick | null;
   readonly slot: OrderSlot | null;
   readonly factId: FactId | null;
+  readonly diagnosticCode?: 'LOCKED_SCANNER_EDIT';
 }
 export interface OrderOption<Value> {
   readonly value: Value;
@@ -127,7 +128,7 @@ export type SessionCommand =
 export interface SessionState {
   readonly attempt: number;
   readonly tick: Tick;
-  readonly checkpoint?: Tick;
+  readonly mission1?: import('./levels/wormhole-mission.js').Mission1Status;
   readonly view: FactionView;
   readonly draft: Draft;
   readonly preview: KnownPreview;

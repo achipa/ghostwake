@@ -1,16 +1,16 @@
 {
   "audience": "authoritative-test-only",
-  "expansion": "Bind $site to the player-selected branch, never to the hidden site. Ticks are relative to the First Contact checkpoint.",
+  "expansion": "Bind $site to the player-selected branch, never to the hidden site. First Contact starts at tick 0.",
   "orders": {
     "opening": [],
-    "short-recon": [[1, "recon", "Move", "Fork"], [2, "recon", "Move", "$site"], [3, "recon", "Scan"], [4, "recon", "Move", "Fork"], [5, "recon", "Move", "Home"], [6, "recon", "Transmit", "home-hub"]],
-    "unescorted": [[1, "recon", "Move", "Fork"], [2, "recon", "Move", "$site"]],
-    "undefended": [[1, "home-destroyer", "Move", "Fork"]],
-    "escort": [[1, "home-destroyer", "Move", "Fork"], [2, "home-destroyer", "Move", "$site"]],
-    "hold-home": [[3, "home-destroyer", "Move", "Fork"], [4, "home-destroyer", "Move", "Home"]],
-    "raid": [[6, "home-destroyer", "Move", "Fork"], [7, "home-destroyer", "Move", "$site"], [8, "home-destroyer", "Raid"]],
-    "early-raid": [[3, "home-destroyer", "Scan"], [4, "home-destroyer", "Raid"]],
-    "build-one": [[1, "Destroyer", "defender", "home-yard"]]
+    "short-recon": [[1, "recon", "Move", "proxima-b"], [2, "recon", "Move", "$site"], [3, "recon", "Scan"], [4, "recon", "Move", "proxima-b"], [5, "recon", "Move", "earth"], [6, "recon", "Transmit", "earth-hub"]],
+    "unescorted": [[1, "recon", "Move", "proxima-b"], [2, "recon", "Move", "$site"]],
+    "undefended": [[1, "earth-destroyer", "Move", "proxima-b"]],
+    "escort": [[1, "earth-destroyer", "Move", "proxima-b"], [2, "earth-destroyer", "Move", "$site"]],
+    "hold-earth": [[3, "earth-destroyer", "Move", "proxima-b"], [4, "earth-destroyer", "Move", "earth"]],
+    "raid": [[6, "earth-destroyer", "Move", "proxima-b"], [7, "earth-destroyer", "Move", "$site"], [8, "earth-destroyer", "Raid"]],
+    "early-raid": [[3, "earth-destroyer", "Scan"], [4, "earth-destroyer", "Raid"]],
+    "build-one": [[1, "Destroyer", "defender", "earth-yard"]]
   },
   "eventTuples": {
     "sample": ["tick", "observerId", "site", "minimumSignature", "enemyIds"],
@@ -20,44 +20,44 @@
     "capture": ["tick", "attackerId", "class", "site"]
   },
   "expected": {
-    "opening": ["home-lost", 15],
+    "opening": ["earth-lost", 15],
     "hold": ["plan", 15],
     "raid": ["strike-stopped", 8],
     "ambushTick": 2,
     "launchTick": 13,
-    "upload": [6, "recon", "Home", "home-hub", [3]]
+    "upload": [6, "recon", "earth", "earth-hub", [3]]
   },
   "mainRuns": [
-    {"seed": 0, "variant": "anvil", "reconSite": "Anvil", "recon": "short-recon"},
-    {"seed": 1, "variant": "loom", "reconSite": "Loom", "recon": "short-recon"},
-    {"seed": 2, "variant": "anvil-early-transit", "reconSite": "Anvil", "recon": "short-recon"}
+    {"seed": 0, "variant": "barnard-b", "reconSite": "barnard-b", "recon": "short-recon"},
+    {"seed": 1, "variant": "ross-128-b", "reconSite": "ross-128-b", "recon": "short-recon"},
+    {"seed": 2, "variant": "barnard-b-early-transit", "reconSite": "barnard-b", "recon": "short-recon"}
   ],
   "mainSequence": [
     {"command": "Plan+Resolve", "draft": ["opening", "undefended"], "expect": ["opening"]},
     {"command": "Reset", "seed": "$seed", "expect": "Opening capture survives only as an echo."},
-    {"command": "Plan+Resolve", "draft": ["$recon", "escort", "hold-home"], "expect": ["upload", "hold"]},
-    {"command": "Plan+Resolve", "draft": ["$recon", "escort", "hold-home", "raid"], "expect": ["upload", "raid"]}
+    {"command": "Plan+Resolve", "draft": ["$recon", "escort", "hold-earth"], "expect": ["upload", "hold"]},
+    {"command": "Plan+Resolve", "draft": ["$recon", "escort", "hold-earth", "raid"], "expect": ["upload", "raid"]}
   ],
   "counterexamples": [
-    {"seed": 0, "reconSite": "Anvil", "from": "main hold", "draft": ["short-recon", "escort", "early-raid"], "expect": ["Reject alteration of the tick-6 upload."]},
+    {"seed": 0, "reconSite": "barnard-b", "from": "main hold", "draft": ["short-recon", "escort", "early-raid"], "expect": ["Reject alteration of the tick-6 upload."]},
     {"runs": "mainRuns", "from": "fresh", "draft": ["unescorted"], "expect": ["Scout destroyed on arrival; no shipyard evidence."]}
   ],
   "retryPair": {
-    "prior": {"seed": 0, "reconSite": "Anvil", "draft": ["short-recon", "escort"], "expect": ["upload", "opening"]},
-    "sequence": ["Deliver Anvil sighting and lose Home", "Reset", "Compare echoes, previews, and legal orders", "Resolve the same Anvil survey"],
+    "prior": {"seed": 0, "reconSite": "barnard-b", "draft": ["short-recon", "escort"], "expect": ["upload", "opening"]},
+    "sequence": ["Deliver Barnard b sighting and lose Earth", "Reset", "Compare echoes, previews, and legal orders", "Resolve the same Barnard b survey"],
     "beforeFreshIntel": {
-      "playerEcho": {"capture": [15, "strike", "Dreadnought", "Home"], "yardSightings": [[3, "strike-yard", "Shipyard", "Anvil"]]},
-      "yardEchoLabel": "Last cycle: yard sighted at Anvil, map 4",
+      "playerEcho": {"capture": [15, "strike", "Dreadnought", "earth"], "yardSightings": [[3, "strike-yard", "Shipyard", "barnard-b"]]},
+      "yardEchoLabel": "Last cycle: yard sighted at Barnard b, map 4",
       "locks": [], "draft": [], "candidateCount": 3,
       "compare": ["player echoes", "every preview frame", "available orders and issues"],
-      "neverExpose": ["starting variant", "current yard marker", "Loom clue", "variant pruning"]
+      "neverExpose": ["starting variant", "current yard marker", "Ross 128 b clue", "variant pruning"]
     },
-    "freshDraft": ["short-recon", "escort", "hold-home"],
-    "freshReconSite": "Anvil",
+    "freshDraft": ["short-recon", "escort", "hold-earth"],
+    "freshReconSite": "barnard-b",
     "cases": [
-      {"id": "same-site", "resetSeed": 0, "privateStartingSite": "Anvil", "expectedDeliveredSample": [3, "recon", "Anvil", 3, ["strike-yard"]], "privatePrunedBySample": ["loom"], "result": ["plan", 15]},
-      {"id": "changed-site", "resetSeed": 1, "privateStartingSite": "Loom", "expectedDeliveredSample": [3, "recon", "Anvil", 3, []], "privatePrunedBySample": ["anvil", "anvil-early-transit"], "result": ["plan", 15]}
+      {"id": "same-site", "resetSeed": 0, "privateStartingSite": "barnard-b", "expectedDeliveredSample": [3, "recon", "barnard-b", 3, ["strike-yard"]], "privatePrunedBySample": ["ross-128-b"], "result": ["plan", 15]},
+      {"id": "changed-site", "resetSeed": 1, "privateStartingSite": "ross-128-b", "expectedDeliveredSample": [3, "recon", "barnard-b", 3, []], "privatePrunedBySample": ["barnard-b", "barnard-b-early-transit"], "result": ["plan", 15]}
     ],
-    "freshCommon": {"privateUpload": [6, "recon", "Home", "home-hub", [3]], "aiWake": [6, "recon", "Home", "short-recon"], "publicKills": [[2, "home-destroyer", "anvil-picket", "Anvil"]], "extraPlayerEnemySightings": []}
+    "freshCommon": {"privateUpload": [6, "recon", "earth", "earth-hub", [3]], "aiWake": [6, "recon", "earth", "short-recon"], "publicKills": [[2, "earth-destroyer", "barnard-b-picket", "barnard-b"]], "extraPlayerEnemySightings": []}
   }
 }

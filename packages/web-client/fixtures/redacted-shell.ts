@@ -1,6 +1,6 @@
 import type { FactionView, PreviewFrame, SessionState, SiteId, Tick } from '@ghostwake/sim-core/client';
 
-const sites: readonly SiteId[] = ['Home', 'Fork', 'Anvil', 'Loom'];
+const sites: readonly SiteId[] = ['earth', 'proxima-b', 'barnard-b', 'ross-128-b'];
 
 export const shellView: FactionView = {
   faction: 'player',
@@ -8,7 +8,7 @@ export const shellView: FactionView = {
     setupTick: 0,
     lastTick: 14,
     sites,
-    edges: [['Home', 'Fork'], ['Fork', 'Anvil'], ['Fork', 'Loom']],
+    edges: [['earth', 'proxima-b'], ['proxima-b', 'barnard-b'], ['proxima-b', 'ross-128-b']],
     hubRangeHops: 0,
     passiveScanning: false,
     scanMinimumByDwell: {standard:[4,3,2,1],Scanner:[3,2,1]},
@@ -24,24 +24,24 @@ export const shellView: FactionView = {
     },
     economy: { initialMaterials: 10, incomeByTick: { 6: 3 }, workforcePerTick: 2 },
     jobs: {
-      Destroyer: { materials: 5, workforce: 2, duration: 2, yard: 'home-yard', startTicks: [1, 3, 6, 8] },
-      AnsibleHub: { materials: 3, workforce: 1, duration: 2, independent: true, sites: ['Anvil', 'Loom'], startTicks: [6, 8] },
+      Destroyer: { materials: 5, workforce: 2, duration: 2, yard: 'earth-yard', startTicks: [1, 3, 6, 8] },
+      AnsibleHub: { materials: 3, workforce: 1, duration: 2, independent: true, sites: ['barnard-b', 'ross-128-b'], startTicks: [6, 8] },
     },
     buildOutputIds: { Destroyer: ['defender', 'reserve'], Interceptor: [], Scanner: [], AnsibleHub: ['forward-hub'], Habitat: [] },
     templates: [
-      { id: 'short-recon', label: 'Short recon', requiresSite: true, sites: ['Anvil', 'Loom'] },
-      { id: 'hold-home', label: 'Escort and hold Home', requiresSite: true, sites: ['Anvil', 'Loom'] },
-      { id: 'raid', label: 'Escort, then raid', requiresSite: true, sites: ['Anvil', 'Loom'] },
+      { id: 'short-recon', label: 'Short recon', requiresSite: true, sites: ['barnard-b', 'ross-128-b'] },
+      { id: 'hold-earth', label: 'Escort and hold Earth', requiresSite: true, sites: ['barnard-b', 'ross-128-b'] },
+      { id: 'raid', label: 'Escort, then raid', requiresSite: true, sites: ['barnard-b', 'ross-128-b'] },
     ],
   },
   initial: {
     tick: 0,
-    scanCeilings: { Home: 1 },
+    scanCeilings: { 'earth': 1 },
     ownAssets: [
-      { id: 'home-hub', assetClass: 'AnsibleHub', faction: 'player', site: 'Home' },
-      { id: 'home-yard', assetClass: 'Shipyard', faction: 'player', site: 'Home' },
-      { id: 'recon', assetClass: 'Scanner', faction: 'player', site: 'Home' },
-      { id: 'home-destroyer', assetClass: 'Destroyer', faction: 'player', site: 'Home' },
+      { id: 'earth-hub', assetClass: 'AnsibleHub', faction: 'player', site: 'earth' },
+      { id: 'earth-yard', assetClass: 'Shipyard', faction: 'player', site: 'earth' },
+      { id: 'recon', assetClass: 'Scanner', faction: 'player', site: 'earth' },
+      { id: 'earth-destroyer', assetClass: 'Destroyer', faction: 'player', site: 'earth' },
     ],
     jobs: [],
     economy: { materials: 10, workforceUsed: 0, workforceTotal: 2 },
@@ -70,8 +70,8 @@ function openingFrame(tick: Tick): PreviewFrame {
       actions: [
         { value: { kind: 'Wait' }, issue: null },
         { value: { kind: 'Scan' }, issue: null },
-        { value: { kind: 'Move', site: 'Fork' }, issue: null },
-        { value: { kind: 'Transmit', receiverId: 'home-hub' }, issue: null },
+        { value: { kind: 'Move', site: 'proxima-b' }, issue: null },
+        { value: { kind: 'Transmit', receiverId: 'earth-hub' }, issue: null },
       ],
       stances: [
         { value: 'Passive', issue: null },
@@ -81,7 +81,7 @@ function openingFrame(tick: Tick): PreviewFrame {
     builds: [
       ...(destroyer?.startTicks.includes(tick) ? rules.buildOutputIds.Destroyer.map((outputId) => ({
         value: { kind: 'Build' as const, tick, assetClass: 'Destroyer' as const, outputId,
-          source: { kind: 'yard' as const, yardId: 'home-yard' } },
+          source: { kind: 'yard' as const, yardId: 'earth-yard' } },
         issue: null,
       })) : []),
       ...(rules.jobs.AnsibleHub?.startTicks.includes(tick) ? rules.jobs.AnsibleHub.sites.map((site) => ({

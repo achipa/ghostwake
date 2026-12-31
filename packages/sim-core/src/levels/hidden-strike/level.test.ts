@@ -16,33 +16,33 @@ function replay(id: string, player: Draft, ledger = empty) {
     lockedDeliveries:ledger.locks.flatMap((lock) => lock.kind === 'delivery' ? [lock.delivery] : [])});
 }
 
-it.each(['Anvil','Loom'] as const)('locks the Scout route and picket collision at %s', (site) => {
+it.each(['barnard-b','ross-128-b'] as const)('locks the Scout route and picket collision at %s', (site) => {
   const draft: Draft = [...level.expandReplayDraft(['unescorted'],site).map((order) => ({...order,tick:order.tick+1})),
-    {kind:'Scan',unitId:'recon',tick:4},{kind:'Move',unitId:'recon',site:'Fork',tick:5},
-    {kind:'Move',unitId:'recon',site:'Home',tick:6},{kind:'Transmit',unitId:'recon',receiverId:'home-hub',tick:7}];
-  const ambushed = replay('anvil',draft);
+    {kind:'Scan',unitId:'recon',tick:4},{kind:'Move',unitId:'recon',site:'proxima-b',tick:5},
+    {kind:'Move',unitId:'recon',site:'earth',tick:6},{kind:'Transmit',unitId:'recon',receiverId:'earth-hub',tick:7}];
+  const ambushed = replay('barnard-b',draft);
   const ledger = crystallizeHistory(empty,ambushed);
-  const killer = `${site.toLowerCase()}-picket`;
+  const killer = `${site}-picket`;
   expect(ledger.locks).toEqual(expect.arrayContaining([
     expect.objectContaining({kind:'kill',kill:{tick:3,site,killer:{id:killer,assetClass:'Interceptor',faction:'ai'},
       victim:{id:'recon',assetClass:'Scanner',faction:'player'}},victimPath:[
-      {tick:0,site:'Home'},{tick:1,site:'Home'},{tick:2,site:'Fork'},{tick:3,site},
+      {tick:0,site:'earth'},{tick:1,site:'earth'},{tick:2,site:'proxima-b'},{tick:3,site},
     ]}),
     expect.objectContaining({kind:'existence-deadline',asset:expect.objectContaining({id:killer}),byTick:3}),
   ]));
   expect(ledger.facts.player.map(({kind}) => kind)).toEqual(['kill']);
-  expect(replaySatisfiesLocks(ledger,replay('loom',draft)).ok).toBe(true);
+  expect(replaySatisfiesLocks(ledger,replay('ross-128-b',draft)).ok).toBe(true);
   for (const arrival of [2,3]) {
-    const rescued = replay('anvil',[...draft,
-      {kind:'Move',unitId:'home-destroyer',tick:1,site:'Fork'},
-      {kind:'Move',unitId:'home-destroyer',tick:arrival,site},
+    const rescued = replay('barnard-b',[...draft,
+      {kind:'Move',unitId:'earth-destroyer',tick:1,site:'proxima-b'},
+      {kind:'Move',unitId:'earth-destroyer',tick:arrival,site},
     ]);
     expect(rescued.events).toContainEqual(expect.objectContaining({kind:'kill',tick:arrival,victim:expect.objectContaining({id:killer})}));
     expect(rescued.events.some((event) => event.kind === 'delivery')).toBe(true);
     expect(replaySatisfiesLocks(ledger,rescued)).toMatchObject({ok:false,missingLockIds:[ledger.facts.player[0]!.id]});
   }
   const earlierApproach = draft.map((order) => order.kind === 'Move' && order.tick === 2 ? {...order,tick:1} : order);
-  expect(replaySatisfiesLocks(ledger,replay('anvil',earlierApproach)).ok).toBe(false);
+  expect(replaySatisfiesLocks(ledger,replay('barnard-b',earlierApproach)).ok).toBe(false);
 });
 
 it.each(golden.retryPair.cases)('prunes incompatible variants only after fresh intel: $id', ({
@@ -50,7 +50,7 @@ it.each(golden.retryPair.cases)('prunes incompatible variants only after fresh i
 }) => {
   const variant = level.selectVariant({seed:resetSeed,compatibleIds:level.variantIds,priorAiFacts:[]})!;
   expect(variant.setup.initialAssets.find(({id}) => id === 'strike-yard')?.site).toBe(privateStartingSite);
-  const draft = level.expandReplayDraft(['short-recon','escort','hold-home'],'Anvil');
+  const draft = level.expandReplayDraft(['short-recon','escort','hold-earth'],'barnard-b');
   const epoch = replay(variant.id,draft);
   const delivery = epoch.events.find((event) => event.kind === 'delivery')!;
   expect(delivery.samples.map(({tick,observer,site,minimumSignature,detected}) =>
@@ -61,10 +61,10 @@ it.each(golden.retryPair.cases)('prunes incompatible variants only after fresh i
 });
 
 it('finds an authored redirect that preserves the observed escort and upload', () => {
-  const hold = level.expandReplayDraft(['short-recon','escort','hold-home'],'Anvil');
-  const ledger = crystallizeHistory(empty,replay('anvil',hold));
+  const hold = level.expandReplayDraft(['short-recon','escort','hold-earth'],'barnard-b');
+  const ledger = crystallizeHistory(empty,replay('barnard-b',hold));
   const legal = (draft: Draft) => {
-    const epoch = replay('anvil',draft,ledger);
+    const epoch = replay('barnard-b',draft,ledger);
     return !epoch.orderIssues.length && replaySatisfiesLocks(ledger,epoch).ok;
   };
   const alternate = level.findAlternative?.({acceptedDraft:hold,ledger,isLegal:legal});

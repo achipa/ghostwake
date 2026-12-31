@@ -11,9 +11,9 @@
 | `npm run build` | Passed: sim-core and production web bundle. |
 | `npm run test:e2e` | Passed: 10 checks, Edge desktop (1280x900) and Edge touch emulation (390x844). |
 
-- Opening loss at tick 18 leaves a capture echo but no current facts or orders after reset. In cycle 02, detour recon delivers the tick-8 Anvil sighting at tick 11 and Hold Home keeps planning open. Removing the upload is rejected. The same-cycle rewrite keeps the upload and stops the strike with a tick-12 raid; the timeline ends there.
+- Opening loss at tick 18 leaves a capture echo but no current facts or orders after reset. In cycle 02, detour recon delivers the tick-8 Barnard b sighting at tick 11 and Hold Earth keeps planning open. Removing the upload is rejected. The same-cycle rewrite keeps the upload and stops the strike with a tick-12 raid; the timeline ends there.
 - Failed short upload exposes only the tick-10 Scanner kill at Glass: no wake, sample, contact glyph or remembered yard on reset.
-- The stay/move retries show the same Anvil echo and the same inspected planning board, order availability and draft across ticks 0-18. A new upload shows a yard in the stay case and no contact at that depth in the move case; it does not disclose Loom.
+- The stay/move retries show the same Barnard b echo and the same inspected planning board, order availability and draft across ticks 0-18. A new upload shows a yard in the stay case and no contact at that depth in the move case; it does not disclose Ross 128 b.
 - The unmodified app passes keyboard map selection and timeline scrubbing, pointer/touch map selection, SVG lane and glyph presence, map label size/containment/non-overlap, and horizontal overflow checks. Both screenshots are emitted as `production-board.png` under `test-results/`. These checks do not replace real-device or human legibility review.
 
 **Observed issues:** The W6 Vitest browser fixture timed out during teardown in one run and missed the mobile signature-floor assertion during a Vite reload in another. A later isolated run passed; the W6 fixture was not changed. The board also showed several same-named “Inspect Upload” links for one lock at the delivery tick. The E2E test uses the link in Evidence; whether the repeated links confuse players is untested. No blocking gameplay defect reproduced in the W8 journeys.

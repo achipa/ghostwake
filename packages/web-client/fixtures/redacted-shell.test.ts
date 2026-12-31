@@ -12,13 +12,13 @@ describe('redacted shell fixture', () => {
     const { view } = port.getState();
     expect(view).toBe(shellView);
     expect(view.initial.ownAssets.map(({ id, faction, site }) => [id, faction, site])).toEqual([
-      ['home-hub', 'player', 'Home'], ['home-yard', 'player', 'Home'], ['recon', 'player', 'Home'], ['home-destroyer','player','Home'],
+      ['earth-hub', 'player', 'earth'], ['earth-yard', 'player', 'earth'], ['recon', 'player', 'earth'], ['earth-destroyer','player','earth'],
     ]);
     expect(view.facts).toEqual([]);
     expect(view.settledFrames).toEqual([]);
     expect(view.echo).toBeNull();
-    expect(view.rules.templates.find(({ id }) => id === 'short-recon')?.sites).toEqual(['Anvil', 'Loom']);
-    expect(JSON.stringify(port.getState())).not.toMatch(/strike-yard|decoy-yard|anvil-patrol|"(seed|variant|locks|buffer|candidateCount)"/);
+    expect(view.rules.templates.find(({ id }) => id === 'short-recon')?.sites).toEqual(['barnard-b', 'ross-128-b']);
+    expect(JSON.stringify(port.getState())).not.toMatch(/strike-yard|decoy-yard|barnard-b-patrol|"(seed|variant|locks|buffer|candidateCount)"/);
   });
 
   it('provides setup and all playable ticks with opening player options', () => {
@@ -31,6 +31,6 @@ describe('redacted shell fixture', () => {
     expect(frames[5]?.economy.materials).toBe(10);
     expect(frames[6]?.economy.materials).toBe(13);
     expect(frames[6]?.builds.filter(({ value }) => value.assetClass === 'AnsibleHub').map(({ value }) => value.source))
-      .toEqual([{ kind: 'independent', site: 'Anvil' }, { kind: 'independent', site: 'Loom' }]);
+      .toEqual([{ kind: 'independent', site: 'barnard-b' }, { kind: 'independent', site: 'ross-128-b' }]);
   });
 });

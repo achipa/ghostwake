@@ -7,17 +7,17 @@ test('same-site and changed-site retries look identical before the next upload',
   const boards = [page,other];
   await Promise.all(boards.map(async (board,retrySeed) => {
     await start(board,0,retrySeed);
-    await survey(board,'Anvil',false);
+    await survey(board,'barnard-b',false);
     await resolve(board);
-    await expect(button(board,'Interceptor Mk 1 destroyed at Anvil, map 3')).toBeVisible();
+    await expect(button(board,'Interceptor Mk 1 destroyed at Barnard b, map 3')).toBeVisible();
     await continueFlight(board);
-    await expect(button(board,'Upload at Home, map 7')).toBeVisible();
+    await expect(button(board,'Upload at Earth, map 7')).toBeVisible();
     await continueFlight(board);
-    await expect(button(board,'Home lost')).toBeVisible({timeout:10_000});
+    await expect(button(board,'Earth lost')).toBeVisible({timeout:10_000});
     await resetAfterLoss(board);
-    await expect(evidence(board)).toContainText('Last cycle: yard sighted at Anvil, map 4');
+    await expect(evidence(board)).toContainText('Last cycle: yard sighted at Barnard b, map 4');
     await expect(evidence(board)).toContainText('No current evidence.');
-    await survey(board,'Anvil');
+    await survey(board,'barnard-b');
     await step(board,4);
     await piece(board,'recon').press('Enter');
     await expect(board.getByRole('img',{name:/Locked Shipyard|Last known Shipyard/})).toHaveCount(0);
@@ -29,12 +29,12 @@ test('same-site and changed-site retries look identical before the next upload',
   }
   await Promise.all(boards.map(async (board,index) => {
     await resolve(board);
-    await expect(button(board,'Interceptor Mk 1 destroyed at Anvil, map 3')).toBeVisible();
+    await expect(button(board,'Interceptor Mk 1 destroyed at Barnard b, map 3')).toBeVisible();
     await continueFlight(board);
-    await expect(button(board,'Upload at Home, map 7')).toBeVisible();
-    await button(board,'Upload at Home, map 7').click();
-    await expect(button(board,'Sample at Anvil, map 4')).toBeVisible();
+    await expect(button(board,'Upload at Earth, map 7')).toBeVisible();
+    await button(board,'Upload at Earth, map 7').click();
+    await expect(button(board,'Sample at Barnard b, map 4')).toBeVisible();
     await expect(evidence(board)).toContainText(index === 0 ? 'Shipyard' : 'No contacts');
-    await expect(board.getByRole('img',{name:/Shipyard at Loom/})).toHaveCount(0);
+    await expect(board.getByRole('img',{name:/Shipyard at Ross 128 b/})).toHaveCount(0);
   }));
 });

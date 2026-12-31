@@ -19,7 +19,7 @@ it.each(golden.mainRuns)('matches the opening, hold and raid trace for $variant'
   const {expected} = golden;
   const opening = run('opening','undefended').outcome;
   expect([opening.kind,opening.tick]).toEqual(expected.opening);
-  const held = run(recon,'escort','hold-home');
+  const held = run(recon,'escort','hold-earth');
   expect([held.outcome.kind,held.outcome.tick]).toEqual(expected.hold);
   const delivery = held.events.find((event) => event.kind === 'delivery')!;
   expect([delivery.tick,delivery.carrier.id,delivery.endpoint,delivery.receiver.id,delivery.samples.map(({tick}) => tick)])
@@ -29,10 +29,10 @@ it.each(golden.mainRuns)('matches the opening, hold and raid trace for $variant'
     order:expect.objectContaining({outputId:'strike'}),
   })}));
   expect(held.snapshots.at(-1)?.assets).toEqual(expect.arrayContaining([
-    expect.objectContaining({id:'home-destroyer',site:'Home'}), expect.objectContaining({id:'recon',site:'Home'}),
-    expect.objectContaining({id:'strike',site:'Home'}), expect.objectContaining({id:'strike-yard',site:reconSite}),
+    expect.objectContaining({id:'earth-destroyer',site:'earth'}), expect.objectContaining({id:'recon',site:'earth'}),
+    expect.objectContaining({id:'strike',site:'earth'}), expect.objectContaining({id:'strike-yard',site:reconSite}),
   ]));
-  const raid = resolveEpoch({setup,orders:{player:expandReplay(fixture,golden,[recon,'escort','hold-home','raid'],reconSite),ai:orders},
+  const raid = resolveEpoch({setup,orders:{player:expandReplay(fixture,golden,[recon,'escort','hold-earth','raid'],reconSite),ai:orders},
     evaluateTerminal,lockedDeliveries:[delivery]});
   expect([raid.outcome.kind,raid.outcome.tick]).toEqual(expected.raid);
   expect(raid.events).toContainEqual(expect.objectContaining({kind:'kill',site:reconSite,victim:expect.objectContaining({id:'strike-yard'})}));

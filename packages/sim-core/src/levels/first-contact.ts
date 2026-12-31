@@ -21,10 +21,11 @@ export function firstContact(base: HiddenStrikeLevel): HiddenStrikeLevel {
   // Authored templates cannot establish lockout for freeform flight plans.
   return {
     ...level,
+    missionId: 'first-contact',
     publicRules: {
       ...base.publicRules, classes, jobs: {},
       buildOutputIds: { Interceptor: [], Destroyer: [], Scanner: [], AnsibleHub: [], Habitat: [] },
-      explorationHome: 'Home', chartedSites: { Fork: 0 }, reportHomeArrival: true,
+      explorationEarth: 'earth', chartedSites: { 'proxima-b': 0 }, reportEarthArrival: true,
     },
     getVariant(id) {
       const variant = base.getVariant(id);

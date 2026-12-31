@@ -1,6 +1,6 @@
 import type { FactionView, KnownFrame, PlanIssue, PlayerBuildClass, PreviewFrame } from '../client.js';
 import { chartAt, isPlayerBuildClass } from '../client.js';
-import { isHull as hullClass, scanReading, workforceCapacity } from '../model.js';
+import { isHull as hullClass, scanReading, siteName, workforceCapacity } from '../model.js';
 import { hullIdOf, hullStats, makeShipBlueprint } from '../rules.js';
 import type { PreviewKnown } from '../contracts.js';
 import type { Action, Asset, AssetIdentity, BuildOrder, Draft, EntityId, HullClass, Order, OrderSlot, Sample, Signature, SiteId, Tick } from '../model.js';
@@ -164,6 +164,10 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
           lastJumpTick.set(asset.id, tick);
         }
       } else if (order.kind === 'Scan' || order.kind === 'Raid') {
+        if (rules.scanSites && !rules.scanSites.includes(asset.site)) {
+          issue(order, 'Scan is available only at an exoplanet.');
+          continue;
+        }
         if (order.kind === 'Raid') {
           if (rules.automaticEngage
             && (rules.classes[asset.assetClass] ?? hullStats(asset.assetClass))!.attack > 0) engaged.add(asset.id);
@@ -174,21 +178,24 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
         buffer.push(tick);
         buffers.set(asset.id, buffer);
       } else if (order.kind === 'Wait' || !current.some((entry) => entry.kind !== 'Build' && entry.unitId === asset.id)) {
-        if (rules.passiveScanning !== false) {
+        if (rules.passiveScanning !== false && (!rules.scanSites || rules.scanSites.includes(asset.site))) {
           scans.set(asset.id,'Scan');
           const buffer = buffers.get(asset.id) ?? [];
           buffer.push(tick);
           buffers.set(asset.id, buffer);
         }
       } else if (order.kind === 'Transmit') {
-        if (!hubs.some((hub) => hub.id === order.receiverId
+        if (rules.transmitDisabledFor?.includes(asset.id)) {
+          issue(order, 'This ship has no Ansible uplink.');
+        } else if (!hubs.some((hub) => hub.id === order.receiverId
           && inRange(neighbors, asset.site, hub.site, hub.assetClass === 'CARRIER' ? 1 : rules.hubRangeHops))) {
           issue(order, 'Transmit requires a friendly hub within range.');
         } else transmissions.set(asset.id, order.receiverId);
       }
     }
     if (rules.passiveScanning !== false) for (const asset of assets.values()) {
-      if (!isHull(asset) || scans.has(asset.id) || transmissions.has(asset.id)) continue;
+      if (!isHull(asset) || scans.has(asset.id) || transmissions.has(asset.id)
+        || (rules.scanSites && !rules.scanSites.includes(asset.site))) continue;
       const action = current.find((order) => order.kind !== 'Build' && order.kind !== 'Stance' && order.unitId === asset.id);
       if (action?.kind === 'Move' || action?.kind === 'Transmit' || action?.kind === 'Raid') continue;
       scans.set(asset.id,'Scan');
@@ -241,7 +248,7 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
       for (const asset of [kill.killer, kill.victim]) {
         if (asset.faction === faction && !sameAsset(assets.get(asset.id), asset, kill.site)) {
           locked(kill.id, tick, actionSlot(tick, asset.id), kill.victim.faction === faction
-            ? `The ${kill.victim.assetClass}'s destruction at ${kill.site} on tick ${tick} is locked.`
+            ? `The ${kill.victim.assetClass}'s destruction at ${siteName(kill.site)} on tick ${tick} is locked.`
             : 'This plan changes where a disclosed kill happened.');
         }
       }
@@ -300,6 +307,7 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
         { kind: 'Wait' }, { kind: 'Scan' }, { kind: 'Raid' },
         ...(neighbors.get(asset.site) ?? []).map((site) => ({ kind: 'Move', site } as const)),
         ...hubs.filter((hub) => inRange(neighbors, asset.site, hub.site, hub.assetClass === 'CARRIER' ? 1 : rules.hubRangeHops))
+          .filter(() => !rules.transmitDisabledFor?.includes(asset.id))
           .map((hub) => ({ kind: 'Transmit', receiverId: hub.id } as const)),
       ] })),
       builds,

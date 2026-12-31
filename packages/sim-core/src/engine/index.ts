@@ -269,7 +269,7 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       const engage = engaged.has(asset.id);
       if (raid && !engage) issue(asset.faction, { kind: 'Raid', tick, unitId: asset.id }, 'invalid-action');
       if ((action?.kind !== 'Scan' && !(raid && engage) && !(setup.passiveScanning !== false && !moved && !transmitting))
-        || moved || transmitting) {
+        || moved || transmitting || (setup.scanSites && !setup.scanSites.includes(asset.site))) {
         dwell.delete(asset.id);
         continue;
       }
@@ -324,6 +324,10 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
     for (const carrier of localAssets) {
       const action = actions.get(carrier.id);
       if (action?.kind !== 'Transmit' || !assets.has(carrier.id)) continue;
+      if (setup.transmitDisabledFor?.includes(carrier.id)) {
+        issue(carrier.faction, { ...action, tick, unitId: carrier.id }, 'invalid-action');
+        continue;
+      }
       const receiver = assets.get(action.receiverId);
       const carrierReceiver = receiver?.assetClass === 'CARRIER';
       if (!receiver || receiver.faction !== carrier.faction
@@ -344,12 +348,12 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       buffers.delete(carrier.id);
     }
 
-    const home = setup.explorationHome;
-    if (home) for (const move of moves) {
-      if (move.unit.faction !== 'player' || move.to !== home || !assets.has(move.unit.id)) continue;
+    const earth = setup.explorationEarth;
+    if (earth) for (const move of moves) {
+      if (move.unit.faction !== 'player' || move.to !== earth || !assets.has(move.unit.id)) continue;
       const path = paths.get(move.unit.id)!.slice(0, -1);
       let departure = path.length;
-      while (departure > 0 && path[departure - 1]!.site !== home) departure--;
+      while (departure > 0 && path[departure - 1]!.site !== earth) departure--;
       const visits = new Map<SiteId, PathStep>();
       const firstAwayTick = path[departure]?.tick ?? tick;
       for (const event of events) {
@@ -359,7 +363,7 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       }
       for (const visit of visits.values()) {
         const chartEdges = setup.edges.filter((edge) => edge.includes(visit.site));
-        const report = { tick, returnTick:tick, site:home, carrier:move.unit, visit, edges:chartEdges };
+        const report = { tick, returnTick:tick, site:earth, carrier:move.unit, visit, edges:chartEdges };
         if (setup.routeChartOnTransmit) {
           const pending = pendingCharts.get(move.unit.id) ?? [];
           pending.push(report);
@@ -372,7 +376,7 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
     snapshots.push(settled);
     const terminal = evaluateTerminal?.({ snapshots: snapshots.slice(), events: events.slice() }, settled);
     if (terminal) {
-      if (terminal.kind === 'home-lost') events.push({ kind: 'capture', ...terminal.capture });
+      if (terminal.kind === 'earth-lost') events.push({ kind: 'capture', ...terminal.capture });
       return { snapshots, events, orderIssues, outcome: { kind: terminal.kind, tick } };
     }
   }

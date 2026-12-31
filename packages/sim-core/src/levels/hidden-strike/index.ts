@@ -6,7 +6,7 @@ import { createVariants, expandReplay } from './fixture.js';
 
 const labels: Record<OrderSetName, string> = {
   opening: 'No recon', 'short-recon': 'Survey and upload', unescorted: 'Unescorted survey',
-  undefended: 'Leave Home undefended', escort: 'Escort the survey', 'hold-home': 'Escort and hold Home',
+  undefended: 'Leave Earth undefended', escort: 'Escort the survey', 'hold-earth': 'Escort and hold Earth',
   raid: 'Escort, then raid', 'early-raid': 'Raid before upload', 'build-one': 'Build Destroyer',
 };
 
