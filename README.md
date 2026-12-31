@@ -9,3 +9,5 @@
 Ruleset 2 is authoritative for new simulations. The legacy Hidden Strike fixture retains its authored movement and scanning conventions; the playable campaign uses passive scanning.
 
 On the star map, a radar badge shows the smallest signature a friendly sensor can detect at that timeline position: S, M, L, or XL. Ansible hubs cover all sizes immediately. Ships scan automatically while stationary; choosing a target size from a ship's on-map menu jumps the timeline without adding an order. Moving breaks a ship's coverage until its first stationary round at the destination.
+
+The timeline floats over the star map. Use **Mission & log** to hide or reopen the briefing and **Finalized events log**. The log lists newly locked disclosures as they appear during the latest resolution run. Rewinding preserves those locks on the map, but starting another resolution clears the log for the new run.

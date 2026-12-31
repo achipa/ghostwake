@@ -14,7 +14,7 @@ it('renders the redacted opening without draft orders, yard echoes, or enemy int
   const html = renderToStaticMarkup(<App session={{ getState: () => shellState, subscribe: () => () => {}, dispatch: vi.fn() }}/>);
   expect(html).toContain('aria-label="Star map"');
   expect(html).toContain('aria-label="Timeline position"');
-  expect(html).toContain('No current evidence.');
+  expect(html).toContain('No events finalized in this run.');
   expect(html).toContain('Control of Earth');
   expect(html).toContain('First Contact');
   expect(html).toContain('Survey: Barnard b or Ross 128 b');
@@ -153,7 +153,7 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
       await expectGhost(hub);
       await page.getByRole('button',{name:'Next map',exact:true}).click();
       await expectGhost(yard);
-      await page.getByRole('button',{name:'Upload at Earth, map 12',exact:true}).click();
+      for (let index = 0; index < 2; index++) await page.getByRole('button',{name:'Next map',exact:true}).click();
       await expectLocked(hub);
     });
   }, 20_000);
@@ -190,13 +190,12 @@ describe.skipIf(!channel)('W6 interactive component checks', () => {
     await checkPage(async (page) => {
       await page.goto(`${url}?mode=evidence`);
       const button = (name: string) => page.getByRole('button', { name, exact: true });
-      await button('Upload at Earth, map 12').tap();
-      await button('Sample at Barnard b, map 9').tap();
+      await button('Sample at Barnard b, map 9 on map').tap();
       expect(await page.getByRole('slider',{name:'Timeline position'}).inputValue()).toBe('9');
       expect(await page.getByText(/Signature floor L/).isVisible()).toBe(true);
       await button('Reset attempt').tap();
       expect(await page.getByRole('img', { name: 'Last cycle: yard sighted here, map 9.' }).isVisible()).toBe(true);
-      expect(await page.getByText('No current evidence.').isVisible()).toBe(true);
+      expect(await page.getByText('No events finalized in this run.').isVisible()).toBe(true);
       expect(await page.getByRole('img',{name:'Locked Shipyard at Barnard b'}).count()).toBe(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }, true);

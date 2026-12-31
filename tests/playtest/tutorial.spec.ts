@@ -78,6 +78,6 @@ test('rewind the Ghost Scout without losing the Scanner report, then start First
   for (const name of ['Earth','Proxima b','Barnard b','Ross 128 b']) await expect(button(page,`Select ${name}`)).toBeVisible();
   await expect(piece(page,'scout-1')).toHaveCount(0);
   await expect(piece(page,'earth-destroyer')).toBeVisible();
-  await expect(evidence(page)).toContainText('No current evidence.');
+  await expect(evidence(page)).toContainText('No events finalized in this run.');
   await expect(page.locator('.command-chip')).toHaveCount(0);
 });

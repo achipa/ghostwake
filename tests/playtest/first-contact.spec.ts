@@ -20,7 +20,30 @@ test('deep links show the four systems with no player production', async ({page}
   await expect(sites(page)).toHaveCount(4);
   await page.getByRole('combobox',{name:'Mission picker'}).selectOption('2');
   await expect(page.getByRole('heading',{name:'First Contact'})).toBeVisible();
-  await expect(evidence(page)).toContainText('No current evidence.');
+  await expect(evidence(page)).toContainText('No events finalized in this run.');
+});
+
+test('mission and log overlay toggles without resizing the map or hiding the timeline', async ({page}) => {
+  await start(page);
+  const toggle = button(page,'Mission & log');
+  const map = page.locator('.map-wrap');
+  const timeline = page.getByRole('region',{name:'Timeline'});
+  const header = await page.locator('.ge-header').boundingBox();
+  const initial = (await map.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(initial.y).toBeCloseTo(header!.y + header!.height);
+  expect(initial.width).toBe(viewport.width);
+  expect(initial.y + initial.height).toBeCloseTo(viewport.height);
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await expect(evidence(page)).toBeVisible();
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(evidence(page)).toBeHidden();
+  expect(await map.boundingBox()).toEqual(initial);
+  await expect(timeline).toBeInViewport();
+  await button(page,'Select Barnard b').click();
+  await toggle.click();
+  await expect(evidence(page)).toBeVisible();
 });
 
 test('Ctrl-click queues simultaneous jumps for both ships', async ({page}) => {
@@ -86,9 +109,9 @@ test('lose undefended, then keep the upload and win on a same-cycle rewind', asy
   await start(page,0,1);
   await move(page,'earth-destroyer',1,'proxima-b');
   await resolve(page);
-  await expect(button(page,'Destroyer Mk 1 destroyed at Proxima b, map 15')).toBeVisible({timeout:10_000});
+  await expect(button(page,'Tick 14: Destroyer Mk 1 destroyed at Proxima b')).toBeVisible({timeout:10_000});
   await continueFlight(page);
-  await expect(evidence(page).getByRole('button',{name:'Scanner Mk 1 destroyed at Earth, map 16'})).toBeVisible({timeout:10_000});
+  await expect(evidence(page).getByRole('button',{name:'Tick 15: Scanner Mk 1 destroyed at Earth'})).toBeVisible({timeout:10_000});
   await expect(button(page,'Earth lost')).toBeVisible();
   await resetAfterLoss(page);
   await expect(page.locator('.ge-attempt')).toHaveText('Cycle 02');
@@ -96,20 +119,22 @@ test('lose undefended, then keep the upload and win on a same-cycle rewind', asy
 
   await survey(page,'ross-128-b');
   await resolve(page);
-  await expect(button(page,'Interceptor Mk 1 destroyed at Ross 128 b, map 3')).toBeVisible();
+  await expect(button(page,'Tick 2: Interceptor Mk 1 destroyed at Ross 128 b')).toBeVisible();
+  await expect(evidence(page)).not.toContainText('Upload at Earth');
   await continueFlight(page);
-  await expect(button(page,'Upload at Earth, map 7')).toBeVisible();
+  await expect(button(page,'Tick 6: Upload at Earth')).toBeVisible();
   await step(page,6);
   await expect(page.getByRole('status')).toHaveText('Planning');
+  await expect(button(page,'Tick 6: Upload at Earth')).toBeVisible();
   await move(page,'earth-destroyer',6,'proxima-b');
   await move(page,'earth-destroyer',7,'ross-128-b');
   await order(page,'earth-destroyer',8,'Raid system');
   await resolve(page);
-  await expect(button(page,'Shipyard destroyed at Ross 128 b, map 9')).toBeVisible({timeout:10_000});
+  await expect(button(page,'Tick 8: Shipyard destroyed at Ross 128 b')).toBeVisible({timeout:10_000});
   await continueFlight(page);
   await expect(page.getByRole('status')).toHaveText('Strike stopped');
-  await expect(button(page,'Upload at Earth, map 7')).toBeVisible();
-  await expect(page.getByRole('button',{name:/Dreadnought .*arrived/})).toHaveCount(0);
+  await expect(evidence(page).getByRole('listitem')).toHaveCount(1);
+  await expect(button(page,'Tick 8: Shipyard destroyed at Ross 128 b')).toBeVisible();
   await expect(page.locator('.ge-attempt')).toHaveText('Cycle 02');
 });
 
@@ -119,7 +144,7 @@ test('the opening solo survey locks the ambush, then the strike destroys the def
   await move(page,'recon',1,'proxima-b');
   await move(page,'recon',2,'barnard-b');
   await resolve(page);
-  await expect(button(page,'Scanner Mk 1 destroyed at Barnard b, map 3')).toBeVisible();
+  await expect(button(page,'Tick 2: Scanner Mk 1 destroyed at Barnard b')).toBeVisible();
   await expect(page.getByText(/continue playback to see what happens at Earth/)).toBeVisible();
   await expect(page.getByRole('img',{name:/Shipyard at (Barnard b|Ross 128 b)/})).toHaveCount(0);
   await step(page,1);
@@ -132,7 +157,7 @@ test('the opening solo survey locks the ambush, then the strike destroys the def
   await button(page,'Destroyer Mk 1: Move to Proxima b, 1 → 2').click();
   await button(page,'Delete command').click();
   await resolve(page);
-  await expect(button(page,'Destroyer Mk 1 destroyed at Earth, map 16')).toBeVisible({timeout:10_000});
+  await expect(button(page,'Tick 15: Destroyer Mk 1 destroyed at Earth')).toBeVisible({timeout:10_000});
   await expect(button(page,'Earth lost')).toHaveCSS('animation-name','failure-pulse');
   await continueFlight(page);
   await expect(button(page,'Retry')).toBeVisible();
@@ -142,5 +167,5 @@ test('the opening solo survey locks the ambush, then the strike destroys the def
   await expect(page.getByRole('region',{name:'Mission briefing'})).not.toContainText('Keep the Destroyer at Earth to defend it.');
   await expect(page.getByText(/escort it with the Destroyer/)).toBeVisible();
   await expect(piece(page,'recon')).toHaveAttribute('data-site','earth');
-  await expect(evidence(page)).toContainText('No current evidence.');
+  await expect(evidence(page)).toContainText('No events finalized in this run.');
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Asset, AssetClass, AssetIdentity, Disclosure, FactionView, KnownFrame, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
 import { HULL_BASELINES, chartAt, hullIdOf, hullStats, isHull, makeShipBlueprint, scannerId, scoutId, siteName } from '@ghostwake/sim-core/client';
@@ -94,7 +94,6 @@ const bounds = (start: Point, end: Point) => ({
 });
 
 export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onSelectShips, onMove, editable, engaged, producing, callout, wormhole, scoutDwell = 0, scannerLocked }: MapProps) {
-  const gridId = useId();
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ asset: Asset; x: number; y: number } | null>(null);
   const boxStart = useRef<{ id: number; origin: Point; x: number; y: number; additive: boolean } | null>(null);
@@ -231,8 +230,6 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     onLostPointerCapture={(event) => {
       if (boxStart.current?.id === event.pointerId) { boxStart.current = null; setBox(null); }
     }}>
-    <defs><pattern id={gridId} width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#243b47" strokeWidth=".6"/><circle cx="0" cy="0" r="1" fill="#42606a"/></pattern></defs>
-    <rect width="670" height="416" fill="#142832"/><rect width="670" height="416" fill={`url(#${gridId})`}/>
     <path d="M22 48V23H47M623 23H648V48M22 368V393H47M623 393H648V368" fill="none" stroke="#55727b"/>
     <text x="33" y="39" className="ge-map-code">SYSTEM CHART / {String(tick).padStart(2, '0')}</text>
     {leaving && <g aria-hidden="true" className="ge-chart-exit" pointerEvents="none">

@@ -49,16 +49,19 @@ export const factTick = (fact: Disclosure) => fact.kind === 'delivery' ? fact.de
 export const mapLabel = (tick: number) => `map ${tick+1}`;
 export const actionTickLabel = (tick: number) => `Tick ${Math.max(0, tick-1)}`;
 
-export function factName(fact: Disclosure, zeroBased = false): string {
-  const label = zeroBased ? actionTickLabel : mapLabel;
+export function factDescription(fact: Disclosure): string {
   switch (fact.kind) {
-    case 'chart': return `Routes charted at ${siteName(fact.visit.site)}, ${label(fact.tick)}`;
-    case 'delivery': return `Upload at ${siteName(fact.delivery.endpoint)}, ${label(fact.delivery.tick)}`;
-    case 'wake': return `Wake at ${siteName(fact.endpoint)}, ${label(fact.tick)}`;
-    case 'kill': return `${classNameOf(fact.victim.assetClass,fact.victim.mark)} destroyed at ${siteName(fact.site)}, ${label(fact.tick)}`;
-    case 'capture': return `${siteName(fact.site)} captured, ${label(fact.tick)}`;
-    case 'arrival': return `${classNameOf(fact.attacker.assetClass,fact.attacker.mark)} arrived at ${siteName(fact.site)}, ${label(fact.tick)}`;
+    case 'chart': return `Routes charted at ${siteName(fact.visit.site)}`;
+    case 'delivery': return `Upload at ${siteName(fact.delivery.endpoint)}`;
+    case 'wake': return `Wake at ${siteName(fact.endpoint)}`;
+    case 'kill': return `${classNameOf(fact.victim.assetClass,fact.victim.mark)} destroyed at ${siteName(fact.site)}`;
+    case 'capture': return `${siteName(fact.site)} captured`;
+    case 'arrival': return `${classNameOf(fact.attacker.assetClass,fact.attacker.mark)} arrived at ${siteName(fact.site)}`;
   }
+}
+
+export function factName(fact: Disclosure, zeroBased = false): string {
+  return `${factDescription(fact)}, ${(zeroBased ? actionTickLabel : mapLabel)(factTick(fact))}`;
 }
 
 export function factExplanation(fact: Disclosure, zeroBased = false): string {
