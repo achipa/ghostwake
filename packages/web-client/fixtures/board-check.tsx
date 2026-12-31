@@ -7,10 +7,11 @@ import { shellState } from './redacted-shell';
 const recon = shellState.view.initial.ownAssets.find((asset) => asset.id === 'recon')!;
 const receiver = shellState.view.initial.ownAssets.find((asset) => asset.id === 'home-hub')!;
 const yard: Asset = { id: 'disclosed-yard', faction: 'ai', assetClass: 'Shipyard', site: 'Anvil' };
+const interceptor: Asset = { id: 'disclosed-interceptor', faction: 'ai', assetClass: 'Interceptor', site: 'Anvil' };
 const capture = { tick: 18, site: 'Home', attacker: { id: 'disclosed-attacker', faction: 'ai', assetClass: 'Dreadnought' } } as const;
 const upload: Disclosure = { kind: 'delivery', id: 'upload', delivery: { tick: 11, carrier: recon, endpoint: 'Home', receiver,
   path: [{ site: 'Home', tick: 0 }, { site: 'Anvil', tick: 8 }, { site: 'Fork', tick: 9 }, { site: 'Home', tick: 10 }, { site: 'Home', tick: 11 }],
-  samples: [{ site: 'Anvil', tick: 8, minimumSignature: 3, detected: [yard], observer: recon }],
+  samples: [{ site: 'Anvil', tick: 8, minimumSignature: 3, detected: [yard,interceptor], observer: recon }],
 } };
 const blocked: PlanIssue = { code: 'locked-fact', tick: 8, slot: { kind: 'action', tick: 8, unitId: recon.id }, factId: upload.id, message: 'This edit would erase the delivered sample.' };
 const mode = new URLSearchParams(location.search).get('mode');

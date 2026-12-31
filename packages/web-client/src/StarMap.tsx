@@ -37,6 +37,23 @@ export function AssetGlyph({ assetClass }: { readonly assetClass: AssetClass }) 
   }
 }
 
+function MapAssetGlyph({ assetClass, locked, onLockInEnd }: {
+  assetClass: AssetClass; locked: boolean; onLockInEnd?: () => void;
+}) {
+  const border = (className?: string) => hullIdOf(assetClass)
+    ? <circle r="15" className={className}/>
+    : <rect x="-13" y="-13" width="26" height="26" className={className}/>;
+  return locked ? <>
+    {border('piece-base')}
+    <g className={onLockInEnd ? 'enemy-lock-in' : undefined} onAnimationEnd={onLockInEnd}><AssetGlyph assetClass={assetClass}/></g>
+  </> : <>
+    <g className="ghost-echoes" aria-hidden="true" pointerEvents="none">
+      {[0, 1].map((echo) => <g key={echo} className="ghost-echo">{border('ghost-border')}<AssetGlyph assetClass={assetClass}/></g>)}
+    </g>
+    <g className="ghost-glyph"><AssetGlyph assetClass={assetClass}/></g>
+  </>;
+}
+
 function activate(event: KeyboardEvent<SVGGElement>, callback: () => void) {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
@@ -252,8 +269,9 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       const [x,y] = assetPosition(asset);
       const label = `${assetName(asset)} at ${asset.site}`;
       const pressed = selectedUnits.includes(asset.id);
+      const locked = pinned(asset.id,tick,view.facts);
       return <g key={asset.id} className={`ge-piece ge-glyph${pressed ? ' ge-glyph-selected' : ''}`} style={{transform:`translate(${x}px, ${y}px)`}}
-        data-asset={asset.id} data-site={asset.site} data-locked={pinned(asset.id,tick,view.facts)} role="button" aria-label={label} aria-pressed={pressed} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,assetName(asset),x,y)}
+        data-asset={asset.id} data-site={asset.site} data-locked={locked} role="button" aria-label={label} aria-pressed={pressed} tabIndex={0} opacity={pointer && drag.current?.asset.id === asset.id ? 0 : 1} {...statTarget(asset,assetName(asset),x,y)}
         onClick={(event) => { if (!ignoreClick.current) onAsset?.(asset,event.ctrlKey || event.metaKey); ignoreClick.current = false; }} onKeyDown={(event) => activate(event,() => onAsset?.(asset,event.ctrlKey || event.metaKey))}
         onPointerDown={(event) => { ignoreClick.current = false; if (!editable || structure(asset) || event.button !== 0 || event.ctrlKey || event.metaKey) return;
           drag.current = {asset,x:event.clientX,y:event.clientY}; event.currentTarget.setPointerCapture(event.pointerId); }}
@@ -266,7 +284,11 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
             const target = drop && sites.find((site) => { const [px,py] = point(site); return Math.hypot(px-drop.x,py-drop.y) <= 45; });
             if (target) onMove?.(dragFleet(asset),target);
           } drag.current = null; setPointer(null); }}>
-        <title>{label}</title><g data-command-highlight={highlightAsset === asset.id}><circle r="15" className="piece-base"/><AssetGlyph assetClass={asset.assetClass}/></g>
+        <title>{label}</title>
+        {!locked && <circle r="15" fill="transparent" stroke="none"/>}
+        <g className={locked ? undefined : 'ghost-piece'} data-command-highlight={highlightAsset === asset.id}>
+          <MapAssetGlyph assetClass={asset.assetClass} locked={locked}/>
+        </g>
         {engaged?.has(asset.id) && <Crosshair x={4} y={-16} width={13} height={13} className="piece-badge" aria-label="Engage mode"/>}
         {producing?.has(asset.id) && <Navigation x={5} y={-16} width={14} height={14} className="piece-badge" aria-label="Building a ship"/>}
       </g>;
@@ -276,16 +298,18 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
         const [siteX,siteY] = point(site), x = siteX+35+(inRow % 2)*29, y = siteY+(isHull(asset) ? -44 : 70)-Math.floor(inRow/2)*29;
         const name = classNameOf(asset.assetClass,asset.mark);
         const lastKnown = seenAt < tick;
-        const arrivalOnly = view.facts.some((fact) => fact.kind === 'arrival' && fact.tick === tick && fact.attacker.id === asset.id) && !pinned(asset.id,tick,view.facts);
+        const locked = !lastKnown && pinned(asset.id,tick,view.facts);
+        const arrivalOnly = !locked && view.facts.some((fact) => fact.kind === 'arrival' && fact.tick === tick && fact.attacker.id === asset.id);
         const label = lastKnown ? `Last known ${name} at ${site}, ${mapLabel(seenAt)}` : `${arrivalOnly ? '' : 'Locked '}${name} at ${site}`;
         return <g key={asset.id} role="img" aria-label={label} data-last-known={lastKnown} className="ge-glyph enemy-piece" transform={`translate(${x} ${y})`}
-          tabIndex={isHull(asset) ? 0 : undefined} {...statTarget(asset,lastKnown ? `Last known ${name}` : name,x,y)}>
+          data-locked={locked} tabIndex={isHull(asset) ? 0 : undefined} {...statTarget(asset,lastKnown ? `Last known ${name}` : name,x,y)}>
           <title>{label}</title>
           <circle r="13" fill="transparent" stroke="none"/>
-          <g className={!lastKnown && isHull(asset) && !animated.current.has(asset.id) ? 'enemy-lock-in' : undefined} onAnimationEnd={() => animated.current.add(asset.id)}><AssetGlyph assetClass={asset.assetClass}/></g>
+          <MapAssetGlyph assetClass={asset.assetClass} locked={locked}
+            {...(locked && isHull(asset) && !animated.current.has(asset.id) ? { onLockInEnd: () => animated.current.add(asset.id) } : {})}/>
         </g>;
       })}
-    {pointer && drag.current && <g pointerEvents="none" aria-hidden="true" transform={`translate(${pointer.x} ${pointer.y}) scale(1.3)`} className="ge-glyph ge-glyph-selected ge-drag-ship"><circle r="15" className="piece-base"/><AssetGlyph assetClass={drag.current.asset.assetClass}/></g>}
+    {pointer && drag.current && <g pointerEvents="none" aria-hidden="true" transform={`translate(${pointer.x} ${pointer.y}) scale(1.3)`} className="ge-glyph ge-glyph-selected ge-drag-ship"><MapAssetGlyph assetClass={drag.current.asset.assetClass} locked={pinned(drag.current.asset.id,tick,view.facts)}/></g>}
     {box && <rect {...box} className="ge-fleet-box" pointerEvents="none" aria-hidden="true"/>}
     {callout && sites.includes(callout.site) && <g className="map-callout" role="status" transform={`translate(${Math.max(90,Math.min(580,point(callout.site)[0]))} ${point(callout.site)[1]-68})`}><rect x="-80" y="-15" width="160" height="24" rx="3"/><text textAnchor="middle" y="2">{callout.label}</text></g>}
     {hover && hover.tick === tick && !pointer && (() => {
