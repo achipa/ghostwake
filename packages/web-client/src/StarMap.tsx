@@ -11,19 +11,22 @@ import { PixiMap } from './starmap/PixiMap';
 import {
   MAP_CENTER, MAP_HEIGHT, MAP_WIDTH, perspectiveForCamera, planetPerspectiveScale, projectMapPoint, wormholePath,
 } from './starmap/layout';
-import { additionalPlanetAssets } from './starmap/art';
 
 const siteNameY = 48;
 const scanBadge = { x: 2, y: 33, width: 39, height: 19 };
 
 function planet(site: SiteId): ReactNode {
-  const asset = additionalPlanetAssets[site];
-  if (asset) return <image href={asset} x="-30" y="-30" width="60" height="60"/>;
   switch (site) {
     case 'earth': return <><circle r="23" fill="#70cfad"/><path d="M-21-8Q-7-18 0-10T21-5L21 5Q7 1 4 10T-16 15L-22 6Z" fill="#347e8c"/><path d="M-10-19Q-15-5-9 8M3-21Q-1-11 1-4" stroke="#c2f2bb" fill="none" opacity=".65"/></>;
     case 'proxima-b': return <><ellipse rx="24" ry="8" transform="rotate(-24)" fill="none" stroke="#ebc98d" strokeWidth="2"/><circle r="14" fill="#d7a374"/><path d="M-20 11Q1 13 20-11M-13 2L12-4" stroke="#ffdfa1" fill="none" strokeWidth="2"/></>;
     case 'barnard-b': return <><path d="M-20-9-6-21 13-18 22-4 16 14-3 20-19 8Z" fill="#dc8879"/><path d="M-19 8-6 1 1-12 13-18M-6 1 4 9 16 14M4 9 16-4 22-4" stroke="#844f61" fill="none" strokeWidth="2"/><circle cx="-8" cy="-10" r="3" fill="#f3bd9b"/></>;
     case 'ross-128-b': return <><circle r="16" fill="#baa8d5"/><path d="M-25 3Q-17-8 6-7T25 0Q15 11-7 10T-25 3Z" fill="none" stroke="#d9c7ed" strokeWidth="2" transform="rotate(24)"/><path d="M-10-9Q1-14 10-5M-3 5Q4 3 11 7" stroke="#78678f" fill="none"/></>;
+    case 'luyten-b': return <><circle r="21" fill="#274f91"/><path d="M-17-8 1-16 14-7 8 2 17 8 1 14-13 8Z" fill="#b99b54"/><path d="M-17-2Q-7-10 5-5T18 0" stroke="#a8cbd8" fill="none"/></>;
+    case 'teegarden-b': return <><circle r="21" fill="#53827c"/><path d="M-18-9Q-6-18 6-10L14 3 4 14-13 10-19 1Z" fill="#6c9160"/><path d="M-19 1Q-5-6 10-2T19 5" stroke="#b8d5c8" fill="none"/></>;
+    case 'wolf-1061-c': return <><circle r="21" fill="#aa6d52"/><path d="M-19 5-4-15 5-5 19-11M-12 16 0 3 14 17" stroke="#5d4c50" strokeWidth="3" fill="none"/><circle cx="8" cy="-8" r="3" fill="#d6bb8f"/></>;
+    case 'gliese-887-b': return <><circle r="21" fill="#d8c5ae"/><path d="M-19-2Q-8-14 7-13L18-4 10 13-8 15Z" fill="#d69a72"/><path d="M-14 6Q-2-1 15-8" stroke="#78afba" fill="none"/></>;
+    case 'tau-ceti-e': return <><circle r="21" fill="#547a94"/><path d="M-16-11Q-3-4 13-12M-18 8Q0-2 17 7" stroke="#aa9dca" strokeWidth="3" fill="none"/><path d="M-4-14Q-8-4-4 14M8-14Q12 0 8 14" stroke="#c6d9df" fill="none"/></>;
+    case 'kapteyn-b': return <><circle r="21" fill="#895c70"/><path d="M-15-14 16 12M-20 1 11-16M-11 17 18-3" stroke="#493e50" strokeWidth="2.5"/><path d="M-16-2Q-9-17 4-10T17 1" stroke="#b8accb" fill="none" strokeWidth="2"/></>;
     default: return <circle r="17" fill="#80abba"/>;
   }
 }

@@ -1,6 +1,7 @@
 import type { HiddenStrikeLevel, VariantPlan } from '../contracts.js';
 import type { Asset, EconomyRules, SiteId } from '../model.js';
 import { hullStats } from '../rules.js';
+import { mission1ScannerName, mission1ScoutName } from '../levels/wormhole-mission.js';
 import { EXOPLANET_MESH_10, EXOPLANET_SITES, monsterSpawns } from './exoplanet-mesh-10.js';
 import { MONSTER_IDS } from './mission-02-we-are-not-alone.js';
 
@@ -47,12 +48,12 @@ export function mission03Variant(seed: number): VariantPlan {
     arrivalCombat: true, automaticEngage: true, persistentCombatDamage: true, convergenceTick: 20,
     initialAssets: [
       { id: 'earth-hub', assetClass: 'ANSIBLE_HUB', faction: 'player', site: 'earth', domain: 'ON_WORLD', mark: 1 },
-      { id: 'scout-1', assetClass: 'SCOUT', faction: 'player', site: 'earth' },
-      { id: 'scanner-1', assetClass: 'SCANNER', faction: 'player', site: 'earth' },
-      { id: 'tender-1', assetClass: 'TENDER', faction: 'player', site: 'earth', workforce: 3 },
-      { id: 'tender-2', assetClass: 'TENDER', faction: 'player', site: 'earth', workforce: 3 },
-      { id: 'cruiser-1', assetClass: 'CRUISER', faction: 'player', site: 'earth' },
-      { id: 'destroyer-1', assetClass: 'DESTROYER', faction: 'player', site: 'earth' },
+      { id: 'scout-1', name: mission1ScoutName, assetClass: 'SCOUT', faction: 'player', site: 'earth' },
+      { id: 'scanner-1', name: mission1ScannerName, assetClass: 'SCANNER', faction: 'player', site: 'earth' },
+      { id: 'tender-1', name: 'ESS Rhein', assetClass: 'TENDER', faction: 'player', site: 'earth', workforce: 3 },
+      { id: 'tender-2', name: 'ESS Yellowstone', assetClass: 'TENDER', faction: 'player', site: 'earth', workforce: 3 },
+      { id: 'cruiser-1', name: 'ESS Bahia', assetClass: 'CRUISER', faction: 'player', site: 'earth' },
+      { id: 'destroyer-1', name: 'ESS Grom', assetClass: 'DESTROYER', faction: 'player', site: 'earth' },
       ...spawns.map((site, index) => ({
         id: MONSTER_IDS[index]!, assetClass: 'CRUISER' as const, faction: 'monsters' as const, site,
       })),
@@ -64,7 +65,7 @@ export function mission03Variant(seed: number): VariantPlan {
       return { kind: 'mission-failed', cause: 'Earth was destroyed.' };
     }
     const tender = kills.find((event) => event.victim.faction === 'player' && event.victim.assetClass === 'TENDER');
-    if (tender) return { kind: 'mission-failed', cause: `${tender.victim.id} was destroyed before deployment.` };
+    if (tender) return { kind: 'mission-failed', cause: `${tender.victim.name ?? tender.victim.id} was destroyed before deployment.` };
     const colony = kills.find((event) => event.victim.faction === 'player'
       && (event.victim.assetClass === 'HABITAT' || event.victim.assetClass === 'EXTRACTOR'));
     if (colony) return { kind: 'mission-failed', cause: `A deployed colony ${colony.victim.assetClass} was destroyed.` };

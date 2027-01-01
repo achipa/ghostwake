@@ -171,7 +171,7 @@ test('rewind the Ghost Scout without losing the Scanner report, then start the n
   await expect(report).toBeVisible();
   await piece(page,'scanner-1').press('Enter');
   await button(page,'Select Barnard b').press('Enter');
-  await expect(page.getByRole('alert').filter({hasText:"Scanner-1's path is locked through Tick 3"})).toBeVisible();
+  await expect(page.getByRole('alert').filter({hasText:"ESS Beagle (Scanner Mk 1)'s path is locked through Tick 3"})).toBeVisible();
   await move(page,'scout-1',0,'ross-128-b');
   await move(page,'scout-1',3,'earth');
   await expect(ruler(page)).toHaveValue('4');

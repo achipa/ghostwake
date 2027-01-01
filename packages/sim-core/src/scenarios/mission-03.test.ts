@@ -11,6 +11,10 @@ describe('Mission 3: Welcome to the Neighborhood', () => {
     expect(fleet.map((asset) => asset.assetClass).sort()).toEqual([
       'CRUISER', 'DESTROYER', 'SCANNER', 'SCOUT', 'TENDER', 'TENDER',
     ]);
+    expect(fleet.map(({id,name}) => [id,name])).toEqual(expect.arrayContaining([
+      ['scout-1','ESS Acadia'], ['scanner-1','ESS Beagle'], ['tender-1','ESS Rhein'],
+      ['tender-2','ESS Yellowstone'], ['cruiser-1','ESS Bahia'], ['destroyer-1','ESS Grom'],
+    ]));
     const blocked = resolveEpoch({
       setup: { ...variant.setup, lastTick: 1 },
       orders: { player: [{ kind: 'Build', tick: 1, assetClass: 'DESTROYER', outputId: 'illegal-destroyer',

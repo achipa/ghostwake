@@ -1,6 +1,7 @@
 import type { HiddenStrikeLevel, VariantPlan } from '../contracts.js';
 import type { Asset, EconomyRules, EpochTrace, Snapshot } from '../model.js';
 import { hullStats } from '../rules.js';
+import { mission1ScannerName, mission1ScoutName } from '../levels/wormhole-mission.js';
 import { EXOPLANET_MESH_10, EXOPLANET_SITES, monsterSpawns } from './exoplanet-mesh-10.js';
 
 const economy: EconomyRules = { initialMaterials: 0, incomeByTick: {}, workforcePerTick: 0 };
@@ -22,8 +23,8 @@ export function mission02Variant(seed: number): VariantPlan {
   };
   const assets: Asset[] = [
     { id: 'earth-hub', assetClass: 'ANSIBLE_HUB', faction: 'player', site: 'earth', domain: 'ON_WORLD', mark: 1 },
-    { id: 'scout-1', assetClass: 'SCOUT', faction: 'player', site: 'earth' },
-    { id: 'scanner-1', assetClass: 'SCANNER', faction: 'player', site: 'earth' },
+    { id: 'scout-1', name: mission1ScoutName, assetClass: 'SCOUT', faction: 'player', site: 'earth' },
+    { id: 'scanner-1', name: mission1ScannerName, assetClass: 'SCANNER', faction: 'player', site: 'earth' },
     ...spawns.map((site, index) => ({
       id: MONSTER_IDS[index]!, assetClass: 'CRUISER' as const, faction: 'monsters' as const, site,
     })),

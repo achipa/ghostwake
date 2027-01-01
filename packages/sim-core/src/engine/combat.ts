@@ -5,8 +5,9 @@ export const factions = ['player', 'ai', 'monsters'] as const;
 export const compare = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
 export const byId = (left: AssetIdentity, right: AssetIdentity): number => compare(left.id, right.id);
 export const bySite = (left: Asset, right: Asset): number => compare(left.site, right.site) || byId(left, right);
-export const identity = ({ id, assetClass, faction, mark, developmentFactors }: AssetIdentity): AssetIdentity => ({
+export const identity = ({ id, assetClass, faction, name, mark, developmentFactors }: AssetIdentity): AssetIdentity => ({
   id, assetClass, faction,
+  ...(name !== undefined && {name}),
   ...(mark !== undefined && {mark}),
   ...(developmentFactors !== undefined && {developmentFactors}),
 });

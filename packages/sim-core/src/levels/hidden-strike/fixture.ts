@@ -58,8 +58,10 @@ export function createVariants(scenario: ScenarioFixture): ReadonlyMap<string, V
     const strike = settled.assets.find((asset) => asset.id === strikeId && asset.faction === 'ai');
     if (strike?.site === 'earth' && !settled.assets.some((asset) =>
       asset.faction === 'player' && asset.assetClass === 'Destroyer' && asset.site === 'earth')) {
-      const { id, faction, assetClass, site } = strike;
-      return { kind: 'earth-lost', capture: { tick: settled.tick, attacker: { id, faction, assetClass }, site } };
+      const { id, faction, assetClass, name, site } = strike;
+      return { kind: 'earth-lost', capture: { tick: settled.tick, attacker: {
+        id, faction, assetClass, ...(name !== undefined && {name}),
+      }, site } };
     }
     if (trace.events.some((event) => event.kind === 'kill' && event.tick === settled.tick && event.victim.faction === 'ai'
       && (event.victim.id === strikeId || (event.victim.id === yardId && settled.tick < launchTick)))) {

@@ -67,7 +67,7 @@ export const crystallizeHistory: CrystallizeHistory = (previous, accepted, playe
   };
   const deadline = (asset: AssetIdentity, byTick: Tick, evidenceId: FactId) => addLock({
     kind: 'existence-deadline', id: factId('existence', evidenceId, asset.id, byTick),
-    asset: { id: asset.id, assetClass: asset.assetClass, faction: asset.faction }, byTick, evidenceId,
+    asset: { id: asset.id, assetClass: asset.assetClass, faction: asset.faction, ...(asset.name !== undefined && {name: asset.name}) }, byTick, evidenceId,
   });
 
   for (const event of accepted.events) {

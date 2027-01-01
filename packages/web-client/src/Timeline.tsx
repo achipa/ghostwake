@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, Crosshair, Eye, Factory, LockKeyhole, Navigation, Pause, Play, Radar, Radio, RotateCcw, Timer, Trash2, X } from 'lucide-react';
-import type { Disclosure, Draft, Order } from '@ghostwake/sim-core/client';
+import type { Asset, Disclosure, Draft, Order } from '@ghostwake/sim-core/client';
 import { factTick, orderAssetIds, orderName, slotKey, slotOf } from './presentation';
 
 export function pinned(id: string, tick: number, facts: readonly Disclosure[]) {
@@ -31,11 +31,12 @@ interface TimelineProps {
   onControl: () => void; onScrub: (tick: number) => void;
   onHighlight: (order: Order | null) => void;
   focusedAssets: readonly string[];
+  assets: readonly Asset[];
   onRemove: (orders: Draft) => boolean; onRetime: (orders: Draft, target: number) => boolean;
   zeroBased?: boolean; guideRewind?: boolean;
 }
 
-export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canNext, control, canResolve, onControl, focusedAssets, onScrub, onHighlight, onRemove, onRetime, zeroBased, guideRewind }: TimelineProps) {
+export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canNext, control, canResolve, onControl, focusedAssets, assets, onScrub, onHighlight, onRemove, onRetime, zeroBased, guideRewind }: TimelineProps) {
   const offsetLabel = zeroBased ? 1 : 0;
   const scroll = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
@@ -142,7 +143,7 @@ export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canN
           const order = group[0]!;
           const locked = pinned(order.kind === 'Build' ? order.outputId : order.unitId, step, facts);
           const emphasis = focusedAssets.length ? (group.some((entry) => orderAssetIds(entry).some((id) => focusedAssets.includes(id))) ? 'related' : 'muted') : undefined;
-          const label = `${orderName(order)}, ${step-offsetLabel} → ${step + group.length-offsetLabel}`;
+          const label = `${orderName(order,assets)}, ${step-offsetLabel} → ${step + group.length-offsetLabel}`;
           return <span className="command-hover" key={slotKey(slotOf(order))} onPointerEnter={() => onHighlight(order)} onPointerLeave={() => onHighlight(null)}>
           <button className="command-chip" title={label} aria-label={label} data-locked={locked} data-emphasis={emphasis} disabled={ordersClosed}
             onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) onHighlight(order); }} onBlur={() => onHighlight(null)}
@@ -164,7 +165,7 @@ export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canN
         })}
         {facts.some((fact) => fact.kind !== 'arrival' && factTick(fact) === step) && <LockKeyhole role="img" size={13} className="rail-lock" aria-label={`History locked ${zeroBased ? 'at Tick' : 'in round'} ${step-offsetLabel}`}/>}
       </div></div>)}</div></div>
-    {active && <div className="chip-inspect" role="group" aria-label="Edit command"><strong>{orderName(active)}</strong><label>From <input type="number" min={1-offsetLabel} max={end-1-offsetLabel} value={target-offsetLabel} onChange={(event) => setTarget(event.target.valueAsNumber+offsetLabel)}/></label><span>→ {target+groupOf(active).length-offsetLabel}</span>
+    {active && <div className="chip-inspect" role="group" aria-label="Edit command"><strong>{orderName(active,assets)}</strong><label>From <input type="number" min={1-offsetLabel} max={end-1-offsetLabel} value={target-offsetLabel} onChange={(event) => setTarget(event.target.valueAsNumber+offsetLabel)}/></label><span>→ {target+groupOf(active).length-offsetLabel}</span>
       <button disabled={!Number.isSafeInteger(target) || target < 1 || target >= end || target === active.tick} onClick={() => { if(onRetime(groupOf(active),target)) setInspected(null); }}>Reschedule</button>
       <button onClick={() => { if(onRemove(groupOf(active))) setInspected(null); }}><Trash2 size={14}/>Delete command</button><button aria-label="Close command" onClick={() => setInspected(null)}><X size={14}/></button></div>}
   </section>;

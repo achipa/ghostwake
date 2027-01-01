@@ -20,6 +20,8 @@ it('starts First Contact independently and keeps the survey, combat and raid seq
   expect(state.view.rules.lastTick).toBe(15);
   expect(state.view.rules.jobs).toEqual({});
   expect(state.view.initial.ownAssets.map(({id}) => id).sort()).toEqual(['earth-destroyer','earth-hub','recon']);
+  expect(state.view.initial.ownAssets.map(({id,name}) => [id,name])).toContainEqual(['recon','ESS Arctowski']);
+  expect(state.view.initial.ownAssets.map(({id,name}) => [id,name])).toContainEqual(['earth-destroyer','ESS Formidable']);
   const chart = chartAt(state.view.rules, state.view.facts, 0);
   expect(chart.sites).toEqual(['earth','proxima-b','barnard-b','ross-128-b']);
   expect(chart.edges).toEqual(scenario.edges);

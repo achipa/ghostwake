@@ -2,7 +2,7 @@ import { Application, Container, Graphics, ImageSource, Matrix, MeshPlane, Sprit
 import atlasData from '../assets/starmap/starmap-atlas.json';
 import atlasUrl from '../assets/starmap/starmap-atlas.webp';
 import nebulaUrl from '../assets/starmap/starmap-nebula.webp';
-import { additionalPlanetAssets, pieceFrame, planetFrame } from './art';
+import { pieceFrame, planetFrame } from './art';
 import type { MapArtPiece, MapArtScene, MapPoint, Presence } from './scene';
 import { PLANET_BODY_SIZE, SHIP_BODY_SIZE, wormholePoint } from './layout';
 
@@ -41,14 +41,6 @@ async function loadImage(url: string) {
   image.src = url;
   await image.decode();
   return image;
-}
-
-function rasterize(image: HTMLImageElement, size = 256) {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  canvas.getContext('2d')!.drawImage(image, 0, 0, size, size);
-  return canvas;
 }
 
 // Erode the baked-in pinprick stars so only the static starfield layer carries stars.
@@ -264,29 +256,21 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
   const app = new Application();
   let sheet: Spritesheet | undefined;
   let nebula: Texture | undefined;
-  const planetTextures = new Map<string, Texture>();
   const destroy = () => {
     if (app.renderer) app.destroy(false, { children: true });
     else app.stage.destroy({ children: true });
     sheet?.destroy(true);
     nebula?.destroy(true);
-    for (const texture of planetTextures.values()) texture.destroy(true);
   };
   try {
     await app.init({ canvas, preference: ['webgl'], autoStart: false, antialias: true, background: 0x080e21 });
     if (isCancelled()) { destroy(); return null; }
     // Load the bundled URLs directly, without a fetch or worker that would fail on file://.
-    const [atlasImage, nebulaImage, additionalPlanets] = await Promise.all([
-      loadImage(atlasUrl), loadImage(nebulaUrl),
-      Promise.all(Object.entries(additionalPlanetAssets).map(async ([id, url]) => [id, await loadImage(url)] as const)),
-    ]);
+    const [atlasImage, nebulaImage] = await Promise.all([loadImage(atlasUrl), loadImage(nebulaUrl)]);
     if (isCancelled()) { destroy(); return null; }
     sheet = new Spritesheet(new Texture({ source: new ImageSource({ resource: atlasImage, autoGenerateMipmaps: true }) }), atlasData);
     sheet.parseSync();
     nebula = new Texture({ source: new ImageSource({ resource: removeStars(nebulaImage) }) });
-    for (const [id, image] of additionalPlanets) {
-      planetTextures.set(id, Texture.from(rasterize(image)));
-    }
   } catch (error) {
     destroy();
     throw error;
@@ -337,7 +321,7 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
       });
       reconcile(sites, scene.sites, now, ({ id }) => {
         const node = planets.addChild(new Container<Graphics | Sprite>());
-        node.addChild(new Graphics(), sprite(planetTextures.get(id) ?? textures[planetFrame(id)]!, PLANET_SIZE), new Graphics());
+        node.addChild(new Graphics(), sprite(textures[planetFrame(id)]!, PLANET_SIZE), new Graphics());
         return node;
       }, (node, data) => {
         siteData.set(data.id, data);

@@ -276,11 +276,11 @@ function Board({ session, state, stage = 4, onNextMission, onResetCampaign, onCh
     sample.detected.some((contact) => contact.assetClass === 'Shipyard')));
   const held = facts.some((fact) => fact.kind === 'arrival');
   const hint = mission1 || stage !== 4 ? undefined
-    : sightedYard && held ? 'Earth held. Rewind without changing the upload. Order the Destroyer to raid the sighted yard after the upload but before launch.'
-    : sightedYard ? 'Yard sighted. Rewind now to keep the upload locked, then send the Destroyer to raid the yard before launch.'
-    : surveyed ? 'Survey received. If it found no yard, escort the Scanner to the other branch.'
-    : attempt === 1 ? 'Send the Scanner through Proxima b to Barnard b or Ross 128 b. Plan one round to scan for size L, then return to Earth to transmit. Leave the Destroyer at Earth.'
-    : 'If the Scanner was ambushed last cycle, escort it with the Destroyer. After uploading a yard sighting, rewind and plan a raid before launch.';
+    : sightedYard && held ? 'Earth held. Rewind without changing the upload. Order ESS Formidable (Destroyer Mk 1) to raid the sighted yard after the upload but before launch.'
+    : sightedYard ? 'Yard sighted. Rewind now to keep the upload locked, then send ESS Formidable (Destroyer Mk 1) to raid the yard before launch.'
+    : surveyed ? 'Survey received. If it found no yard, escort ESS Arctowski (Scanner Mk 1) to the other branch.'
+    : attempt === 1 ? 'Send ESS Arctowski (Scanner Mk 1) through Proxima b to Barnard b or Ross 128 b. Plan one round to scan for size L, then return to Earth to transmit. Leave ESS Formidable (Destroyer Mk 1) at Earth.'
+    : 'If ESS Arctowski (Scanner Mk 1) was ambushed last cycle, escort it with ESS Formidable (Destroyer Mk 1). After uploading a yard sighting, rewind and plan a raid before launch.';
   const transmittedMonsters = new Set(facts.flatMap((fact) => fact.kind === 'delivery'
     && fact.delivery.endpoint === 'earth' && fact.delivery.receiver.id === 'earth-hub'
     ? fact.delivery.samples.flatMap((sample) => sample.detected.flatMap((asset) =>
@@ -434,7 +434,7 @@ function Board({ session, state, stage = 4, onNextMission, onResetCampaign, onCh
       {note && <p className="flight-notice" role="alert">{note}</p>}
       </div>
       <div id="timeline-overlay" className="timeline-overlay" hidden={!timelineOpen}>
-      <Timeline tick={position} end={end} facts={facts} draft={draft} focusedAssets={focusedAssets} onHighlight={setHighlighted} readOnly={!timelineOpen || !!play?.running || !!confirm || !!tourStep || !!reference} ordersClosed={!editable} canNext={(terminal || failed) ? tick < playbackView.outcome.tick : !play && (!!view.rules.openEnded || tick < view.rules.lastTick)}
+      <Timeline tick={position} end={end} facts={facts} draft={draft} focusedAssets={focusedAssets} assets={view.initial.ownAssets} onHighlight={setHighlighted} readOnly={!timelineOpen || !!play?.running || !!confirm || !!tourStep || !!reference} ordersClosed={!editable} canNext={(terminal || failed) ? tick < playbackView.outcome.tick : !play && (!!view.rules.openEnded || tick < view.rules.lastTick)}
         zeroBased={!!mission1} guideRewind={guideRewind} control={play ? play.running ? 'Pause' : 'Continue' : failed ? 'Retry' : 'Resolve'} canResolve={failed || !!play || (!terminal && preview.canResolve)} onControl={transport} onScrub={(next) => scrub(next-1)}
         onRemove={(orders) => edit(orders.map((order) => ({kind:'remove',slot:slotOf(order)})))} onRetime={(orders,next) => {
           const replacements = orders.map((order): Order => ({...order,tick:next+order.tick-orders[0]!.tick}));
@@ -479,7 +479,7 @@ function Board({ session, state, stage = 4, onNextMission, onResetCampaign, onCh
           <small>{mission1 ? `Tick ${tick} → ${tick + 1}` : `Next map: ${position} → ${position + 1}`}</small>
           {utilityShip && !uploads.length && <button className="ge-primary utility-upload" disabled
             title={view.rules.transmitDisabledFor?.includes(asset.id) ? 'This ship has no Ansible uplink.' : 'Transmit requires a friendly hub within range.'}><Radio size={15}/>Transmit</button>}
-          {uploads.map(({value,issue}) => value.kind === 'Transmit' && <button key={value.receiverId} className={utilityShip ? 'ge-primary utility-upload' : undefined} disabled={!!issue} title={issue?.message} onClick={() => place(asset,value)}><Radio size={15}/>Transmit to {entityName(value.receiverId)}</button>)}
+          {uploads.map(({value,issue}) => value.kind === 'Transmit' && <button key={value.receiverId} className={utilityShip ? 'ge-primary utility-upload' : undefined} disabled={!!issue} title={issue?.message} onClick={() => place(asset,value)}><Radio size={15}/>Transmit to {entityName(value.receiverId,known.ownAssets)}</button>)}
           {deploy?.value.kind === 'DeployColony' && <button className="ge-primary" disabled={!!deploy.issue}
             title={deploy.issue?.message} onClick={() => place(asset,deploy.value)}><Users size={15}/>Deploy Colony</button>}
           {canEngage && canRaid && <button title="Targets detected hostile ships first, then a shipyard located by sensors or uploaded intel." onClick={() => place(asset,{kind:'Raid'})}><Crosshair size={15}/>Raid system</button>}

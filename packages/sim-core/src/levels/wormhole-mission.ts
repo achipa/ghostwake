@@ -8,6 +8,10 @@ export const scannerId = 'scanner-1';
 export const scoutId = 'scout-1';
 export const wormholeDeadline = 5;
 export const crystalSignature = 3;
+export const mission1ScannerName = 'ESS Beagle';
+export const mission1ScoutName = 'ESS Acadia';
+const mission1ScannerLabel = `${mission1ScannerName} (Scanner Mk 1)`;
+const mission1ScoutLabel = `${mission1ScoutName} (Scout Mk 1)`;
 
 export type Mission1DiagnosticCode = 'RESET_TRAP' | 'VOLATILE_SCAN_BREACH' | 'LATE_RECALL'
   | 'SEQUENTIAL_TIMEOUT' | 'PARTIAL_REWIND_TIMEOUT' | 'MISSING_RETURN_TRIP' | 'MISSING_UPLOAD' | 'NO_CRYSTALS' | 'WRONG_UPLOAD'
@@ -21,28 +25,28 @@ export type Mission1Status = {
 );
 
 export const lockedScannerEditMessage = (tick: number) =>
-  `Scanner-1's path is locked through Tick ${tick} because it transmitted its report. Leave Scanner-1 alone and edit your dashed Ghost Scout-1 at Tick 0 instead.`;
+  `${mission1ScannerLabel}'s path is locked through Tick ${tick} because it transmitted its report. Leave ${mission1ScannerLabel} alone and edit your dashed Ghost ${mission1ScoutLabel} at Tick 0 instead.`;
 
 export function newWormholeAttempt(previous?: Mission1Status): Mission1Status {
   return { volatileSystem: 'uncollapsed', hadLockedScannerInPriorAttempt: !!previous
     && (previous.hadLockedScannerInPriorAttempt || previous.volatileSystem !== 'uncollapsed') };
 }
 
-const blindMessage = "Without a Scanner Transmit, Scout-1 scanned blind and hit the volatile vein. Send Scanner-1 to sweep an exoplanet, then return to Earth and Transmit before the Scout's scan finishes.";
+const blindMessage = `Without a Scanner Transmit, ${mission1ScoutLabel} scanned blind and hit the volatile vein. Send ${mission1ScannerLabel} to sweep an exoplanet, then return to Earth and Transmit before the Scout's scan finishes.`;
 
 function coaching(code: Exclude<Mission1DiagnosticCode, 'LOCKED_SCANNER_EDIT' | 'UNSCANNED_BLIND_BREACH'>, volatile: OuterSite, safe: OuterSite) {
   const volatileName = siteName(volatile);
   const safeName = siteName(safe);
   switch (code) {
     case 'RESET_TRAP': return `Reset erased your Scanner's lock, so the unstable vein wasn't pinned anymore and shifted to ${volatileName}. Keep the locked report\u2014scrub the timeline slider back to Tick 0 instead of resetting.`;
-    case 'VOLATILE_SCAN_BREACH': return `Your Scanner's warning (DO NOT SCAN ${volatileName.toUpperCase()}) is now locked in history\u2014but Scout-1 never transmitted, so it's still a Ghost. Don't Reset! Scrub the timeline back to Tick 0 and redirect Scout-1 to ${safeName}.`;
-    case 'LATE_RECALL': return `Good instinct pulling Scout-1 off ${volatileName}, but there aren't enough ticks left to cross to ${safeName}, return, and transmit. Don't react in the present\u2014scrub back to Tick 0 and change where Scout-1 launched.`;
-    case 'SEQUENTIAL_TIMEOUT': return `The wormhole goes critical at Tick ${wormholeDeadline}\u2014too fast to wait for Scanner-1 before launching. Your Scanner's report is already locked; scrub back to Tick 0 and launch Scout-1 to ${safeName} in parallel.`;
-    case 'PARTIAL_REWIND_TIMEOUT': return `So close\u2014Scout-1 needs all ${wormholeDeadline} ticks to fly out, scan for size L, return to Earth, and transmit. Scrub all the way back to Tick 0 so it leaves Earth immediately for ${safeName}.`;
-    case 'MISSING_RETURN_TRIP': return `Scout-1 finished scanning and retrieving the stabilizing crystals at ${safeName}\u2014now bring them home! Queue a move back to Earth at Tick 3 and transmit at Tick 4.`;
-    case 'MISSING_UPLOAD': return 'Scout-1 returned to Earth with the scan. Transmit to Earth Hub at Tick 4.';
-    case 'NO_CRYSTALS': return `Scout-1 finished scanning, but this world has no stabilizing crystals. Keep the locked report and scrub back to Tick 0 to launch Scout-1 to ${safeName}.`;
-    case 'WRONG_UPLOAD': return 'Scout-1 uploaded a scan without stabilizing crystals. The upload locked its path, so reset the attempt to try again.';
+    case 'VOLATILE_SCAN_BREACH': return `Your Scanner's warning (DO NOT SCAN ${volatileName.toUpperCase()}) is now locked in history\u2014but ${mission1ScoutLabel} never transmitted, so it's still a Ghost. Don't Reset! Scrub the timeline back to Tick 0 and redirect ${mission1ScoutLabel} to ${safeName}.`;
+    case 'LATE_RECALL': return `Good instinct pulling ${mission1ScoutLabel} off ${volatileName}, but there aren't enough ticks left to cross to ${safeName}, return, and transmit. Don't react in the present\u2014scrub back to Tick 0 and change where ${mission1ScoutLabel} launched.`;
+    case 'SEQUENTIAL_TIMEOUT': return `The wormhole goes critical at Tick ${wormholeDeadline}\u2014too fast to wait for ${mission1ScannerLabel} before launching. Your Scanner's report is already locked; scrub back to Tick 0 and launch ${mission1ScoutLabel} to ${safeName} in parallel.`;
+    case 'PARTIAL_REWIND_TIMEOUT': return `So close\u2014${mission1ScoutLabel} needs all ${wormholeDeadline} ticks to fly out, scan for size L, return to Earth, and transmit. Scrub all the way back to Tick 0 so it leaves Earth immediately for ${safeName}.`;
+    case 'MISSING_RETURN_TRIP': return `${mission1ScoutLabel} finished scanning and retrieving the stabilizing crystals at ${safeName}\u2014now bring them home! Queue a move back to Earth at Tick 3 and transmit at Tick 4.`;
+    case 'MISSING_UPLOAD': return `${mission1ScoutLabel} returned to Earth with the scan. Transmit to Earth Hub at Tick 4.`;
+    case 'NO_CRYSTALS': return `${mission1ScoutLabel} finished scanning, but this world has no stabilizing crystals. Keep the locked report and scrub back to Tick 0 to launch ${mission1ScoutLabel} to ${safeName}.`;
+    case 'WRONG_UPLOAD': return `${mission1ScoutLabel} uploaded a scan without stabilizing crystals. The upload locked its path, so reset the attempt to try again.`;
   }
 }
 
@@ -141,8 +145,8 @@ export function dawnOfWormholeTravel(): HiddenStrikeLevel {
     id, orders: [], evaluateTerminal: () => null,
     setup: { ...rules, resources: { player: economy, ai: economy }, initialAssets: [
       { id: 'earth-hub', assetClass: 'AnsibleHub', faction: 'player', site: 'earth' },
-      { id: scannerId, assetClass: 'Scanner', faction: 'player', site: 'earth' },
-      { id: scoutId, assetClass: 'Scout', faction: 'player', site: 'earth' },
+      { id: scannerId, name: mission1ScannerName, assetClass: 'Scanner', faction: 'player', site: 'earth' },
+      { id: scoutId, name: mission1ScoutName, assetClass: 'Scout', faction: 'player', site: 'earth' },
     ] },
   };
   return {
