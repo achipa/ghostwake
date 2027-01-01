@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, ImageSource, Matrix, Sprite, Spritesheet, Texture } from 'pixi.js';
+import { Application, Container, Graphics, ImageSource, Matrix, MeshPlane, Sprite, Spritesheet, Texture } from 'pixi.js';
 import atlasData from '../assets/starmap/starmap-atlas.json';
 import atlasUrl from '../assets/starmap/starmap-atlas.webp';
 import nebulaUrl from '../assets/starmap/starmap-nebula.webp';
@@ -18,6 +18,23 @@ const SHIP_SIZE = SHIP_BODY_SIZE;
 const ANGLE = Math.PI * 2;
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const progress = (now: number, start: number, duration: number) => Math.max(0, Math.min(1, (now - start) / duration));
+const randomStar = (index: number) => {
+  let value = Math.imul(index + 1, 0x45d9f3b);
+  value ^= value >>> 16;
+  value = Math.imul(value, 0x45d9f3b);
+  return (value ^ (value >>> 16)) >>> 0;
+};
+
+// Ripple distances are in nebula texture pixels (1536 x 1024).
+const NEBULA_MOTION = {
+  parallax: .05,
+  overscan: 1.14,
+  amplitude: 24,
+  wavelength: 520,
+  periodMs: 12000,
+  verticesX: 25,
+  verticesY: 17,
+} as const;
 
 async function loadImage(url: string) {
   const image = new Image();
@@ -31,6 +48,18 @@ function rasterize(image: HTMLImageElement, size = 256) {
   canvas.width = size;
   canvas.height = size;
   canvas.getContext('2d')!.drawImage(image, 0, 0, size, size);
+  return canvas;
+}
+
+// Erode the baked-in pinprick stars so only the static starfield layer carries stars.
+function removeStars(image: HTMLImageElement) {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext('2d')!;
+  context.drawImage(image, 0, 0);
+  context.globalCompositeOperation = 'darken';
+  for (const [x, y] of [[5, 0], [-5, 0], [0, 5], [0, -5]] as const) context.drawImage(image, x, y);
   return canvas;
 }
 
@@ -133,6 +162,16 @@ function sprite(texture: Texture, size: number) {
   node.anchor.set(.5);
   node.setSize(size);
   return node;
+}
+
+function drawStars(g: Graphics, width: number, height: number) {
+  g.clear();
+  for (let index = 0; index < 92; index++) {
+    const x = (randomStar(index * 3) % 10000) / 10000 * width;
+    const y = (randomStar(index * 3 + 1) % 10000) / 10000 * height;
+    const radius = .35 + (randomStar(index * 3 + 2) % 1000) / 1000 * .8;
+    g.circle(x, y, radius).fill({ color: 0xdcefff, alpha: .3 + radius * .45 });
+  }
 }
 
 interface PieceNode {
@@ -244,7 +283,7 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
     if (isCancelled()) { destroy(); return null; }
     sheet = new Spritesheet(new Texture({ source: new ImageSource({ resource: atlasImage, autoGenerateMipmaps: true }) }), atlasData);
     sheet.parseSync();
-    nebula = new Texture({ source: new ImageSource({ resource: nebulaImage }) });
+    nebula = new Texture({ source: new ImageSource({ resource: removeStars(nebulaImage) }) });
     for (const [id, image] of additionalPlanets) {
       planetTextures.set(id, Texture.from(rasterize(image)));
     }
@@ -253,7 +292,22 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
     throw error;
   }
   const textures = sheet.textures;
-  const background = app.stage.addChild(new Sprite(nebula));
+  const background = app.stage.addChild(new MeshPlane({ texture: nebula, verticesX: NEBULA_MOTION.verticesX, verticesY: NEBULA_MOTION.verticesY }));
+  const starfield = app.stage.addChild(new Graphics());
+  const positionBuffer = background.geometry.getAttribute('aPosition').buffer;
+  const restingVertices = new Float32Array(positionBuffer.data);
+  let backgroundOrigin: MapPoint = [0, 0];
+  let backgroundOffset: MapPoint = [0, 0];
+  let rolling = false;
+  const placeBackground = () => {
+    // Clamp parallax so neither it nor the ripple can pull an edge into view.
+    const ripple = NEBULA_MOTION.amplitude * background.scale.x;
+    const shift = (axis: 0 | 1) => {
+      const limit = Math.max(0, -backgroundOrigin[axis] - ripple);
+      return Math.max(-limit, Math.min(limit, backgroundOffset[axis] * NEBULA_MOTION.parallax));
+    };
+    background.position.set(backgroundOrigin[0] - shift(0), backgroundOrigin[1] - shift(1));
+  };
   const viewport = app.stage.addChild(new Container());
   const mask = app.stage.addChild(new Graphics());
   viewport.mask = mask;
@@ -275,6 +329,8 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
   return {
     update(scene: MapArtScene) {
       const now = performance.now();
+      backgroundOffset = scene.backgroundOffset;
+      placeBackground();
       reconcile(lanes, scene.lanes, now, () => laneLayer.addChild(new Graphics()), (node, { id, path }) => {
         lanePaths.set(id, path);
         drawLane(node, path);
@@ -330,13 +386,35 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
       if (app.screen.width !== width || app.screen.height !== height || app.renderer.resolution !== resolution) {
         app.renderer.resize(width, height, resolution);
       }
-      const scale = Math.max(width / background.texture.width, height / background.texture.height);
+      const scale = Math.max(width / background.texture.width, height / background.texture.height) * NEBULA_MOTION.overscan;
       background.scale.set(scale);
-      background.position.set((width - background.width) / 2, (height - background.height) / 2);
+      backgroundOrigin = [(width - background.texture.width * scale) / 2, (height - background.texture.height * scale) / 2];
+      placeBackground();
+      drawStars(starfield, width, height);
       mask.clear().rect(x, y, w, h).fill(0xffffff);
       world.setFromMatrix(new Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
     },
     draw(now: number, still: boolean) {
+      const vertices = positionBuffer.data;
+      if (still) {
+        if (rolling) {
+          vertices.set(restingVertices);
+          positionBuffer.update();
+          rolling = false;
+        }
+      } else {
+        const time = now * ANGLE / NEBULA_MOTION.periodMs;
+        const wave = ANGLE / NEBULA_MOTION.wavelength;
+        for (let index = 0; index < vertices.length; index += 2) {
+          const x = restingVertices[index]!, y = restingVertices[index + 1]!;
+          const primary = (x * .5 + y * .87) * wave - time;
+          const secondary = (x * .8 - y * .6) * wave * 1.3 + time * .7;
+          vertices[index] = x + (Math.sin(primary) * .6 + Math.sin(secondary) * .4) * NEBULA_MOTION.amplitude;
+          vertices[index + 1] = y + (Math.cos(primary) * .6 + Math.cos(secondary) * .4) * NEBULA_MOTION.amplitude;
+        }
+        positionBuffer.update();
+        rolling = true;
+      }
       let busy = fadeEntries(lanes, now, still);
       busy = fadeEntries(sites, now, still) || busy;
       traffic.clear();
@@ -352,13 +430,13 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
       for (const [id, data] of siteData) {
         const site = sites.get(id);
         if (!site) { siteData.delete(id); continue; }
-        site.node.scale.set((data.target ? 1.16 : 1) * (!still && data.highlight ? 1 + .07 * (1 - Math.cos(now * ANGLE / 850)) : 1));
+        site.node.scale.set(data.scale * (data.target ? 1.16 : 1) * (!still && data.highlight ? 1 + .07 * (1 - Math.cos(now * ANGLE / 850)) : 1));
         site.node.alpha *= (data.dimmed ? .52 : 1) * (data.explored ? 1 : .65);
         busy ||= data.highlight;
       }
       for (const piece of units.values()) busy = animatePiece(piece, now, still) || busy;
       app.render();
-      return !still && busy;
+      return !still;
     },
     destroy,
   };

@@ -8,7 +8,9 @@ import { Check, Crosshair, Navigation, Radar } from 'lucide-react';
 import { buildMapScene, edgeKey } from './starmap/scene';
 import type { MapArtScene, MapPoint } from './starmap/scene';
 import { PixiMap } from './starmap/PixiMap';
-import { MAP_CENTER, MAP_HEIGHT, MAP_WIDTH, wormholePath } from './starmap/layout';
+import {
+  MAP_CENTER, MAP_HEIGHT, MAP_WIDTH, perspectiveForCamera, planetPerspectiveScale, projectMapPoint, wormholePath,
+} from './starmap/layout';
 import { additionalPlanetAssets } from './starmap/art';
 
 const siteNameY = 48;
@@ -123,8 +125,35 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
   const [hover, setHover] = useState<{asset: AssetIdentity; label: string; x: number; y: number; tick: Tick} | null>(null);
   const [pixiReady, setPixiReady] = useState(false);
   const selectedShips = ownAssets.filter(({id}) => selectedUnits.includes(id)).filter(isHull);
-  const { sites, edges, explored, point, lanePath, neighbors, routes, wakes, contacts, ownPieces, assetPosition, presence } =
+  const {
+    sites, edges, explored, point: rawPoint, lanePath: rawLanePath, neighbors,
+    routes: rawRoutes, wakes: rawWakes, contacts: rawContacts, ownPieces: rawOwnPieces,
+    assetPosition: rawAssetPosition, presence,
+  } =
     buildMapScene(view, tick, ownAssets, draft, selectedShips, selectedFact);
+  const perspective = perspectiveForCamera(camera);
+  const point = (site: SiteId, chartSites?: readonly SiteId[]) => projectMapPoint(rawPoint(site, chartSites), perspective);
+  const lanePath = (edge: readonly [SiteId, SiteId], chartSites?: readonly SiteId[]) => {
+    const path = rawLanePath(edge, chartSites);
+    return {
+      start: projectMapPoint(path.start, perspective),
+      end: projectMapPoint(path.end, perspective),
+      ...(path.control && { control: projectMapPoint(path.control, perspective) }),
+    };
+  };
+  const routes = rawRoutes.map((route) => ({ ...route, points: route.points.map((entry) => projectMapPoint(entry, perspective)) }));
+  const wakes = rawWakes.map((wake) => ({ ...wake, points: wake.points.map((entry) => projectMapPoint(entry, perspective)) }));
+  const contacts = rawContacts.map((contact) => ({
+    ...contact,
+    x: projectMapPoint([contact.x, contact.y], perspective)[0],
+    y: projectMapPoint([contact.x, contact.y], perspective)[1],
+  }));
+  const ownPieces = rawOwnPieces.map((piece) => ({
+    ...piece,
+    x: projectMapPoint([piece.x, piece.y], perspective)[0],
+    y: projectMapPoint([piece.x, piece.y], perspective)[1],
+  }));
+  const assetPosition = (asset: Asset) => projectMapPoint(rawAssetPosition(asset), perspective);
   const previousChart = useRef({ sites, edges });
   const [leaving, setLeaving] = useState<(typeof previousChart.current & { chartSites: readonly SiteId[] }) | null>(null);
   useLayoutEffect(() => {
@@ -178,15 +207,19 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
   const tutorialSite = tutorial?.kind === 'anatomy' ? tutorial.site : undefined;
   const tutorialPoint = tutorialSite !== undefined && sites.includes(tutorialSite) ? point(tutorialSite) : undefined;
   const chartOverlay = tutorial?.kind === 'chart' && (() => {
-    const example = sites[0];
-    const connection = example && neighbors(example)[0];
+    const example = [...sites].sort((left, right) =>
+      Math.hypot(point(left)[0] - 35, point(left)[1] - 410)
+      - Math.hypot(point(right)[0] - 35, point(right)[1] - 410))[0];
+    const connection = example && [...neighbors(example)].sort((left, right) =>
+      Math.hypot(point(left)[0] - point(example)[0], point(left)[1] - point(example)[1])
+      - Math.hypot(point(right)[0] - point(example)[0], point(right)[1] - point(example)[1]))[0];
     const [x,y] = example ? point(example) : [0,0];
     const [cx,cy] = connection ? point(connection) : [x,y];
     const center = [(x+cx)/2,(y+cy)/2] as const;
     return <g className="ge-map-tutorial ge-map-overview" aria-hidden="true" pointerEvents="none">
       <MapTutorialLabel name="Timeline moment" target={[275,45]} bend={[210,90]} end={[35,90]}/>
-      {example && <MapTutorialLabel name="Planetary location" target={[x-22,y]} bend={[210,y-12]} end={[35,y-12]}/>}
-      {connection && <MapTutorialLabel name="Wormhole connection" target={center} bend={[210,y+100]} end={[35,y+100]}/>}
+      {connection && <MapTutorialLabel name="Wormhole connection" target={center} bend={[210,240]} end={[35,240]}/>}
+      {example && <MapTutorialLabel name="Planetary location" target={[x-22,y]} bend={[210,410]} end={[35,410]}/>}
     </g>;
   })();
   const tutorialOverlay = tutorialPoint && (() => {
@@ -225,9 +258,15 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       : `${camera.x} ${camera.y} ${camera.width} ${camera.height}`;
   const dragged = pointer && drag.current ? drag.current.asset : null;
   const art: MapArtScene = {
-    viewBox, routes, wakes,
+    viewBox,
+    backgroundOffset: [
+      camera.x + camera.width / 2 - MAP_CENTER[0],
+      camera.y + camera.height / 2 - MAP_CENTER[1],
+    ],
+    routes, wakes,
     sites: sites.map((id) => ({ id, point: point(id), presence: presence(id), explored: explored.has(id),
-      selected: selectedSite === id, target: destinations.has(id), dimmed: destinations.size > 0 && !destinations.has(id), highlight: highlightSite === id })),
+      selected: selectedSite === id, target: destinations.has(id), dimmed: destinations.size > 0 && !destinations.has(id),
+      highlight: highlightSite === id, scale: planetPerspectiveScale(rawPoint(id), perspective) })),
     lanes: edges.map((edge) => ({ id: edgeKey(edge), path: lanePath(edge) })),
     pieces: [
       ...ownPieces.map(({ asset, x, y, locked }) => ({
@@ -326,6 +365,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     {wakes.map(({id,points}) => <polyline key={id} points={polyline(points)} className="ge-wake"/>)}</g>
     {sites.map((site) => {
       const [x, y] = point(site);
+      const perspectiveScale = planetPerspectiveScale(rawPoint(site), perspective);
       const ceiling = Object.hasOwn(scanCeilings, site) ? scanCeilings[site] : undefined;
       const scanSize = ceiling === undefined ? undefined : sizeLabel[ceiling];
       const scanComplete = scanSize === 'S';
@@ -335,7 +375,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       const capture = view.echo?.capture?.site === site ? view.echo.capture : null;
       return <g key={site} transform={`translate(${x} ${y})`}>
         <g role="button" tabIndex={0} aria-label={`Select ${siteName(site)}`} aria-pressed={selectedSite === site} data-move-target={destinations.has(site)} onClick={() => onSite(site)} onKeyDown={(event) => activate(event, () => onSite(site))} className="ge-site ge-chart-enter">
-          <circle r="35" className="ge-site-hit"/><g className="ge-planet-body" data-uncharted={!explored.has(site)}><g className="ge-svg-art" data-command-highlight={highlightSite === site} transform="scale(.7)"><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
+          <circle r="35" className="ge-site-hit"/><g className="ge-planet-body" data-uncharted={!explored.has(site)}><g className="ge-svg-art" data-command-highlight={highlightSite === site} transform={`scale(${.7 * perspectiveScale})`}><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
           {!explored.has(site) && <text className="ge-uncharted" textAnchor="middle" y="6" aria-label="System uncharted"><title>System uncharted</title>?</text>}
           <text x={scanSize ? -4 : 0} y={siteNameY} className="ge-site-name" textAnchor={scanSize ? 'end' : 'middle'}>{siteName(site)}</text>
         </g>

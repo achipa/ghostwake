@@ -26,8 +26,8 @@ const missionNames = {
 const walkthrough = [
   { id: 'chart', area: '.map-wrap', title: 'Star chart', text: <>
     <span><strong>Timeline moment:</strong> The moment the star map is displaying, can be moved BOTH forwards and backwards.</span>
-    <span><strong>Planetary location:</strong> A world you can visit on the chart.</span>
     <span><strong>Wormhole connection:</strong> Every jump takes one tick, regardless of distance.</span>
+    <span><strong>Planetary location:</strong> A world you can visit on the chart.</span>
   </> },
   { id: 'anatomy', area: '.map-wrap', title: 'Earth at a glance', text: <>
     <span><strong>Ghostwake:</strong> This animation means the ship's commands can still be altered.</span>
