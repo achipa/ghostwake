@@ -25,7 +25,9 @@ Ask the user before proceeding if any of these apply:
 
 ## Ship names
 
-Individual ship names are not in the game yet. Ships currently show a class and mark, such as `Destroyer Mk 1`, or a fixed label such as `Scout-1`. These rules apply once the user asks for names. Do not add a name list or change ship labels before then.
+Human starting ships store their locked name in mission setup and display as `ESS <Name> (<Class> Mk <n>)`. Other human ships continue to show their class and mark until named. Alien ships and creatures remain unnamed.
+
+The initial roster is fixed: `scanner-1` is `ESS Beagle`, `scout-1` is `ESS Acadia`, `recon` is `ESS Arctowski`, `earth-destroyer` is `ESS Formidable`, `tender-1` is `ESS Rhein`, `tender-2` is `ESS Yellowstone`, `cruiser-1` is `ESS Bahia`, and `destroyer-1` is `ESS Grom`.
 
 - Use the name of a real historic navy ship.
 - Draw from many navies. No single navy should dominate the stash. Keep each navy to at most 8 entries in a 140-name batch, or 6 percent, whichever is lower for other batch sizes.

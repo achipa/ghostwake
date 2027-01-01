@@ -14,7 +14,10 @@ export function firstContact(base: HiddenStrikeLevel): HiddenStrikeLevel {
       ...variant,
       setup: {
         ...variant.setup, classes, jobs: { Dreadnought: strikeJob },
-        initialAssets: variant.setup.initialAssets.filter((asset) => asset.faction !== 'player' || asset.assetClass !== 'Shipyard'),
+        initialAssets: variant.setup.initialAssets
+          .filter((asset) => asset.faction !== 'player' || asset.assetClass !== 'Shipyard')
+          .map((asset) => asset.id === 'recon' ? { ...asset, name: 'ESS Arctowski' }
+            : asset.id === 'earth-destroyer' ? { ...asset, name: 'ESS Formidable' } : asset),
       },
     };
   };

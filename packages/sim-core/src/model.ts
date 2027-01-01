@@ -83,6 +83,7 @@ export interface AssetIdentity {
   readonly id: EntityId;
   readonly assetClass: AssetClass;
   readonly faction: Faction;
+  readonly name?: string;
   readonly mark?: number;
   readonly developmentFactors?: readonly DevelopmentFactor[];
 }

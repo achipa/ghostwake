@@ -3,7 +3,13 @@ import type { AssetIdentity, Disclosure } from '@ghostwake/sim-core/client';
 import atlas from '../src/assets/starmap/starmap-atlas.json';
 import { pieceFrame, planetFrame } from '../src/starmap/art';
 import { buildMapScene } from '../src/starmap/scene';
+import { assetName } from '../src/presentation';
 import { shellView } from './redacted-shell';
+
+it('shows locked ship names with class and mark but leaves aliens unnamed', () => {
+  expect(assetName({ id:'scanner-1', name:'ESS Beagle', assetClass:'SCANNER', mark:1 })).toBe('ESS Beagle (Scanner Mk 1)');
+  expect(assetName({ id:'monster-1', assetClass:'CRUISER' })).toBe('Cruiser Mk 1');
+});
 
 it('colors crescents from own pieces and current disclosed contacts, not last-known sightings', () => {
   const enemy: AssetIdentity = { id: 'enemy-scout', faction: 'ai', assetClass: 'SCOUT' };

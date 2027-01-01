@@ -25,6 +25,12 @@ const diagnostic = (session: SessionPort, draft: Draft, code: Mission1Diagnostic
   expect(resolve(session, draft).mission1?.diagnostic?.code).toBe(code);
 
 describe('Dawn of Wormhole Travel', () => {
+  it('locks the starting ship names in setup', () => {
+    const ships = dawnOfWormholeTravel().getVariant('dawn-of-wormhole-travel')!.setup.initialAssets
+      .filter((asset) => asset.id !== 'earth-hub').map(({id,name}) => [id,name]);
+    expect(ships).toEqual([['scanner-1','ESS Beagle'],['scout-1','ESS Acadia']]);
+  });
+
   it.each([
     ['barnard-b','ross-128-b','BARNARD B','ROSS 128 B'],
     ['proxima-b','barnard-b','PROXIMA B','BARNARD B'],
