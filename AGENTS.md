@@ -7,7 +7,7 @@
 ## Names and map art
 
 - Before adding or renaming planets, ships or buildings, or making their map art, read and follow [docs/NAMES_AND_ART.md](docs/NAMES_AND_ART.md).
-- Planets use real exoplanet names. Ships use unique historic navy ship names with the `ESS` prefix, shown as `ESS <Name> (<Class> Mk <n>)`. Use the pregenerated stash in `art/names/ship-names.json`; alien ships and creatures remain unnamed.
+- Planets use real exoplanet names. Ships use unique historic navy ship names with the `ESS` prefix, shown as `ESS <Name> (<Class> Mk <n>)`. Spread the stash across navies and historical eras rather than concentrating on the British/U.S. navies or World War II. Exclude specific WWI Central Powers and WWII Axis ships, not entire nationalities. Use the pregenerated stash in `art/names/ship-names.json`; alien ships and creatures remain unnamed.
 - Make map art with the documented image prompts and `art/starmap/build-atlas.py`. Do not hand-draw SVG planets or invent another method.
 - If a file, tool or decision is missing, ask instead of assuming.
 

@@ -28,18 +28,21 @@ Ask the user before proceeding if any of these apply:
 Individual ship names are not in the game yet. Ships currently show a class and mark, such as `Destroyer Mk 1`, or a fixed label such as `Scout-1`. These rules apply once the user asks for names. Do not add a name list or change ship labels before then.
 
 - Use the name of a real historic navy ship.
-- Draw from several nations, not just one.
+- Draw from many navies. No single navy should dominate the stash. Keep each navy to at most 8 entries in a 140-name batch, or 6 percent, whichever is lower for other batch sizes.
+- Spread names across history. Include pre-dreadnought, interwar, Cold War, post-Cold War and modern eras where the ship type fits; do not concentrate the batch in World War II.
+- Include names from Europe, Asia, the Americas, Oceania and elsewhere rather than selecting mostly British and U.S. ships.
 - Names must be easy for an English speaker to read and say.
 - Every name must be unique. Compare names without the prefix and ignore capitalization.
 - Reuse a name only after the current pool is exhausted, then add a sequence number after the name: `ESS Enterprise 2`. Destruction does not make a name available again in the same batch.
-- Avoid names with negative connotations. Do not use ships of the Central Powers navies of World War I or the Axis navies of World War II.
+- Avoid names with negative connotations. Do not use a ship that served a Central Powers navy in World War I or an Axis navy in World War II.
+- The exclusion applies to the ship and its service, not to the entire nationality. German, Japanese and other nations' ships from other periods are eligible, except where another prohibited ship makes the specific name ambiguous or inappropriate.
 - Replace any historic prefix, such as USS or HMS, with `ESS` (Earth starship).
 - Alien ships and creatures do not have names; keep class-and-mark labels.
 - The historic ship type must match the game class: destroyers/fast patrol types for small combat, scout/survey/sloop types for small utility, cruisers for class 3 combat, tenders/repair auxiliaries for class 3 utility, battleships for class 4 combat, and carriers for class 4 utility.
 - Show the name with its class and mark: `ESS <Name> (<Class> Mk <n>)`.
 - For each proposed name, give the user the historic ship, its navy, its period of service and a source.
 
-Any name is disallowed if it is tied to a Central Powers or Axis ship; ask before using another ship that carries the same name.
+Any name tied to a specific Central Powers or WWII Axis ship is disallowed. Ask before using another ship that carries the same name when that could create ambiguity.
 
 The pregenerated 140-name stash is in `art/names/ship-names.json`. It has 40 small-combat, 40 small-utility, 20 class-3-combat, 20 class-3-utility, 10 class-4-combat and 10 class-4-utility entries. Small pools are shared by INTERCEPTOR/DESTROYER or SCOUT/SCANNER.
 
