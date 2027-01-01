@@ -5,7 +5,8 @@ export const sizeLabel = { 1: 'S', 2: 'M', 3: 'L', 4: 'XL' } as const;
 
 const displayClass = (assetClass: string) => hullIdOf(assetClass)
   ? hullIdOf(assetClass)!.split('_').map((part) => part.charAt(0) + part.slice(1).toLowerCase()).join(' ')
-  : assetClass === 'AnsibleHub' ? 'Ansible Hub' : assetClass;
+  : assetClass === 'AnsibleHub' || assetClass === 'ANSIBLE_HUB' ? 'Ansible Hub'
+    : assetClass === 'HABITAT' ? 'Habitat' : assetClass === 'EXTRACTOR' ? 'Extractor' : assetClass;
 export const classNameOf = (assetClass: string, mark?: number) =>
   `${displayClass(assetClass)}${hullIdOf(assetClass) ? ` Mk ${mark ?? 1}` : ''}`;
 export const assetName = (asset: Pick<AssetIdentity,'assetClass' | 'mark'> & Partial<Pick<AssetIdentity,'id'>>) =>
@@ -33,6 +34,7 @@ export function slotKey(slot: OrderSlot): string {
 export function actionName(action: Action): string {
   if (action.kind === 'Move') return `Move to ${siteName(action.site)}`;
   if (action.kind === 'Transmit') return `Transmit to ${entityName(action.receiverId)}`;
+  if (action.kind === 'DeployColony') return 'Deploy Colony';
   return action.kind;
 }
 

@@ -8,11 +8,15 @@ import { Check, Crosshair, Navigation, Radar } from 'lucide-react';
 import { buildMapScene, edgeKey } from './starmap/scene';
 import type { MapArtScene, MapPoint } from './starmap/scene';
 import { PixiMap } from './starmap/PixiMap';
+import { MAP_CENTER, MAP_HEIGHT, MAP_WIDTH, wormholePath } from './starmap/layout';
+import { additionalPlanetAssets } from './starmap/art';
 
 const siteNameY = 48;
 const scanBadge = { x: 2, y: 33, width: 39, height: 19 };
 
 function planet(site: SiteId): ReactNode {
+  const asset = additionalPlanetAssets[site];
+  if (asset) return <image href={asset} x="-30" y="-30" width="60" height="60"/>;
   switch (site) {
     case 'earth': return <><circle r="23" fill="#70cfad"/><path d="M-21-8Q-7-18 0-10T21-5L21 5Q7 1 4 10T-16 15L-22 6Z" fill="#347e8c"/><path d="M-10-19Q-15-5-9 8M3-21Q-1-11 1-4" stroke="#c2f2bb" fill="none" opacity=".65"/></>;
     case 'proxima-b': return <><ellipse rx="24" ry="8" transform="rotate(-24)" fill="none" stroke="#ebc98d" strokeWidth="2"/><circle r="14" fill="#d7a374"/><path d="M-20 11Q1 13 20-11M-13 2L12-4" stroke="#ffdfa1" fill="none" strokeWidth="2"/></>;
@@ -22,7 +26,8 @@ function planet(site: SiteId): ReactNode {
   }
 }
 
-export function AssetGlyph({ assetClass }: { readonly assetClass: AssetClass }) {
+export function AssetGlyph({ assetClass, monster = false }: { readonly assetClass: AssetClass; readonly monster?: boolean }) {
+  if (monster) return <><path d="M0-10Q8-8 11 0Q8 8 0 10Q-8 8-11 0Q-8-8 0-10Z"/><path d="M-5-5Q0 0 5-5M-5 5Q0 0 5 5" fill="none"/><circle r="2.2" fill="currentColor" stroke="none"/></>;
   switch (assetClass) {
     case 'Shipyard': return <path d="M-8-6H-3V-2H3V-6H8V6H3V2H-3V6H-8Z"/>;
     case 'AnsibleHub': return <><path d="M0-8 7 0 0 8-7 0Z"/><circle r="2" fill="currentColor" stroke="none"/></>;
@@ -39,20 +44,21 @@ export function AssetGlyph({ assetClass }: { readonly assetClass: AssetClass }) 
   }
 }
 
-function MapAssetGlyph({ assetClass, locked, onLockInEnd }: {
-  assetClass: AssetClass; locked: boolean; onLockInEnd?: () => void;
+function MapAssetGlyph({ assetClass, locked, monster = false, onLockInEnd }: {
+  assetClass: AssetClass; locked: boolean; monster?: boolean; onLockInEnd?: () => void;
 }) {
+  const scale = hullIdOf(assetClass) ? 'scale(1.2)' : undefined;
   const border = (className?: string) => hullIdOf(assetClass)
-    ? <circle r="15" className={className}/>
+    ? <circle r="18" className={className}/>
     : <rect x="-13" y="-13" width="26" height="26" className={className}/>;
   return locked ? <>
     {border('piece-base')}
-    <g className={onLockInEnd ? 'enemy-lock-in' : undefined} onAnimationEnd={onLockInEnd}><AssetGlyph assetClass={assetClass}/></g>
+    <g transform={scale} className={onLockInEnd ? 'enemy-lock-in' : undefined} onAnimationEnd={onLockInEnd}><AssetGlyph assetClass={assetClass} monster={monster}/></g>
   </> : <>
     <g className="ghost-echoes" aria-hidden="true" pointerEvents="none">
-      {[0, 1].map((echo) => <g key={echo} className="ghost-echo">{border('ghost-border')}<AssetGlyph assetClass={assetClass}/></g>)}
+      {[0, 1].map((echo) => <g key={echo} className="ghost-echo">{border('ghost-border')}<g transform={scale}><AssetGlyph assetClass={assetClass} monster={monster}/></g></g>)}
     </g>
-    <g className="ghost-glyph"><AssetGlyph assetClass={assetClass}/></g>
+    <g className="ghost-glyph" transform={scale}><AssetGlyph assetClass={assetClass} monster={monster}/></g>
   </>;
 }
 
@@ -106,6 +112,8 @@ const bounds = (start: Point, end: Point) => ({
 
 export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onAssetHover, onAssetFocus, onSelectShips, onMove, editable, engaged, producing, callout, tutorial, anchorRef, suppressStats }: MapProps) {
   const svg = useRef<SVGSVGElement>(null);
+  const [camera, setCamera] = useState({ x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT });
+  const pan = useRef<{ id: number; x: number; y: number; camera: typeof camera } | null>(null);
   const drag = useRef<{ asset: Asset; x: number; y: number } | null>(null);
   const boxStart = useRef<{ id: number; origin: Point; x: number; y: number; additive: boolean } | null>(null);
   const [box, setBox] = useState<ReturnType<typeof bounds> | null>(null);
@@ -115,7 +123,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
   const [hover, setHover] = useState<{asset: AssetIdentity; label: string; x: number; y: number; tick: Tick} | null>(null);
   const [pixiReady, setPixiReady] = useState(false);
   const selectedShips = ownAssets.filter(({id}) => selectedUnits.includes(id)).filter(isHull);
-  const { sites, edges, explored, point, neighbors, routes, wakes, contacts, ownPieces, assetPosition, presence } =
+  const { sites, edges, explored, point, lanePath, neighbors, routes, wakes, contacts, ownPieces, assetPosition, presence } =
     buildMapScene(view, tick, ownAssets, draft, selectedShips, selectedFact);
   const previousChart = useRef({ sites, edges });
   const [leaving, setLeaving] = useState<(typeof previousChart.current & { chartSites: readonly SiteId[] }) | null>(null);
@@ -176,9 +184,9 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     const [cx,cy] = connection ? point(connection) : [x,y];
     const center = [(x+cx)/2,(y+cy)/2] as const;
     return <g className="ge-map-tutorial ge-map-overview" aria-hidden="true" pointerEvents="none">
-      <MapTutorialLabel name="Timeline moment" target={[139,36]} bend={[35,90]} end={[0,90]} side="left"/>
-      {example && <MapTutorialLabel name="Planetary location" target={[x-22,y]} bend={[30,y-12]} end={[0,y-12]} side="left"/>}
-      {connection && <MapTutorialLabel name="Wormhole connection" target={center} bend={[center[0]-38,y+100]} end={[0,y+100]} side="left"/>}
+      <MapTutorialLabel name="Timeline moment" target={[275,45]} bend={[210,90]} end={[35,90]}/>
+      {example && <MapTutorialLabel name="Planetary location" target={[x-22,y]} bend={[210,y-12]} end={[35,y-12]}/>}
+      {connection && <MapTutorialLabel name="Wormhole connection" target={center} bend={[210,y+100]} end={[35,y+100]}/>}
     </g>;
   })();
   const tutorialOverlay = tutorialPoint && (() => {
@@ -209,30 +217,54 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
   };
   const lane = ([start,end]: readonly [SiteId,SiteId], exiting = false) => {
     const chartSites = exiting ? leaving?.chartSites : sites;
-    const [startX,startY] = point(start, chartSites), [endX,endY] = point(end, chartSites);
-    return <line key={edgeKey([start,end])} x1={startX} y1={startY} x2={endX} y2={endY} className={exiting ? 'ge-lane-exit' : 'ge-lane ge-chart-enter'}/>;
+    return <path key={edgeKey([start,end])} d={wormholePath(lanePath([start,end], chartSites))}
+      className={exiting ? 'ge-lane-exit' : 'ge-lane ge-chart-enter'}/>;
   };
-  const viewBox = tutorialPoint ? `${tutorialPoint[0]-266} ${tutorialPoint[1]-109} 515 230`
-    : tutorial?.kind === 'chart' ? '-285 0 955 428' : '0 0 670 428';
+  const viewBox = tutorialPoint ? `${tutorialPoint[0]-350} ${tutorialPoint[1]-165} 700 330`
+    : tutorial?.kind === 'chart' ? `0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`
+      : `${camera.x} ${camera.y} ${camera.width} ${camera.height}`;
   const dragged = pointer && drag.current ? drag.current.asset : null;
   const art: MapArtScene = {
     viewBox, routes, wakes,
     sites: sites.map((id) => ({ id, point: point(id), presence: presence(id), explored: explored.has(id),
       selected: selectedSite === id, target: destinations.has(id), dimmed: destinations.size > 0 && !destinations.has(id), highlight: highlightSite === id })),
-    lanes: edges.map((edge) => ({ id: edgeKey(edge), start: point(edge[0]), end: point(edge[1]) })),
+    lanes: edges.map((edge) => ({ id: edgeKey(edge), path: lanePath(edge) })),
     pieces: [
       ...ownPieces.map(({ asset, x, y, locked }) => ({
         id: asset.id, assetClass: asset.assetClass, x, y, locked, selected: selectedUnits.includes(asset.id),
         highlight: highlightAssets.includes(asset.id), hidden: asset.id === dragged?.id,
       })),
-      ...contacts.map(({ asset, x, y, locked, lastKnown }) => ({ id: asset.id, assetClass: asset.assetClass, x, y, locked, enemy: true, lastKnown })),
+      ...contacts.map(({ asset, x, y, locked, lastKnown }) => ({ id: asset.id, assetClass: asset.assetClass, x, y, locked,
+        enemy: true, lastKnown, monster: asset.faction === 'monsters' })),
       ...(pointer && dragged ? [{ id: `drag:${dragged.id}`, assetClass: dragged.assetClass, x: pointer.x, y: pointer.y,
         locked: pinned(dragged.id,tick,view.facts), selected: true, drag: true }] : []),
     ],
   };
   return <><PixiMap svg={svg} scene={art} onReady={setPixiReady}/>
   <svg ref={svg} className="ge-map" data-pixi={pixiReady || undefined} viewBox={viewBox} role="group" aria-label="Star map"
+    onContextMenu={(event) => event.preventDefault()}
+    onWheel={(event) => {
+      if (tutorial || Math.abs(event.deltaY) < 1) return;
+      event.preventDefault();
+      const anchor = coordinates(event.clientX, event.clientY);
+      if (!anchor) return;
+      const nextWidth = Math.max(MAP_WIDTH / 3, Math.min(MAP_WIDTH * 2.5, camera.width * Math.exp(event.deltaY * .0015)));
+      const ratio = nextWidth / camera.width;
+      const nextHeight = camera.height * ratio;
+      setCamera({
+        x: anchor.x - (anchor.x - camera.x) * ratio,
+        y: anchor.y - (anchor.y - camera.y) * ratio,
+        width: nextWidth,
+        height: nextHeight,
+      });
+    }}
     onPointerDown={(event) => {
+      if (event.button === 2) {
+        event.preventDefault();
+        pan.current = { id: event.pointerId, x: event.clientX, y: event.clientY, camera };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        return;
+      }
       if (!editable || event.button !== 0 || event.pointerType === 'touch' || !(event.target instanceof Element)
         || event.target.closest('[role="button"],[role="img"]')) return;
       const origin = coordinates(event.clientX,event.clientY);
@@ -241,12 +273,29 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       event.currentTarget.setPointerCapture(event.pointerId);
     }}
     onPointerMove={(event) => {
+      if (pan.current?.id === event.pointerId) {
+        const matrix = svg.current?.getScreenCTM();
+        if (!matrix) return;
+        const delta = new DOMPoint(event.clientX - pan.current.x, event.clientY - pan.current.y)
+          .matrixTransform(matrix.inverse());
+        const origin = new DOMPoint(0, 0).matrixTransform(matrix.inverse());
+        setCamera({
+          ...pan.current.camera,
+          x: pan.current.camera.x - (delta.x - origin.x),
+          y: pan.current.camera.y - (delta.y - origin.y),
+        });
+        return;
+      }
       const start = boxStart.current;
       if (!start || start.id !== event.pointerId || Math.hypot(event.clientX-start.x,event.clientY-start.y) < 4) return;
       const end = coordinates(event.clientX,event.clientY);
       if (end) { setHover(null); setBox(bounds(start.origin,end)); }
     }}
     onPointerUp={(event) => {
+      if (pan.current?.id === event.pointerId) {
+        pan.current = null;
+        return;
+      }
       const start = boxStart.current;
       if (!start || start.id !== event.pointerId) return;
       const end = coordinates(event.clientX,event.clientY);
@@ -260,15 +309,15 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       } else if (!start.additive) onSelectShips?.([],false);
     }}
     onLostPointerCapture={(event) => {
+      if (pan.current?.id === event.pointerId) pan.current = null;
       if (boxStart.current?.id === event.pointerId) { boxStart.current = null; setBox(null); }
     }}>
-    <path d="M22 48V23H47M623 23H648V48M22 368V393H47M623 393H648V368" fill="none" stroke="#55727b"/>
-    <text x="33" y="39" className="ge-map-code">Star chart / t {tick}</text>
+    <text className="ge-map-accessible-label" x="33" y="39" opacity="0">Star chart / t {tick}</text>
     {leaving && <g aria-hidden="true" className="ge-chart-exit" pointerEvents="none">
       <g className="ge-svg-art">{leaving.edges.filter((edge) => !edges.some((current) => edgeKey(current) === edgeKey(edge))).map((edge) => lane(edge,true))}</g>
       {leaving.sites.filter((site) => !sites.includes(site)).map((site) => {
         const [x,y] = point(site, leaving.chartSites);
-        return <g key={site} transform={`translate(${x} ${y})`}><g className="ge-svg-art"><circle r="30" className="ge-orbit"/>{planet(site)}</g>
+        return <g key={site} transform={`translate(${x} ${y})`}><g className="ge-svg-art" transform="scale(.7)"><circle r="30" className="ge-orbit"/>{planet(site)}</g>
           <text textAnchor="middle" y="48" className="ge-site-name">{siteName(site)}</text></g>;
       })}
     </g>}
@@ -286,7 +335,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       const capture = view.echo?.capture?.site === site ? view.echo.capture : null;
       return <g key={site} transform={`translate(${x} ${y})`}>
         <g role="button" tabIndex={0} aria-label={`Select ${siteName(site)}`} aria-pressed={selectedSite === site} data-move-target={destinations.has(site)} onClick={() => onSite(site)} onKeyDown={(event) => activate(event, () => onSite(site))} className="ge-site ge-chart-enter">
-          <circle r="35" className="ge-site-hit"/><g className="ge-planet-body" data-uncharted={!explored.has(site)}><g className="ge-svg-art" data-command-highlight={highlightSite === site}><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
+          <circle r="35" className="ge-site-hit"/><g className="ge-planet-body" data-uncharted={!explored.has(site)}><g className="ge-svg-art" data-command-highlight={highlightSite === site} transform="scale(.7)"><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
           {!explored.has(site) && <text className="ge-uncharted" textAnchor="middle" y="6" aria-label="System uncharted"><title>System uncharted</title>?</text>}
           <text x={scanSize ? -4 : 0} y={siteNameY} className="ge-site-name" textAnchor={scanSize ? 'end' : 'middle'}>{siteName(site)}</text>
         </g>
@@ -339,7 +388,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
           data-locked={locked} tabIndex={isHull(asset) ? 0 : undefined} {...statTarget(asset,lastKnown ? `Last known ${name}` : name,x,y)}>
           <title>{label}</title>
           <circle r="13" fill="transparent" stroke="none"/>
-          <g className="ge-svg-art"><MapAssetGlyph assetClass={asset.assetClass} locked={locked}
+          <g className="ge-svg-art"><MapAssetGlyph assetClass={asset.assetClass} locked={locked} monster={asset.faction === 'monsters'}
             {...(locked && isHull(asset) && !animated.current.has(asset.id) ? { onLockInEnd: () => animated.current.add(asset.id) } : {})}/></g>
         </g>;
       })}
@@ -366,5 +415,10 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
         <text x="9" y="136">{baseline.specialTrait}</text>
       </g>;
     })()}
-  </svg></>;
+  </svg>
+  <div className="ge-map-chrome" aria-hidden="true">
+    <span className="ge-map-code">Star chart / t {tick}</span>
+    <i className="map-corner top-left"/><i className="map-corner top-right"/>
+    <i className="map-corner bottom-left"/><i className="map-corner bottom-right"/>
+  </div></>;
 }

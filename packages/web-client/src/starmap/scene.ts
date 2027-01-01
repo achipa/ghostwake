@@ -1,23 +1,21 @@
-import type { Asset, AssetClass, AssetIdentity, Disclosure, FactionView, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
+import type { Asset, AssetClass, AssetIdentity, Disclosure, Edge, FactionView, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
 import { chartAt, isHull } from '@ghostwake/sim-core/client';
 import { pinned } from '../Timeline';
+import { layoutGraph, routeWormholeLane } from './layout';
 
 export type MapPoint = readonly [number, number];
-const positions: Readonly<Record<string, MapPoint>> = {
-  earth: [89, 210], 'proxima-b': [305, 210], 'barnard-b': [545, 101], 'ross-128-b': [545, 319],
-};
-
 type Contact = { asset: AssetIdentity; site: SiteId; seenAt: Tick };
 export type Presence = 'neutral' | 'own' | 'enemy' | 'contested';
 
 export function buildMapScene(view: FactionView, tick: Tick, ownAssets: readonly Asset[], draft: readonly Order[],
   selectedShips: readonly Asset[], selectedFact: string | undefined) {
   const { sites, edges, explored } = chartAt(view.rules, view.facts, tick);
-  const point = (site: SiteId, chartSites = sites): MapPoint => {
-    const index = chartSites.indexOf(site);
-    return (Object.hasOwn(positions, site) ? positions[site] : undefined)
-      ?? [90 + (index % 4) * 155, 100 + Math.floor(index / 4) * 150];
-  };
+  const layout = layoutGraph(view.rules.sites, view.rules.edges);
+  const point = (site: SiteId, _chartSites?: readonly SiteId[]): MapPoint => layout.get(site) ?? [0, 0];
+  const lanePath = ([start, end]: Edge, chartSites = sites) => routeWormholeLane(
+    point(start, chartSites), point(end, chartSites),
+    chartSites.map((id) => ({ id, point: point(id, chartSites) })), new Set([start, end]),
+  );
   const neighbors = (origin: SiteId) => edges.flatMap(([left,right]) => left === origin ? [right] : right === origin ? [left] : []);
   const chartedPath = (path: readonly { readonly site: SiteId }[]) => path.every(({ site }, index) => sites.includes(site)
     && (index === 0 || path[index - 1]!.site === site || neighbors(path[index - 1]!.site).includes(site)));
@@ -79,7 +77,7 @@ export function buildMapScene(view: FactionView, tick: Tick, ownAssets: readonly
     const enemy = contacts.some((contact) => contact.site === site && !contact.lastKnown);
     return own ? (enemy ? 'contested' : 'own') : (enemy ? 'enemy' : 'neutral');
   };
-  return { sites, edges, explored, point, neighbors, routes, wakes, contacts, ownPieces, assetPosition, presence };
+  return { sites, edges, explored, point, lanePath, neighbors, routes, wakes, contacts, ownPieces, assetPosition, presence };
 }
 
 export const edgeKey = (edge: readonly SiteId[]) => JSON.stringify(edge);
@@ -90,7 +88,7 @@ export interface MapArtScene {
     id: SiteId; point: MapPoint; presence: Presence; explored: boolean;
     selected: boolean; target: boolean; dimmed: boolean; highlight: boolean;
   }[];
-  readonly lanes: readonly { id: string; start: MapPoint; end: MapPoint }[];
+  readonly lanes: readonly { id: string; path: import('./layout').WormholeLane }[];
   readonly routes: readonly { points: readonly MapPoint[] }[];
   readonly wakes: readonly { points: readonly MapPoint[] }[];
   readonly pieces: readonly MapArtPiece[];
@@ -108,4 +106,5 @@ export interface MapArtPiece {
   highlight?: boolean;
   drag?: boolean;
   hidden?: boolean;
+  monster?: boolean;
 }

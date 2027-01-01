@@ -5,25 +5,36 @@ import type {
   Sample, SiteId, Snapshot, Tick,
 } from '../model.js';
 import { hullIdOf, hullStats, makeShipBlueprint } from '../rules.js';
+import { monsterOrders } from '../ai/monsters.js';
+import { validateSetup } from '../validate.js';
 import { byId, bySite, compare, factions, identity, resolveCombat } from './combat.js';
 
 const slotsFor = (order: Order): OrderSlot => order.kind === 'Build' ? { kind: 'build', outputId: order.outputId }
   : { kind: order.kind === 'Stance' ? 'stance' : 'action', tick: order.tick, unitId: order.unitId };
 
 export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lockedDeliveries = [] }) => {
+  validateSetup(setup);
   const assets = new Map(setup.initialAssets.map(asset => [asset.id, { ...asset }]));
-  const materials = { player: setup.resources.player.initialMaterials, ai: setup.resources.ai.initialMaterials };
-  const people = {
-    player:setup.resources.player.initialPeople,
-    ai:setup.resources.ai.initialPeople,
+  const zeroEconomy: import('../model.js').EconomyRules = { initialMaterials: 0, incomeByTick: {}, workforcePerTick: 0 };
+  const economy = (faction: Faction) => setup.resources[faction] ?? zeroEconomy;
+  const materials = {
+    player: economy('player').initialMaterials, ai: economy('ai').initialMaterials,
+    monsters: economy('monsters').initialMaterials,
   };
-  const jobs = { player: new Map<EntityId, JobState>(), ai: new Map<EntityId, JobState>() };
+  const people = {
+    player:economy('player').initialPeople,
+    ai:economy('ai').initialPeople,
+    monsters:economy('monsters').initialPeople,
+  };
+  const jobs = { player: new Map<EntityId, JobState>(), ai: new Map<EntityId, JobState>(), monsters: new Map<EntityId, JobState>() };
   const buildSites = new Map<EntityId, SiteId>();
   const reservedIds = new Set(assets.keys());
   const paths = new Map<EntityId, PathStep[]>();
   const buffers = new Map<EntityId, Sample[]>();
   const pendingCharts = new Map<EntityId, ChartReport[]>();
-  const yardSightings = { player: new Map<string, Tick>(), ai: new Map<string, Tick>() };
+  const yardSightings = {
+    player: new Map<string, Tick>(), ai: new Map<string, Tick>(), monsters: new Map<string, Tick>(),
+  };
   const yardKey = (id: EntityId, site: SiteId) => JSON.stringify([id,site]);
   const rememberYards = (faction: Faction, samples: readonly Sample[]) => {
     if (!setup.raidUsesSurveyIntel) return;
@@ -85,10 +96,12 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
   const issue = (faction: Faction, order: Order, code: OrderIssue['code']) => {
     orderIssues.push({ faction, slot: slotsFor(order), tick: order.tick, code });
   };
-  const scheduled = { player: new Map<Tick, Order[]>(), ai: new Map<Tick, Order[]>() };
+  const scheduled = {
+    player: new Map<Tick, Order[]>(), ai: new Map<Tick, Order[]>(), monsters: new Map<Tick, Order[]>(),
+  };
   for (const faction of factions) {
     const seen = new Set<string>();
-    for (const order of orders[faction]) {
+    for (const order of orders[faction] ?? []) {
       if (!Number.isInteger(order.tick) || order.tick <= setup.setupTick || order.tick > setup.lastTick) {
         issue(faction, order, 'invalid-tick');
         continue;
@@ -106,15 +119,18 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
   }
   const sortedAssets = () => [...assets.values()].sort(byId);
   const sortedJobs = (faction: Faction) => [...jobs[faction].values()].sort((left, right) => compare(left.order.outputId, right.order.outputId));
-  const capacity = (faction: Faction) => workforceCapacity(setup.resources[faction].workforcePerTick, assets.values(), faction);
+  const capacity = (faction: Faction) => workforceCapacity(economy(faction).workforcePerTick, assets.values(), faction);
   const frame = (faction: Faction, workforceUsed: number) => ({
     materials: materials[faction], workforceUsed, workforceTotal: capacity(faction),
     ...(people[faction] !== undefined && {people:people[faction]}),
   });
   const snapshot = (tick: Tick, workforce: Readonly<Record<Faction, number>>): Snapshot => ({
     tick, assets: sortedAssets(),
-    economy: { player: frame('player', workforce.player), ai: frame('ai', workforce.ai) },
-    jobs: { player: sortedJobs('player'), ai: sortedJobs('ai') },
+    economy: {
+      player: frame('player', workforce.player), ai: frame('ai', workforce.ai),
+      monsters: frame('monsters', workforce.monsters),
+    },
+    jobs: { player: sortedJobs('player'), ai: sortedJobs('ai'), monsters: sortedJobs('monsters') },
   });
   const buildSite = (order: BuildOrder) => order.source.kind === 'independent' ? order.source.site : assets.get(order.source.yardId)?.site;
   const compareJobs = (left: BuildOrder, right: BuildOrder) => compare(
@@ -132,7 +148,7 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       paths.set(asset.id, path);
     }
   };
-  const stats = (asset: Asset) => {
+  const stats = (asset: Asset): AssetStats => {
     const hullId = hullIdOf(asset.assetClass);
     if (hullId && asset.developmentFactors) return makeShipBlueprint(hullId, asset.developmentFactors).stats;
     const baseline = hullStats(asset.assetClass);
@@ -145,15 +161,16 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
     };
   };
   recordPositions(setup.setupTick);
-  snapshots.push(snapshot(setup.setupTick, { player: 0, ai: 0 }));
+  snapshots.push(snapshot(setup.setupTick, { player: 0, ai: 0, monsters: 0 }));
 
   const engaged = new Set<EntityId>();
+  const combatWounds = setup.persistentCombatDamage ? new Map<EntityId, number>() : undefined;
   const engageOnSpawn = (asset: Asset) => {
     if (setup.automaticEngage && isHull(asset) && stats(asset).attack > 0) engaged.add(asset.id);
   };
   for (const asset of assets.values()) engageOnSpawn(asset);
   for (let tick = setup.setupTick + 1; tick <= setup.lastTick; tick++) {
-    const workforce = { player: 0, ai: 0 };
+    const workforce = { player: 0, ai: 0, monsters: 0 };
     const active = activeJobs().sort((left, right) => compareJobs(left.job.order, right.job.order));
     for (const { faction, job } of active) {
       const { order } = job;
@@ -173,11 +190,19 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       }
     }
     const current = factions.flatMap(faction => (scheduled[faction].get(tick) ?? []).map(order => ({ faction, order })));
+    if (setup.convergenceTick !== undefined) {
+      const previousMoves = events.filter((event): event is Extract<EngineEvent, { kind: 'move' }> =>
+        event.kind === 'move' && event.tick === tick - 1);
+      for (const order of monsterOrders(tick, assets, edges, previousMoves, (asset) => {
+        const lastJump = lastJumpTick.get(asset.id);
+        return lastJump === undefined || tick > lastJump + (stats(asset).cooldown ?? 0);
+      }, setup.convergenceTick)) current.push({ faction: 'monsters', order });
+    }
     const starts = current.flatMap(({ faction, order }) => order.kind === 'Build' ? [{ faction, order }] : []);
     const occupied = new Set(active.flatMap(({ job }) => job.completionTick > tick && job.order.source.kind === 'yard' ? [job.order.source.yardId] : []));
     for (const faction of factions) {
-      materials[faction] += setup.resources[faction].incomeByTick[tick] ?? 0;
-      if (people[faction] !== undefined) people[faction]! += setup.resources[faction].peopleIncomeByTick?.[tick] ?? 0;
+      materials[faction] += economy(faction).incomeByTick[tick] ?? 0;
+      if (people[faction] !== undefined) people[faction]! += economy(faction).peopleIncomeByTick?.[tick] ?? 0;
     }
     for (const { faction, order } of starts.sort((left, right) => compareJobs(left.order, right.order))) {
       const rule = setup.jobs[order.assetClass];
@@ -187,7 +212,10 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       const validSource = rule && (source.kind === 'yard'
         ? 'yard' in rule && rule.yard === source.yardId
           && (yard?.assetClass === 'Shipyard' || yard?.assetClass === 'SHIPYARD') && yard.faction === faction
-        : 'independent' in rule && rule.sites.includes(source.site));
+        : 'independent' in rule && rule.sites.includes(source.site)
+          && (!rule.requiresAsset || [...assets.values()].some((asset) =>
+            asset.faction === faction && asset.site === source.site && asset.assetClass === rule.requiresAsset!.assetClass
+            && (rule.requiresAsset!.domain === undefined || asset.domain === rule.requiresAsset!.domain))));
       if (!rule || !validSource || site === undefined || !rule.startTicks.includes(tick) || reservedIds.has(order.outputId)) {
         issue(faction, order, 'illegal-job');
       } else if (source.kind === 'yard' && occupied.has(source.yardId)) {
@@ -210,7 +238,10 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       }
     }
 
-    if (!setup.persistentStances) engaged.clear();
+    if (!setup.persistentStances) {
+      engaged.clear();
+      if (setup.automaticEngage) for (const asset of assets.values()) engageOnSpawn(asset);
+    }
     const actions = new Map<EntityId, Action>();
     for (const { faction, order } of current) {
       if (order.kind === 'Build') continue;
@@ -224,6 +255,26 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       } else {
         actions.set(asset.id, order);
       }
+    }
+    for (const { faction, order } of current) {
+      if (order.kind !== 'DeployColony') continue;
+      const asset = assets.get(order.unitId);
+      const valid = asset?.faction === faction && hullIdOf(asset.assetClass) === 'TENDER' && asset.site !== 'earth'
+        && ![...assets.values()].some((candidate) => candidate.site === asset.site
+          && candidate.faction === 'player' && (candidate.assetClass === 'Habitat' || candidate.assetClass === 'HABITAT'));
+      if (!valid) {
+        issue(faction, order, 'invalid-action');
+        continue;
+      }
+      const habitat: Asset = {
+        id: `habitat-${asset.id}`, assetClass: 'HABITAT', faction: 'player', site: asset.site,
+        domain: 'ON_WORLD', workforce: asset.workforce ?? 3,
+      };
+      assets.delete(asset.id);
+      assets.set(habitat.id, habitat);
+      reservedIds.add(habitat.id);
+      actions.delete(asset.id);
+      events.push({ kind: 'deploy', tick, tender: identity(asset), habitat });
     }
     const moves: Extract<EngineEvent, { kind: 'move' }>[] = [];
     const moving = sortedAssets().filter((asset) => actions.get(asset.id)?.kind === 'Move');
@@ -296,15 +347,27 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
 
     // Arrival contacts are for weapons only; they never enter a ship's survey buffer.
     if (setup.arrivalCombat) for (const asset of localAssets) {
-      if (!isHull(asset) || !engaged.has(asset.id) || !moves.some(({to}) => to === asset.site)) continue;
+      if (!isHull(asset) || asset.faction === 'monsters' || !engaged.has(asset.id)
+        || !moves.some(({to}) => to === asset.site)) continue;
       const detected = localAssets.filter((target) => target.site === asset.site && target.faction !== asset.faction && isHull(target)).map(identity);
       if (detected.length) sensors.set(asset.id, {
         sample: { tick, observer: identity(asset), site: asset.site, minimumSignature: 1, detected }, engage: true, raid: false,
       });
     }
+    if (setup.automaticEngage) for (const asset of localAssets) {
+      if (!isHull(asset) || !engaged.has(asset.id)) continue;
+      if (asset.faction === 'monsters' && moves.some((move) => move.unit.id === asset.id)) continue;
+      const detected = localAssets.filter((target) => target.site === asset.site
+        && target.faction !== asset.faction && isHull(target)).map(identity);
+      if (!detected.length) continue;
+      sensors.set(asset.id, {
+        sample: { tick, observer: identity(asset), site: asset.site, minimumSignature: 1, detected },
+        engage: true, raid: sensors.get(asset.id)?.raid ?? false,
+      });
+    }
     const { combat, kills } = resolveCombat(tick, localAssets, sensors, stats,
       (faction,yard) => (yardSightings[faction].get(yardKey(yard.id,yard.site)) ?? Infinity) < tick,
-      setup.minimumVolleyDamage !== false, setup.arrivalCombat);
+      setup.minimumVolleyDamage !== false, setup.arrivalCombat, combatWounds);
     events.push(...combat, ...kills.map((kill) => {
       const path = paths.get(kill.victim.id);
       return setup.arrivalCombat && path && kill.victim.faction === 'player' && kill.victim.assetClass === 'Scanner'
@@ -312,6 +375,7 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
     }));
     for (const { victim } of kills) {
       assets.delete(victim.id);
+      combatWounds?.delete(victim.id);
       buffers.delete(victim.id);
       paths.delete(victim.id);
       dwell.delete(victim.id);
@@ -331,10 +395,13 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
       }
       const receiver = assets.get(action.receiverId);
       const carrierReceiver = receiver?.assetClass === 'CARRIER';
+      const ansibleRange = receiver?.mark !== undefined && receiver.mark > 1
+        ? stats(receiver).receptionRadius ?? setup.hubRangeHops
+        : 0;
       if (!receiver || receiver.faction !== carrier.faction
         || (receiver.assetClass !== 'AnsibleHub' && receiver.assetClass !== 'ANSIBLE_HUB' && !carrierReceiver)
         || (carrierReceiver && moves.some((move) => move.unit.id === receiver.id))
-        || !inRange(carrier.site, receiver.site, carrierReceiver ? 1 : setup.hubRangeHops)) {
+        || !inRange(carrier.site, receiver.site, carrierReceiver ? 1 : ansibleRange)) {
         issue(carrier.faction, { ...action, tick, unitId: carrier.id }, 'invalid-receiver');
         continue;
       }
@@ -383,7 +450,9 @@ export const resolveEpoch: ResolveEpoch = ({ setup, orders, evaluateTerminal, lo
     const terminal = evaluateTerminal?.({ snapshots: snapshots.slice(), events: events.slice() }, settled);
     if (terminal) {
       if (terminal.kind === 'earth-lost') events.push({ kind: 'capture', ...terminal.capture });
-      return { snapshots, events, orderIssues, outcome: { kind: terminal.kind, tick } };
+      return { snapshots, events, orderIssues, outcome: {
+        kind: terminal.kind, tick, ...('cause' in terminal && { cause: terminal.cause }),
+      } };
     }
   }
   return { snapshots, events, orderIssues, outcome: { kind: 'plan', tick: setup.lastTick } };

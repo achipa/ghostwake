@@ -6,6 +6,25 @@ This is the rules reference for [Stop the Hidden Strike](PLAYTEST_PLAN.md). The 
 
 ## Ruleset 2 migration
 
+## Permanent map and command invariants
+
+- A scenario graph is invalid if any system has more than 4 neighbors. The `<= 4` degree cap is a map-authoring and validation rule, not a mission exception.
+- Shared starmap layout keeps Earth at the map center and allows at most one straight wormhole-lane crossing. Layout is derived from graph data, not mission identity; scenario art does not choose planet positions.
+- Wormhole lanes use smooth renderer-level quadratic routing around nearby planet disks. Planet art is 70% of the original visual size, while ship glyphs and sprites are 120%, for every mission and renderer.
+- The star-chart edge frame and timeline label are fixed overlay chrome, unaffected by map zoom or pan.
+- Map wheel input zooms the viewport and right-button drag pans it. Wheel input over the mission brief scrolls its content, while wheel input over the timeline changes the displayed time tick.
+- Every Mk1 Ansible Hub has `receptionRadius: 0`. `Transmit` requires the carrier and Hub to occupy the same system during planning and resolution.
+- `DEPLOY_COLONY` is a shared command available only to a Size-3 Utility Tender at an uncolonized non-Home system. It consumes the Tender and creates an On-World Mk1 Habitat carrying the Tender's exact Workforce, defaulting to 3.
+- A Ghost deployment remains editable on scrub. Once a scan delivery, collision, destruction, or downstream locked action causally observes it, normal history-lock rules apply.
+
+## Monster timing
+
+- Predator AI resolves monsters in persistent ID order `monster-1` through `monster-3`. A monster moves only when its drive is ready and reacts only to a non-monster jump into or out of an adjacent system on the previous tick.
+- Predator movement excludes adjacent non-Earth systems occupied by another monster, including one moved earlier in the same ordered pass. Equal choices use the alphabetically lowest system ID; no qualifying target means idle.
+- From `convergenceTick` onward, ready monsters advance one shortest-path hop toward `earth`, again using the alphabetically lowest next system. Non-Earth systems remain exclusive; `earth` permits stacking.
+- A monster arriving on tick `t` is available to a waiting scanner on `t`, but its attack begins on `t+1`. Higher-initiative escape orders on `t+1` execute before that attack.
+- Monster combat damage persists against a target's HP in Missions 2 and 3; each volley deals `max(1, Attack - Armor)`.
+
 The [ship](ghostwake_ruleset_ships.md), [building](ghostwake_ruleset_buildings.md), and [technology/economy](ghostwake_ruleset_tech_economy.md) specifications describe the full rules. The Vertical Slice 0 fixtures use one jump per tick, passive dwell scanning, and pooled combat without minimum-one damage so the onboarding traces stay reproducible.
 
 ### Tutorial behavior to review

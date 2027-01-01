@@ -7,10 +7,11 @@ import type {
 } from './model.js';
 
 export type PhysicalTerminal = { readonly kind: 'earth-lost'; readonly capture: Capture }
-  | { readonly kind: 'strike-stopped' | 'survey-complete' };
+  | { readonly kind: 'strike-stopped' | 'survey-complete' }
+  | { readonly kind: 'mission-complete' | 'mission-failed'; readonly cause: string };
 export interface EpochInput {
   readonly setup: EpochSetup;
-  readonly orders: Readonly<Record<Faction, Draft>>;
+  readonly orders: Readonly<Record<'player' | 'ai', Draft> & Partial<Record<'monsters', Draft>>>;
   readonly lockedDeliveries?: readonly Delivery[];
   readonly evaluateTerminal?: (trace: EpochTrace, settled: Snapshot) => PhysicalTerminal | null;
 }
@@ -23,7 +24,7 @@ export type HistoryLock =
   | { readonly kind: 'existence-deadline'; readonly id: FactId; readonly asset: AssetIdentity; readonly byTick: Tick; readonly evidenceId: FactId };
 export interface HistoryLedger {
   readonly locks: readonly HistoryLock[];
-  readonly facts: Readonly<Record<Faction, readonly Disclosure[]>>;
+  readonly facts: Readonly<Record<'player' | 'ai', readonly Disclosure[]> & Partial<Record<'monsters', readonly Disclosure[]>>>;
 }
 export type LockCheck = { readonly ok: true }
   | { readonly ok: false; readonly missingLockIds: readonly FactId[] };
@@ -60,7 +61,8 @@ export interface DecisionInput {
   readonly isLegal: (candidate: Draft, ledger: HistoryLedger) => boolean;
 }
 export interface HiddenStrikeLevel {
-  readonly missionId?: 'dawn-of-wormhole-travel' | 'first-contact';
+  readonly missionId?: 'dawn-of-wormhole-travel' | 'first-contact' | 'we-are-not-alone'
+    | 'welcome-to-the-neighborhood';
   readonly initialDraft?: Draft;
   readonly publicRules: PlanningRules;
   readonly baselineSeed: AttemptSeed;

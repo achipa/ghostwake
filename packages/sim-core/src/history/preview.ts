@@ -3,7 +3,7 @@ import { chartAt, isPlayerBuildClass } from '../client.js';
 import { isHull as hullClass, scanReading, siteName, workforceCapacity } from '../model.js';
 import { hullIdOf, hullStats, makeShipBlueprint } from '../rules.js';
 import type { PreviewKnown } from '../contracts.js';
-import type { Action, Asset, AssetIdentity, BuildOrder, Draft, EntityId, HullClass, Order, OrderSlot, Sample, Signature, SiteId, Tick } from '../model.js';
+import type { Action, Asset, AssetIdentity, AssetStats, BuildOrder, Draft, EntityId, HullClass, Order, OrderSlot, Sample, Signature, SiteId, Tick } from '../model.js';
 import { immutableCopy, ordinal, scanCeilings } from './ledger.js';
 
 const slotOf = (order: Order): OrderSlot => order.kind === 'Build' ? { kind: 'build', outputId: order.outputId }
@@ -64,7 +64,7 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
   let availablePeople = initial.economy.people;
   const engaged = new Set<string>();
   const lastJumpTick = new Map<EntityId, Tick>();
-  const stats = (asset: Asset) => {
+  const stats = (asset: Asset): AssetStats => {
     const hullId = hullIdOf(asset.assetClass);
     if (hullId && asset.developmentFactors) return makeShipBlueprint(hullId, asset.developmentFactors).stats;
     return { ...(hullStats(asset.assetClass) ?? {}), ...rules.classes[asset.assetClass] } as NonNullable<ReturnType<typeof hullStats>>;
@@ -112,9 +112,12 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
       const validSource = rule && (source.kind === 'yard'
         ? 'yard' in rule && source.yardId === rule.yard
           && (assets.get(source.yardId)?.assetClass === 'Shipyard' || assets.get(source.yardId)?.assetClass === 'SHIPYARD')
-        : 'independent' in rule && rule.sites.includes(source.site) && neighbors.has(source.site));
+        : 'independent' in rule && rule.sites.includes(source.site) && neighbors.has(source.site)
+          && (!rule.requiresAsset || [...assets.values()].some((asset) =>
+            asset.faction === faction && asset.site === source.site && asset.assetClass === rule.requiresAsset!.assetClass
+            && (rule.requiresAsset!.domain === undefined || asset.domain === rule.requiresAsset!.domain))));
       if (!isPlayerBuildClass(order.assetClass) || !rule || !validSource || !rule.startTicks.includes(tick)
-        || !rules.buildOutputIds[order.assetClass].includes(order.outputId) || reserved.has(order.outputId)) {
+        || !(rules.buildOutputIds[order.assetClass] ?? []).includes(order.outputId) || reserved.has(order.outputId)) {
         issue(order, 'This build is not available at this tick and source.');
       } else if (source.kind === 'yard' && occupied.has(source.yardId)) {
         issue(order, 'This shipyard already has an active job.');
@@ -178,6 +181,18 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
         const buffer = buffers.get(asset.id) ?? [];
         buffer.push(tick);
         buffers.set(asset.id, buffer);
+      } else if (order.kind === 'DeployColony') {
+        const canDeploy = hullIdOf(asset.assetClass) === 'TENDER' && asset.site !== 'earth'
+          && ![...assets.values()].some((candidate) => candidate.site === asset.site
+            && candidate.faction === faction && (candidate.assetClass === 'Habitat' || candidate.assetClass === 'HABITAT'));
+        if (!canDeploy) issue(order, 'Deploy Colony requires a Tender at an uncolonized non-Home system.');
+        else {
+          assets.delete(asset.id);
+          assets.set(`habitat-${asset.id}`, {
+            id: `habitat-${asset.id}`, assetClass: 'HABITAT', faction, site: asset.site,
+            domain: 'ON_WORLD', workforce: asset.workforce ?? 3,
+          });
+        }
       } else if (order.kind === 'Wait' || !current.some((entry) => entry.kind !== 'Build' && entry.unitId === asset.id)) {
         if (rules.passiveScanning !== false && (!rules.scanSites || rules.scanSites.includes(asset.site))) {
           scans.set(asset.id,'Scan');
@@ -189,7 +204,8 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
         if (rules.transmitDisabledFor?.includes(asset.id)) {
           issue(order, 'This ship has no Ansible uplink.');
         } else if (!hubs.some((hub) => hub.id === order.receiverId
-          && inRange(neighbors, asset.site, hub.site, hub.assetClass === 'CARRIER' ? 1 : rules.hubRangeHops))) {
+          && inRange(neighbors, asset.site, hub.site, hub.assetClass === 'CARRIER' ? 1
+            : hub.mark !== undefined && hub.mark > 1 ? stats(hub).receptionRadius ?? rules.hubRangeHops : 0))) {
           issue(order, 'Transmit requires a friendly hub within range.');
         } else if (receiversInUse.has(order.receiverId)) {
           issue(order, 'This receiver already has an upload this tick.');
@@ -293,12 +309,16 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
 
     if (!collectOptions) continue;
     const builds: BuildOrder[] = [];
-    for (const assetClass of ['Interceptor', 'Scanner', 'Destroyer', 'AnsibleHub', 'Habitat'] as const satisfies readonly PlayerBuildClass[]) {
+    for (const assetClass of ['Interceptor', 'Scanner', 'Destroyer', 'AnsibleHub', 'Habitat', 'EXTRACTOR'] as const satisfies readonly PlayerBuildClass[]) {
       const rule = rules.jobs[assetClass];
       if (!rule?.startTicks.includes(tick)) continue;
       const sources = 'yard' in rule ? [{ kind: 'yard', yardId: rule.yard } as const]
-        : rule.sites.filter((site) => neighbors.has(site)).sort(ordinal).map((site) => ({ kind: 'independent', site } as const));
-      for (const outputId of [...rules.buildOutputIds[assetClass]].sort(ordinal)) {
+        : rule.sites.filter((site) => neighbors.has(site) && (!rule.requiresAsset
+          || [...assets.values()].some((asset) => asset.faction === faction && asset.site === site
+            && asset.assetClass === rule.requiresAsset!.assetClass
+            && (rule.requiresAsset!.domain === undefined || asset.domain === rule.requiresAsset!.domain))))
+          .sort(ordinal).map((site) => ({ kind: 'independent', site } as const));
+      for (const outputId of [...(rules.buildOutputIds[assetClass] ?? [])].sort(ordinal)) {
         for (const source of sources) builds.push({ kind: 'Build', tick, assetClass, outputId, source });
       }
     }
@@ -312,9 +332,14 @@ function simulate(view: FactionView, draft: Draft, charts: ReadonlyMap<Tick, Ret
       units: beforeActions.filter(isHull).map((asset) => ({ asset, actions: [
         { kind: 'Wait' }, { kind: 'Scan' }, { kind: 'Raid' },
         ...(neighbors.get(asset.site) ?? []).map((site) => ({ kind: 'Move', site } as const)),
-        ...hubs.filter((hub) => inRange(neighbors, asset.site, hub.site, hub.assetClass === 'CARRIER' ? 1 : rules.hubRangeHops))
+        ...hubs.filter((hub) => inRange(neighbors, asset.site, hub.site, hub.assetClass === 'CARRIER' ? 1
+          : hub.mark !== undefined && hub.mark > 1 ? stats(hub).receptionRadius ?? rules.hubRangeHops : 0))
           .filter(() => !rules.transmitDisabledFor?.includes(asset.id))
           .map((hub) => ({ kind: 'Transmit', receiverId: hub.id } as const)),
+        ...(hullIdOf(asset.assetClass) === 'TENDER' && asset.site !== 'earth'
+          && ![...assets.values()].some((candidate) => candidate.site === asset.site && candidate.faction === faction
+            && (candidate.assetClass === 'Habitat' || candidate.assetClass === 'HABITAT'))
+          ? [{ kind: 'DeployColony' } as const] : []),
       ] })),
       builds,
     });

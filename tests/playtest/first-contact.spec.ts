@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { button, continueFlight, evidence, move, order, piece, resetAfterLoss, resolve, ruler, sites, start, step, survey } from './board';
 
 test('deep links show the four systems with no player production', async ({page}) => {
-  await page.goto('/?mission=2');
+  await page.goto('/?mission=first-contact');
   await expect(page.getByRole('heading',{name:'First Contact'})).toBeVisible();
   await expect(sites(page)).toHaveCount(4);
   await expect(page.locator('.ge-lane')).toHaveCount(3);
@@ -11,14 +11,14 @@ test('deep links show the four systems with no player production', async ({page}
   await button(page,'Select Barnard b').click();
   await expect(page.getByRole('button',{name:/^Build /})).toHaveCount(0);
   await expect(page.getByText('Workforce',{exact:true})).toHaveCount(0);
-  await page.goto('/?mission=3');
+  await page.goto('/?mission=4');
   await expect(page.getByRole('heading',{name:'First Contact'})).toBeVisible();
   await button(page,'Reset campaign').click();
   await page.getByRole('dialog').getByRole('button',{name:'Reset campaign',exact:true}).click();
   await button(page,'Skip tutorial').click();
   await expect(page.getByRole('heading',{name:'Dawn of Wormhole Travel'})).toBeVisible();
   await expect(sites(page)).toHaveCount(4);
-  await page.getByRole('region',{name:'Mission briefing'}).getByRole('combobox',{name:'Mission picker'}).selectOption('2');
+  await page.getByRole('region',{name:'Mission briefing'}).getByRole('combobox',{name:'Mission picker'}).selectOption('4');
   await expect(page.getByRole('heading',{name:'First Contact'})).toBeVisible();
   await expect(evidence(page)).toContainText('No events finalized in this run.');
 });

@@ -80,7 +80,7 @@ test('orientation introduces the Star chart, Earth, Timeline and Mission, in ord
   await expect(page.locator('.ge-map-code')).toHaveText('Star chart / t 0');
 });
 
-test('rewind the Ghost Scout without losing the Scanner report, then start First Contact fresh', async ({page}) => {
+test('rewind the Ghost Scout without losing the Scanner report, then start the next mission fresh', async ({page}) => {
   await page.goto('/?mission=dawn-of-wormhole-travel');
   await button(page,'Skip tutorial').click();
   const map = page.getByRole('group',{name:'Star map'});
@@ -188,12 +188,12 @@ test('rewind the Ghost Scout without losing the Scanner report, then start First
   await expect(report).toBeVisible();
 
   await button(page,'Next mission').click();
-  await expect(page.getByRole('heading',{name:'First Contact'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'We Are Not Alone',level:1})).toBeVisible();
   await expect(ruler(page)).toHaveValue('1');
-  await expect(sites(page)).toHaveCount(4);
-  for (const name of ['Earth','Proxima b','Barnard b','Ross 128 b']) await expect(button(page,`Select ${name}`)).toBeVisible();
-  await expect(piece(page,'scout-1')).toHaveCount(0);
-  await expect(piece(page,'earth-destroyer')).toBeVisible();
+  await expect(sites(page)).toHaveCount(10);
+  await expect(piece(page,'scout-1')).toBeVisible();
+  await expect(piece(page,'scanner-1')).toBeVisible();
+  await expect(piece(page,'earth-destroyer')).toHaveCount(0);
   await expect(completedScan).toBeVisible();
   expect(await earthPosition()).toBe(dawnEarth);
   await expect(missionProgress).toHaveCount(0);

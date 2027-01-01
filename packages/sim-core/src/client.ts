@@ -4,18 +4,20 @@ import type {
 } from './model.js';
 
 export type {
-  Action, Asset, AssetClass, AssetIdentity, BuildOrder, Draft, EntityId, Order, OrderSlot, Outcome, Signature, SiteId, Stance, Tick,
+  Action, Asset, AssetClass, AssetIdentity, BuildOrder, Draft, Edge, EntityId, Order, OrderSlot, Outcome, Signature, SiteId, Stance, Tick,
 } from './model.js';
 
 export type FactId = string;
 export { isAnsible, isHull, scanReading, scanThresholds, siteName } from './model.js';
 export type { Mission1DiagnosticCode, Mission1Status } from './levels/wormhole-mission.js';
 export { crystalSignature, scannerId, scoutId, wormholeDeadline } from './levels/wormhole-mission.js';
+export { MONSTER_IDS } from './scenarios/mission-02-we-are-not-alone.js';
 export { BUILDING_TYPES, HULL_BASELINES, hullIdOf, hullStats, makeShipBlueprint, markMaterialSurcharge, passiveScanThresholds, validateLineage, yardBuildTicks } from './rules.js';
 export type TemplateId = string;
-export type PlayerBuildClass = 'Interceptor' | 'Scanner' | 'Destroyer' | 'AnsibleHub' | 'Habitat';
+export type PlayerBuildClass = 'Interceptor' | 'Scanner' | 'Destroyer' | 'AnsibleHub' | 'Habitat' | 'EXTRACTOR';
 export const isPlayerBuildClass = (value: string): value is PlayerBuildClass =>
-  value === 'Interceptor' || value === 'Scanner' || value === 'Destroyer' || value === 'AnsibleHub' || value === 'Habitat';
+  value === 'Interceptor' || value === 'Scanner' || value === 'Destroyer' || value === 'AnsibleHub'
+    || value === 'Habitat' || value === 'EXTRACTOR';
 export interface PlanTemplate {
   readonly id: TemplateId;
   readonly label: string;
@@ -29,6 +31,7 @@ export interface PlanningRules extends SensorRules {
   readonly chartedSites?: Readonly<Record<SiteId, Tick>>;
   readonly persistentStances?: boolean;
   readonly automaticEngage?: boolean;
+  readonly persistentCombatDamage?: boolean;
   readonly openEnded?: boolean;
   readonly reportEarthArrival?: boolean;
   readonly setupTick: 0;
@@ -37,8 +40,9 @@ export interface PlanningRules extends SensorRules {
   readonly edges: readonly Edge[];
   readonly classes: Readonly<Partial<Record<AssetClass, AssetStats>>>;
   readonly economy: EconomyRules;
-  readonly jobs: Pick<JobRules, PlayerBuildClass>;
-  readonly buildOutputIds: Readonly<Record<PlayerBuildClass, readonly EntityId[]>>;
+  readonly jobs: Readonly<Pick<JobRules, Exclude<PlayerBuildClass, 'EXTRACTOR'>> & Partial<Pick<JobRules, 'EXTRACTOR'>>>;
+  readonly buildOutputIds: Readonly<Record<Exclude<PlayerBuildClass, 'EXTRACTOR'>, readonly EntityId[]>
+    & Partial<Record<'EXTRACTOR', readonly EntityId[]>>>;
   readonly templates: readonly PlanTemplate[];
 }
 export type Disclosure =
