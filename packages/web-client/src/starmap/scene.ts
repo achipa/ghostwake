@@ -84,9 +84,10 @@ export const edgeKey = (edge: readonly SiteId[]) => JSON.stringify(edge);
 
 export interface MapArtScene {
   readonly viewBox: string;
+  readonly backgroundOffset: MapPoint;
   readonly sites: readonly {
     id: SiteId; point: MapPoint; presence: Presence; explored: boolean;
-    selected: boolean; target: boolean; dimmed: boolean; highlight: boolean;
+    selected: boolean; target: boolean; dimmed: boolean; highlight: boolean; scale: number;
   }[];
   readonly lanes: readonly { id: string; path: import('./layout').WormholeLane }[];
   readonly routes: readonly { points: readonly MapPoint[] }[];

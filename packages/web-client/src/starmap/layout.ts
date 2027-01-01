@@ -8,6 +8,43 @@ export const MAX_LAYOUT_CROSSINGS = 1;
 export const PLANET_BODY_SIZE = 42;
 export const SHIP_BODY_SIZE = 38.4;
 export const PLANET_LANE_CLEARANCE = 52;
+export const MAP_PERSPECTIVE = {
+  maxTilt: .24,
+  maxPlanetScale: .3,
+} as const;
+
+export interface MapCamera {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface MapPerspective {
+  readonly strength: number;
+  readonly verticalScale: number;
+}
+
+export function perspectiveForCamera(camera: MapCamera): MapPerspective {
+  const centerOffset = camera.y + camera.height / 2 - MAP_CENTER[1];
+  const strength = Math.max(-1, Math.min(1, centerOffset / (MAP_HEIGHT / 2)));
+  return {
+    strength,
+    verticalScale: 1 - Math.abs(strength) * MAP_PERSPECTIVE.maxTilt,
+  };
+}
+
+export function projectMapPoint(point: MapPoint, perspective: MapPerspective): MapPoint {
+  return [
+    point[0],
+    MAP_CENTER[1] + (point[1] - MAP_CENTER[1]) * perspective.verticalScale,
+  ];
+}
+
+export function planetPerspectiveScale(point: MapPoint, perspective: MapPerspective): number {
+  const depth = Math.max(-1, Math.min(1, (point[1] - MAP_CENTER[1]) / (MAP_HEIGHT / 2)));
+  return 1 + depth * perspective.strength * MAP_PERSPECTIVE.maxPlanetScale;
+}
 
 export interface WormholeLane {
   readonly start: MapPoint;

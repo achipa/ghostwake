@@ -6,9 +6,21 @@ test('orientation introduces the Star chart, Earth, Timeline and Mission, in ord
   const tour = page.getByRole('dialog');
   await expect(tour).toHaveAccessibleName('Star chart');
   const overview = page.locator('.ge-map-overview');
-  const overviewLabels = ['Timeline moment','Planetary location','Wormhole connection'];
+  const overviewLabels = ['Timeline moment','Wormhole connection','Planetary location'];
   await expect(overview.locator('text')).toHaveText(overviewLabels);
   await expect(overview.locator('polyline')).toHaveCount(3);
+  const nearestTarget = await overview.locator('polyline').nth(2).evaluate((line, mapSelector) => {
+    const target = line.getAttribute('points')!.split(' ')[0]!.split(',').map(Number);
+    const planetDistances = [...document.querySelectorAll(`${mapSelector} .ge-site`)].map((site) => {
+      const parent = site.parentElement;
+      if (!(parent instanceof SVGGElement)) throw new Error('Expected the planet wrapper to be an SVG group');
+      const transform = parent.transform.baseVal.consolidate()!.matrix;
+      return Math.hypot(transform.e - 35, transform.f - 410);
+    });
+    const targetDistance = Math.hypot(target[0]! + 22 - 35, target[1]! - 410);
+    return { targetDistance, nearestDistance: Math.min(...planetDistances) };
+  }, '.ge-map');
+  expect(nearestTarget.targetDistance).toBeCloseTo(nearestTarget.nearestDistance, 4);
   await expect(tour.locator('#tour-copy > span > strong')).toHaveText(overviewLabels.map((label) => `${label}:`));
   await expect(tour).toContainText('Every jump takes one tick, regardless of distance.');
   await expect(tour.locator('#tour-copy')).not.toContainText(/ship|commands/i);
