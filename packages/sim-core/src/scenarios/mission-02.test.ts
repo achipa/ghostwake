@@ -6,6 +6,13 @@ import { EXOPLANET_MESH_10, MONSTER_SPAWN_SITES, monsterSpawns } from './exoplan
 import { mission02Variant, MONSTER_IDS, transmittedMonsters, weAreNotAlone } from './mission-02-we-are-not-alone.js';
 
 describe('Mission 2: We Are Not Alone', () => {
+  it('names human starting ships and leaves monsters unnamed', () => {
+    const assets = mission02Variant(0).setup.initialAssets;
+    expect(assets.find((asset) => asset.id === 'scanner-1')?.name).toBe('ESS Beagle');
+    expect(assets.find((asset) => asset.id === 'scout-1')?.name).toBe('ESS Acadia');
+    expect(assets.filter((asset) => asset.faction === 'monsters').every((asset) => asset.name === undefined)).toBe(true);
+  });
+
   it('uses the 10-system degree-4 mesh and unique spawn-eligible sites across 100 seeds', () => {
     const degrees = new Map<string, number>();
     for (const [left, right] of EXOPLANET_MESH_10) {

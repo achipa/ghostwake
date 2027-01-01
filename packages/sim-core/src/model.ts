@@ -7,6 +7,9 @@ const siteNames: Readonly<Record<string, string>> = {
   earth: 'Earth', 'proxima-b': 'Proxima b', 'barnard-b': 'Barnard b', 'ross-128-b': 'Ross 128 b',
   'luyten-b': 'Luyten b', 'teegarden-b': 'Teegarden b', 'wolf-1061-c': 'Wolf 1061 c',
   'gliese-887-b': 'Gliese 887 b', 'tau-ceti-e': 'Tau Ceti e', 'kapteyn-b': 'Kapteyn b',
+  'gj-357-d': 'GJ 357 d', 'l-98-59-d': 'L 98-59 d', 'toi-700-d': 'TOI-700 d',
+  'gj-486-b': 'GJ 486 b', 'lhs-1140-b': 'LHS 1140 b', 'trappist-1-e': 'TRAPPIST-1 e',
+  'k2-18-b': 'K2-18 b', 'gj-1214-b': 'GJ 1214 b', 'gj-1132-b': 'GJ 1132 b',
 };
 export const siteName = (site: SiteId) => Object.hasOwn(siteNames, site) ? siteNames[site]! : site;
 export type VariantId = string;
@@ -80,6 +83,7 @@ export interface AssetIdentity {
   readonly id: EntityId;
   readonly assetClass: AssetClass;
   readonly faction: Faction;
+  readonly name?: string;
   readonly mark?: number;
   readonly developmentFactors?: readonly DevelopmentFactor[];
 }

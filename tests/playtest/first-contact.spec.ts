@@ -61,7 +61,7 @@ test('timeline and mission overlays toggle independently without resizing the ma
 test('ship orders open next to the ship and replace its hover card', async ({page}) => {
   await start(page);
   const scanner = piece(page,'recon');
-  const orders = page.getByRole('region',{name:'Scanner Mk 1 orders'});
+  const orders = page.getByRole('region',{name:'ESS Arctowski (Scanner Mk 1) orders'});
   const stats = page.locator('.ship-stats');
   const expectAdjacent = async () => {
     await expect(orders).toBeVisible();
@@ -125,7 +125,7 @@ test('timeline rows scrub vertically and accept a drag to a later numbered row',
   const timeline = page.getByRole('region',{name:'Timeline'});
   const row = (step: number) => timeline.locator(`[data-step="${step}"]`);
   const number = (step: number) => row(step).locator('.time-number');
-  const command = row(1).getByRole('button',{name:'Scanner Mk 1: Move to Proxima b, 1 → 2'});
+  const command = row(1).getByRole('button',{name:'ESS Arctowski (Scanner Mk 1): Move to Proxima b, 1 → 2'});
   const first = (await number(1).boundingBox())!;
   const third = (await number(3).boundingBox())!;
   const chip = (await command.boundingBox())!;
@@ -145,7 +145,7 @@ test('timeline rows scrub vertically and accept a drag to a later numbered row',
   await expect(ruler(page)).toHaveValue('2');
 
   await command.dragTo(number(2));
-  await expect(row(2).getByRole('button',{name:'Scanner Mk 1: Move to Proxima b, 2 → 3'})).toBeVisible();
+  await expect(row(2).getByRole('button',{name:'ESS Arctowski (Scanner Mk 1): Move to Proxima b, 2 → 3'})).toBeVisible();
   await expect(row(1).getByRole('button')).toHaveCount(0);
 });
 
@@ -157,13 +157,13 @@ test('Ctrl-click queues simultaneous jumps for both ships', async ({page}) => {
   await expect(piece(page,'earth-destroyer')).toHaveAttribute('aria-pressed','true');
   await button(page,'Select Proxima b').click();
   await expect(ruler(page)).toHaveValue('2');
-  await expect(button(page,'Scanner Mk 1: Move to Proxima b, 1 → 2')).toBeVisible();
-  await expect(button(page,'Destroyer Mk 1: Move to Proxima b, 1 → 2')).toBeVisible();
+  await expect(button(page,'ESS Arctowski (Scanner Mk 1): Move to Proxima b, 1 → 2')).toBeVisible();
+  await expect(button(page,'ESS Formidable (Destroyer Mk 1): Move to Proxima b, 1 → 2')).toBeVisible();
   await expect(piece(page,'recon')).toHaveAttribute('data-site','proxima-b');
   await expect(piece(page,'earth-destroyer')).toHaveAttribute('data-site','proxima-b');
   await button(page,'Select Barnard b').click();
-  await expect(button(page,'Scanner Mk 1: Move to Barnard b, 2 → 3')).toBeVisible();
-  await expect(button(page,'Destroyer Mk 1: Move to Barnard b, 2 → 3')).toBeVisible();
+  await expect(button(page,'ESS Arctowski (Scanner Mk 1): Move to Barnard b, 2 → 3')).toBeVisible();
+  await expect(button(page,'ESS Formidable (Destroyer Mk 1): Move to Barnard b, 2 → 3')).toBeVisible();
 });
 
 for (const cooldown of [undefined,2]) test(`fleet drop advances through the jump and cooldown (${cooldown ?? 0})`, async ({page}) => {
@@ -188,13 +188,13 @@ for (const cooldown of [undefined,2]) test(`fleet drop advances through the jump
   await page.mouse.up();
   const nextMap = 2+(cooldown ?? 0);
   await expect(ruler(page)).toHaveValue(String(nextMap));
-  await expect(button(page,'Scanner Mk 1: Move to Proxima b, 1 → 2')).toBeVisible();
-  await expect(button(page,'Destroyer Mk 1: Move to Proxima b, 1 → 2')).toBeVisible();
+  await expect(button(page,'ESS Arctowski (Scanner Mk 1): Move to Proxima b, 1 → 2')).toBeVisible();
+  await expect(button(page,'ESS Formidable (Destroyer Mk 1): Move to Proxima b, 1 → 2')).toBeVisible();
   await expect(piece(page,'recon')).toHaveAttribute('data-site','proxima-b');
   await expect(piece(page,'earth-destroyer')).toHaveAttribute('data-site','proxima-b');
   await button(page,'Select Barnard b').click();
-  await expect(button(page,`Scanner Mk 1: Move to Barnard b, ${nextMap} → ${nextMap+1}`)).toBeVisible();
-  await expect(button(page,`Destroyer Mk 1: Move to Barnard b, ${nextMap} → ${nextMap+1}`)).toBeVisible();
+  await expect(button(page,`ESS Arctowski (Scanner Mk 1): Move to Barnard b, ${nextMap} → ${nextMap+1}`)).toBeVisible();
+  await expect(button(page,`ESS Formidable (Destroyer Mk 1): Move to Barnard b, ${nextMap} → ${nextMap+1}`)).toBeVisible();
 });
 
 for (const cooldown of [undefined,2]) test(`single-ship drop advances through the jump and cooldown (${cooldown ?? 0})`, async ({page}) => {
@@ -202,7 +202,7 @@ for (const cooldown of [undefined,2]) test(`single-ship drop advances through th
   const destroyer = piece(page,'earth-destroyer');
   await destroyer.dragTo(button(page,'Select Proxima b').locator('.ge-site-hit'));
   await expect(ruler(page)).toHaveValue(String(2+(cooldown ?? 0)));
-  await expect(button(page,'Destroyer Mk 1: Move to Proxima b, 1 → 2')).toBeVisible();
+  await expect(button(page,'ESS Formidable (Destroyer Mk 1): Move to Proxima b, 1 → 2')).toBeVisible();
   await expect(destroyer).toHaveAttribute('data-site','proxima-b');
   await expect(piece(page,'recon')).toHaveAttribute('data-site','earth');
 });
@@ -212,9 +212,9 @@ test('lose undefended, then keep the upload and win on a same-cycle rewind', asy
   await start(page,0,1);
   await move(page,'earth-destroyer',1,'proxima-b');
   await resolve(page);
-  await expect(button(page,'Tick 14: Destroyer Mk 1 destroyed at Proxima b')).toBeVisible({timeout:10_000});
+  await expect(button(page,'Tick 14: ESS Formidable (Destroyer Mk 1) destroyed at Proxima b')).toBeVisible({timeout:10_000});
   await continueFlight(page);
-  await expect(evidence(page).getByRole('button',{name:'Tick 15: Scanner Mk 1 destroyed at Earth'})).toBeVisible({timeout:10_000});
+  await expect(evidence(page).getByRole('button',{name:'Tick 15: ESS Arctowski (Scanner Mk 1) destroyed at Earth'})).toBeVisible({timeout:10_000});
   await expect(button(page,'Earth lost')).toBeVisible();
   await resetAfterLoss(page);
   await expect(page.locator('.ge-attempt')).toHaveText('Cycle 02');
@@ -250,11 +250,11 @@ test('lose undefended, then keep the upload and win on a same-cycle rewind', asy
 
 test('the opening solo survey locks the ambush, then the strike destroys the defender and takes Earth', async ({page}) => {
   await start(page);
-  await expect(page.getByRole('region',{name:'Mission briefing'})).toContainText('Keep the Destroyer at Earth to defend it.');
+  await expect(page.getByRole('region',{name:'Mission briefing'})).toContainText('Keep ESS Formidable (Destroyer Mk 1) at Earth to defend it.');
   await move(page,'recon',1,'proxima-b');
   await move(page,'recon',2,'barnard-b');
   await resolve(page);
-  await expect(button(page,'Tick 2: Scanner Mk 1 destroyed at Barnard b')).toBeVisible();
+  await expect(button(page,'Tick 2: ESS Arctowski (Scanner Mk 1) destroyed at Barnard b')).toBeVisible();
   await expect(page.getByText(/continue playback to see what happens at Earth/)).toBeVisible();
   await expect(page.getByRole('img',{name:/Shipyard at (Barnard b|Ross 128 b)/})).toHaveCount(0);
   await step(page,1);
@@ -264,18 +264,18 @@ test('the opening solo survey locks the ambush, then the strike destroys the def
   await button(page,'Select Barnard b').press('Enter');
   await expect(page.getByRole('alert')).toHaveText("The Scanner's destruction at Barnard b on tick 2 is locked.");
   await expect(ruler(page)).toHaveValue('2');
-  await button(page,'Destroyer Mk 1: Move to Proxima b, 1 → 2').click();
+  await button(page,'ESS Formidable (Destroyer Mk 1): Move to Proxima b, 1 → 2').click();
   await button(page,'Delete command').click();
   await resolve(page);
-  await expect(button(page,'Tick 15: Destroyer Mk 1 destroyed at Earth')).toBeVisible({timeout:10_000});
+  await expect(button(page,'Tick 15: ESS Formidable (Destroyer Mk 1) destroyed at Earth')).toBeVisible({timeout:10_000});
   await expect(button(page,'Earth lost')).toHaveCSS('animation-name','failure-pulse');
   await continueFlight(page);
   await expect(button(page,'Retry')).toBeVisible();
   await expect(button(page,'Reset attempt')).toHaveCSS('animation-name','failure-pulse');
   await expect(button(page,'Prepare next cycle')).toHaveCSS('animation-name','failure-pulse');
   await resetAfterLoss(page);
-  await expect(page.getByRole('region',{name:'Mission briefing'})).not.toContainText('Keep the Destroyer at Earth to defend it.');
-  await expect(page.getByText(/escort it with the Destroyer/)).toBeVisible();
+  await expect(page.getByRole('region',{name:'Mission briefing'})).not.toContainText('Keep ESS Formidable (Destroyer Mk 1) at Earth to defend it.');
+  await expect(page.getByText(/escort it with ESS Formidable \(Destroyer Mk 1\)/)).toBeVisible();
   await expect(piece(page,'recon')).toHaveAttribute('data-site','earth');
   await expect(evidence(page)).toContainText('No events finalized in this run.');
 });

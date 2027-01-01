@@ -105,7 +105,7 @@ test('timeline wheel exploration contracts when returning to an uncommanded tick
   await expect(rows).toHaveCount(3);
 });
 
-test('Mission 2 outer planets use distinct renderer assets', async ({ page }) => {
+test('Mission 2 outer planets have distinct shared SVG fallbacks', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
       apply(target, canvas, args) {
@@ -114,7 +114,8 @@ test('Mission 2 outer planets use distinct renderer assets', async ({ page }) =>
     });
   });
   await page.goto('/?mission=we-are-not-alone');
-  const assets = page.locator('.ge-site image');
-  await expect(assets).toHaveCount(6);
-  expect(new Set(await assets.evaluateAll((images) => images.map((image) => image.getAttribute('href')))).size).toBe(6);
+  const fallbacks = await Promise.all([
+    'Luyten b', 'Teegarden b', 'Wolf 1061 c', 'Gliese 887 b', 'Tau Ceti e', 'Kapteyn b',
+  ].map(async (name) => page.getByRole('button', { name: `Select ${name}` }).locator('.ge-svg-art').innerHTML()));
+  expect(new Set(fallbacks).size).toBe(6);
 });

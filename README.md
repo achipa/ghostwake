@@ -5,6 +5,7 @@
 - [Building ruleset](docs/ghostwake_ruleset_buildings.md)
 - [Ship ruleset](docs/ghostwake_ruleset_ships.md)
 - [Technology and economy ruleset](docs/ghostwake_ruleset_tech_economy.md)
+- [Names and map art guide](docs/NAMES_AND_ART.md)
 
 Ruleset 2 is authoritative for new simulations. The legacy Hidden Strike fixture retains its authored movement and scanning conventions; the playable campaign uses passive scanning.
 
