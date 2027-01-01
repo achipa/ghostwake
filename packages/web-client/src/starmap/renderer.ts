@@ -2,8 +2,9 @@ import { Application, Container, Graphics, ImageSource, Matrix, Sprite, Spritesh
 import atlasData from '../assets/starmap/starmap-atlas.json';
 import atlasUrl from '../assets/starmap/starmap-atlas.webp';
 import nebulaUrl from '../assets/starmap/starmap-nebula.webp';
-import { pieceFrame, planetFrame } from './art';
+import { additionalPlanetAssets, pieceFrame, planetFrame } from './art';
 import type { MapArtPiece, MapArtScene, MapPoint, Presence } from './scene';
+import { PLANET_BODY_SIZE, SHIP_BODY_SIZE, wormholePoint } from './layout';
 
 const GOLD = 0xffdf99;
 const OWN = 0xa5e4da;
@@ -12,7 +13,8 @@ const NEUTRAL = 0x66bfff;
 const CHART_FADE = 250;
 const MOVE_TIME = 380;
 const LOCK_TIME = 950;
-const PLANET_SIZE = 60;
+const PLANET_SIZE = PLANET_BODY_SIZE;
+const SHIP_SIZE = SHIP_BODY_SIZE;
 const ANGLE = Math.PI * 2;
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const progress = (now: number, start: number, duration: number) => Math.max(0, Math.min(1, (now - start) / duration));
@@ -22,6 +24,14 @@ async function loadImage(url: string) {
   image.src = url;
   await image.decode();
   return image;
+}
+
+function rasterize(image: HTMLImageElement, size = 256) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  canvas.getContext('2d')!.drawImage(image, 0, 0, size, size);
+  return canvas;
 }
 
 function stroke(g: Graphics, x: number, y: number, u: number, v: number, color: number, width: number, alpha = 1) {
@@ -45,22 +55,21 @@ function drawPaths(g: Graphics, paths: MapArtScene['routes'], color: number, das
   }
 }
 
-function laneGeometry([x, y]: MapPoint, [u, v]: MapPoint) {
-  const length = Math.hypot(u - x, v - y);
-  if (!length) return null;
-  const trim = Math.min(34 / length, .45);
-  return [x + (u - x) * trim, y + (v - y) * trim, u - (u - x) * trim, v - (v - y) * trim] as const;
-}
+type LanePath = MapArtScene['lanes'][number]['path'];
 
-function drawLane(g: Graphics, path: ReturnType<typeof laneGeometry>) {
+function drawLane(g: Graphics, path: LanePath) {
   g.clear();
-  if (!path) return;
-  const [x, y, u, v] = path;
+  const trace = (width: number, alpha: number, color: number) => {
+    g.moveTo(...path.start);
+    if (path.control) g.quadraticCurveTo(path.control[0], path.control[1], path.end[0], path.end[1]);
+    else g.lineTo(...path.end);
+    g.stroke({ color, width, alpha, cap: 'round' });
+  };
   for (const [width, alpha] of [[16, .04], [13, .06], [10, .09], [7, .14], [5, .25], [3.4, .58]] as const) {
-    stroke(g, x, y, u, v, NEUTRAL, width, alpha);
+    trace(width, alpha, NEUTRAL);
   }
-  stroke(g, x, y, u, v, 0xbbebff, 1.15);
-  for (const [px, py] of [[x, y], [u, v]] as const) {
+  trace(1.15, 1, 0xbbebff);
+  for (const [px, py] of [path.start, path.end]) {
     g.circle(px, py, 7).fill({ color: NEUTRAL, alpha: .2 });
     g.circle(px, py, 4.5).fill({ color: NEUTRAL, alpha: .55 });
     g.circle(px, py, 2.45).fill(0xe4f8ff);
@@ -76,7 +85,7 @@ function drawCrescent(g: Graphics, presence: Presence) {
     const angles = Array.from({ length: 41 }, (_, index) => from + (to - from) * index / 40);
     for (const [width, alpha] of [[11, .07], [8, .11], [5.5, .23], [3, .81]] as const) {
       const arc = (at: readonly number[], side: number) => at.flatMap((angle) => {
-        const radius = 30 + Math.sin(angle) * (2 + side * width / 2);
+        const radius = 21 + Math.sin(angle) * (2 + side * width / 2);
         return [Math.cos(angle) * radius, Math.sin(angle) * radius];
       });
       g.poly([...arc(angles, 1), ...arc([...angles].reverse(), -1)]).fill({ color, alpha });
@@ -132,6 +141,8 @@ interface PieceNode {
   body: Container;
   icon: Sprite;
   ghosts: readonly Sprite[];
+  organic: Graphics;
+  organicGhosts: readonly Graphics[];
   border: Graphics;
   from: MapPoint;
   moved: number;
@@ -141,22 +152,40 @@ interface PieceNode {
 function makePiece(data: MapArtPiece, texture: Texture): PieceNode {
   const root = new Container(), body = root.addChild(new Container());
   const border = body.addChild(new Graphics());
-  const ghosts = [body.addChild(sprite(texture, 32)), body.addChild(sprite(texture, 32))];
-  const icon = body.addChild(sprite(texture, 32));
+  const size = pieceFrame(data.assetClass).startsWith('hull/') ? SHIP_SIZE : 32;
+  const ghosts = [body.addChild(sprite(texture, size)), body.addChild(sprite(texture, size))];
+  const icon = body.addChild(sprite(texture, size));
+  const organicGhosts = [body.addChild(new Graphics()), body.addChild(new Graphics())];
+  const organic = body.addChild(new Graphics());
   root.position.set(data.x, data.y);
-  return { data, root, body, icon, ghosts, border, from: [data.x, data.y], moved: -Infinity, lockIn: -Infinity };
+  return { data, root, body, icon, ghosts, organic, organicGhosts, border, from: [data.x, data.y], moved: -Infinity, lockIn: -Infinity };
+}
+
+function drawOrganic(g: Graphics, color: number, alpha: number) {
+  g.clear();
+  g.poly([0, -13, 9, -8, 12, 0, 9, 9, 0, 14, -9, 9, -12, 0, -9, -8]).fill({ color, alpha });
+  g.moveTo(-6, -5).quadraticCurveTo(0, 2, 6, -5).moveTo(-6, 6).quadraticCurveTo(0, -1, 6, 6)
+    .stroke({ color, width: 1.4, alpha: Math.min(1, alpha + .2) });
+  g.circle(0, 0, 2.5).fill({ color: 0x321a36, alpha });
 }
 
 function updatePiece(piece: PieceNode, data: MapArtPiece, texture: Texture) {
-  const { root, icon, ghosts, border } = piece;
+  const { root, icon, ghosts, organic, organicGhosts, border } = piece;
   const tint = data.enemy || data.locked ? ENEMY : data.selected || data.highlight ? GOLD : OWN;
+  icon.visible = !data.monster;
+  organic.visible = !!data.monster;
+  drawOrganic(organic, tint, 1);
+  for (const ghost of organicGhosts) {
+    ghost.visible = !!data.monster && !data.locked;
+    drawOrganic(ghost, tint, .33);
+  }
   icon.texture = texture;
   icon.tint = tint;
   for (const ghost of ghosts) {
     ghost.texture = texture;
     ghost.tint = tint;
     ghost.alpha = .33;
-    ghost.visible = !data.locked;
+    ghost.visible = !data.monster && !data.locked;
   }
   root.alpha = data.lastKnown ? .45 : 1;
   root.visible = !data.hidden;
@@ -171,15 +200,21 @@ function updatePiece(piece: PieceNode, data: MapArtPiece, texture: Texture) {
 }
 
 function animatePiece(piece: PieceNode, now: number, still: boolean) {
-  const { data, root, body, icon, ghosts, from } = piece;
+  const { data, root, body, icon, ghosts, organic, organicGhosts, from } = piece;
   const move = still ? 1 : progress(now, piece.moved, MOVE_TIME);
   const lock = still ? 1 : easeOut(progress(now, piece.lockIn, LOCK_TIME));
   const t = easeOut(move);
   root.position.set(from[0] + (data.x - from[0]) * t, from[1] + (data.y - from[1]) * t);
   body.scale.set((data.drag ? 1.3 : 1) * (!still && data.highlight ? 1 + .14 * (1 - Math.cos(now * ANGLE / 850)) : 1));
   icon.alpha = lock;
-  icon.setSize(32 * (1 + 4 * (1 - lock)));
+  icon.setSize((pieceFrame(data.assetClass).startsWith('hull/') ? SHIP_SIZE : 32) * (1 + 4 * (1 - lock)));
+  organic.alpha = lock;
+  organic.scale.set((SHIP_SIZE / 32) * (1 + 4 * (1 - lock)));
   if (!data.locked) ghosts.forEach((ghost, i) => {
+    const angle = (still ? 0 : now * ANGLE / 2400) + i * Math.PI;
+    ghost.position.set(Math.cos(angle) * 4, Math.sin(angle) * 4);
+  });
+  if (!data.locked) organicGhosts.forEach((ghost, i) => {
     const angle = (still ? 0 : now * ANGLE / 2400) + i * Math.PI;
     ghost.position.set(Math.cos(angle) * 4, Math.sin(angle) * 4);
   });
@@ -190,21 +225,29 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
   const app = new Application();
   let sheet: Spritesheet | undefined;
   let nebula: Texture | undefined;
+  const planetTextures = new Map<string, Texture>();
   const destroy = () => {
     if (app.renderer) app.destroy(false, { children: true });
     else app.stage.destroy({ children: true });
     sheet?.destroy(true);
     nebula?.destroy(true);
+    for (const texture of planetTextures.values()) texture.destroy(true);
   };
   try {
     await app.init({ canvas, preference: ['webgl'], autoStart: false, antialias: true, background: 0x080e21 });
     if (isCancelled()) { destroy(); return null; }
     // Load the bundled URLs directly, without a fetch or worker that would fail on file://.
-    const [atlasImage, nebulaImage] = await Promise.all([loadImage(atlasUrl), loadImage(nebulaUrl)]);
+    const [atlasImage, nebulaImage, additionalPlanets] = await Promise.all([
+      loadImage(atlasUrl), loadImage(nebulaUrl),
+      Promise.all(Object.entries(additionalPlanetAssets).map(async ([id, url]) => [id, await loadImage(url)] as const)),
+    ]);
     if (isCancelled()) { destroy(); return null; }
     sheet = new Spritesheet(new Texture({ source: new ImageSource({ resource: atlasImage, autoGenerateMipmaps: true }) }), atlasData);
     sheet.parseSync();
     nebula = new Texture({ source: new ImageSource({ resource: nebulaImage }) });
+    for (const [id, image] of additionalPlanets) {
+      planetTextures.set(id, Texture.from(rasterize(image)));
+    }
   } catch (error) {
     destroy();
     throw error;
@@ -222,7 +265,7 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
   const planets = world.addChild(new Container());
   const pieces = world.addChild(new Container());
   const lanes = new Map<string, ChartEntry<Graphics>>();
-  const lanePaths = new Map<string, ReturnType<typeof laneGeometry>>();
+  const lanePaths = new Map<string, LanePath>();
   type PlanetNode = Container<Graphics | Sprite>;
   const sites = new Map<string, ChartEntry<PlanetNode>>();
   const siteData = new Map<string, MapArtScene['sites'][number]>();
@@ -232,14 +275,13 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
   return {
     update(scene: MapArtScene) {
       const now = performance.now();
-      reconcile(lanes, scene.lanes, now, () => laneLayer.addChild(new Graphics()), (node, { id, start, end }) => {
-        const path = laneGeometry(start, end);
+      reconcile(lanes, scene.lanes, now, () => laneLayer.addChild(new Graphics()), (node, { id, path }) => {
         lanePaths.set(id, path);
         drawLane(node, path);
       });
       reconcile(sites, scene.sites, now, ({ id }) => {
         const node = planets.addChild(new Container<Graphics | Sprite>());
-        node.addChild(new Graphics(), sprite(textures[planetFrame(id)]!, PLANET_SIZE), new Graphics());
+        node.addChild(new Graphics(), sprite(planetTextures.get(id) ?? textures[planetFrame(id)]!, PLANET_SIZE), new Graphics());
         return node;
       }, (node, data) => {
         siteData.set(data.id, data);
@@ -302,10 +344,9 @@ export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: 
         const lane = lanes.get(id);
         if (!lane) { lanePaths.delete(id); continue; }
         if (still || !path || lane.exited !== null) continue;
-        const [x, y, u, v] = path;
         const t = (now % 4200) / 4200;
         const alpha = .6 * Math.sin(t * Math.PI);
-        traffic.circle(x + (u - x) * t, y + (v - y) * t, 3).fill({ color: 0xccf5ff, alpha });
+        traffic.circle(...wormholePoint(path, t), 3).fill({ color: 0xccf5ff, alpha });
         busy = true;
       }
       for (const [id, data] of siteData) {

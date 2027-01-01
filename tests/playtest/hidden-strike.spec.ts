@@ -13,6 +13,8 @@ test('same-site and changed-site retries look identical before the next upload',
     await continueFlight(board);
     await expect(button(board,'Tick 6: Upload at Earth')).toBeVisible();
     await continueFlight(board);
+    await expect(button(board,'Tick 13: Destroyer Mk 1 destroyed at Barnard b')).toBeVisible();
+    await continueFlight(board);
     await expect(button(board,'Earth lost')).toBeVisible({timeout:10_000});
     await resetAfterLoss(board);
     await expect(board.getByText('Last cycle: yard sighted at Barnard b, map 4',{exact:true})).toBeVisible();

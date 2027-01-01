@@ -116,7 +116,12 @@ export function Timeline({ tick, end, draft, facts, readOnly, ordersClosed, canN
       <div className="transport"><button ref={previousButton} aria-label="Previous map" title="Previous map" disabled={readOnly || tick <= 1} onClick={() => onScrub(tick - 1)}><ArrowUp size={16}/></button>
       <button ref={nextButton} aria-label="Next map" title="Next map" disabled={readOnly || !canNext} onClick={() => onScrub(tick + 1)}><ArrowDown size={16}/></button>
       <button ref={controlButton} className={`ge-primary${control === 'Retry' ? ' failure-action' : ''}`} disabled={!canResolve} onClick={onControl}>{control === 'Retry' ? <RotateCcw size={15}/> : control === 'Pause' ? <Pause size={15}/> : <Play size={15}/>} {control === 'Resolve' ? <strong>Resolve</strong> : control}</button></div></div>
-    <div className="time-scroll" ref={scroll}><div className="time-rail" ref={rail} onPointerDown={(event) => {
+    <div className="time-scroll" ref={scroll} onWheel={(event) => {
+      if (readOnly || Math.abs(event.deltaY) < 1) return;
+      event.preventDefault();
+      const next = Math.max(1, Math.min(end, tick + Math.sign(event.deltaY)));
+      if (next !== tick) onScrub(next);
+    }}><div className="time-rail" ref={rail} onPointerDown={(event) => {
       if (readOnly || event.button !== 0 || event.pointerType === 'touch' || !(event.target instanceof Element) || !event.target.closest('.time-number')) return;
       event.preventDefault();
       slider.current?.focus({preventScroll:true});

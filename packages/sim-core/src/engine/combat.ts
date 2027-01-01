@@ -1,7 +1,7 @@
 import type { Asset, AssetIdentity, AssetStats, CombatPool, EngineEvent, EntityId, Faction, Sample, SiteId, Tick } from '../model.js';
 import { isHull } from '../model.js';
 
-export const factions = ['player', 'ai'] as const;
+export const factions = ['player', 'ai', 'monsters'] as const;
 export const compare = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
 export const byId = (left: AssetIdentity, right: AssetIdentity): number => compare(left.id, right.id);
 export const bySite = (left: Asset, right: Asset): number => compare(left.site, right.site) || byId(left, right);
@@ -26,6 +26,7 @@ export function resolveCombat(
   knowsYard: (faction: Faction, yard: Asset) => boolean = () => false,
   minimumVolleyDamage = false,
   screening = false,
+  wounds?: Map<EntityId, number>,
 ): { combat: CombatEvent[]; kills: KillEvent[] } {
   const systems = new Map<SiteId, Asset[]>();
   for (const asset of assets) {
@@ -40,9 +41,14 @@ export function resolveCombat(
       const attackers = local.filter(asset => asset.faction === faction && sensors.get(asset.id)?.engage && stats(asset).attack > 0);
       const detects = (attacker: Asset, target: Asset) => sensors.get(attacker.id)?.sample.detected.some(contact => contact.id === target.id);
       const hostile = local.filter(asset => asset.faction !== faction);
-      let targets = hostile.filter(target => isHull(target) && attackers.some(attacker => detects(attacker, target)));
+      let targets = faction === 'monsters'
+        ? hostile.filter(isHull)
+        : hostile.filter(target => isHull(target) && attackers.some(attacker => detects(attacker, target)));
+      if (faction === 'monsters' && targets.length === 0) {
+        targets = hostile.filter(target => !isHull(target));
+      }
       let eligible = attackers;
-      let canTarget = detects;
+      let canTarget = faction === 'monsters' ? () => true : detects;
       if (targets.length === 0) {
         eligible = attackers.filter(attacker => sensors.get(attacker.id)?.raid);
         canTarget = (attacker, target) => detects(attacker, target) || knowsYard(faction,target);
@@ -64,26 +70,41 @@ export function resolveCombat(
       let remaining = damage;
       const victims = new Set<Asset>();
       for (const target of targets) {
-        if (remaining < stats(target).defense) break;
-        remaining -= stats(target).defense;
+        const defense = stats(target).defense;
+        const prior = wounds?.get(target.id) ?? 0;
+        const needed = defense - prior;
+        if (remaining < needed) {
+          if (wounds && remaining > 0) wounds.set(target.id, prior + remaining);
+          break;
+        }
+        remaining -= needed;
+        wounds?.delete(target.id);
         victims.add(target);
       }
       return { pool, victims, killer: contributors[0], surplus: remaining };
     };
     const player = attackFrom('player');
     const ai = attackFrom('ai');
-    if (!player.killer && !ai.killer) continue;
-    const playerFleet = local.filter(asset => asset.faction === 'player' && isHull(asset));
-    const aiFleet = local.filter(asset => asset.faction === 'ai' && isHull(asset));
-    if (playerFleet.length && aiFleet.length && playerFleet.every(asset => ai.victims.has(asset))
-      && aiFleet.every(asset => player.victims.has(asset)) && player.surplus !== ai.surplus) {
-      const playerWins = player.surplus > ai.surplus;
-      const fleet = playerWins ? playerFleet : aiFleet;
-      const survivor = fleet.sort((left, right) => stats(right).defense - stats(left).defense || byId(left, right))[0];
-      if (survivor) (playerWins ? ai : player).victims.delete(survivor);
+    const monsters = attackFrom('monsters');
+    if (!player.killer && !ai.killer && !monsters.killer) continue;
+    for (const [leftName, left, rightName, right] of [
+      ['player', player, 'ai', ai], ['player', player, 'monsters', monsters],
+    ] as const) {
+      const leftFleet = local.filter(asset => asset.faction === leftName && isHull(asset));
+      const rightFleet = local.filter(asset => asset.faction === rightName && isHull(asset));
+      if (leftFleet.length && rightFleet.length && leftFleet.every(asset => right.victims.has(asset))
+        && rightFleet.every(asset => left.victims.has(asset)) && left.surplus !== right.surplus) {
+        const leftWins = left.surplus > right.surplus;
+        const fleet = leftWins ? leftFleet : rightFleet;
+        const survivor = fleet.sort((first, second) => stats(second).defense - stats(first).defense || byId(first, second))[0];
+        if (survivor) (leftWins ? right : left).victims.delete(survivor);
+      }
     }
-    combat.push({ kind: 'combat', tick, site, pools: [player.pool, ai.pool] });
-    for (const { killer, victims } of [player, ai]) {
+    combat.push({
+      kind: 'combat', tick, site,
+      pools: [player.pool, ai.pool, ...(local.some((asset) => asset.faction === 'monsters') ? [monsters.pool] : [])],
+    });
+    for (const { killer, victims } of [player, ai, monsters]) {
       if (!killer) continue;
       for (const victim of victims) kills.push({ kind: 'kill', tick, site, killer: identity(killer), victim: identity(victim) });
     }

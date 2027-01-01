@@ -57,8 +57,9 @@ const disclosureOrder = (left: Disclosure, right: Disclosure) =>
 export const crystallizeHistory: CrystallizeHistory = (previous, accepted, playerFacts) => {
   const locks = new Map(previous.locks.map((lock) => [lock.id, lock]));
   const facts = {
-    player: new Map(previous.facts.player.map((fact) => [fact.id, fact])),
-    ai: new Map(previous.facts.ai.map((fact) => [fact.id, fact])),
+    player: new Map((previous.facts.player ?? []).map((fact) => [fact.id, fact])),
+    ai: new Map((previous.facts.ai ?? []).map((fact) => [fact.id, fact])),
+    monsters: new Map((previous.facts.monsters ?? []).map((fact) => [fact.id, fact])),
   };
   const addLock = (lock: HistoryLock) => { if (!locks.has(lock.id)) locks.set(lock.id, lock); };
   const addFact = (faction: Faction, fact: Disclosure) => {
@@ -111,7 +112,10 @@ export const crystallizeHistory: CrystallizeHistory = (previous, accepted, playe
 
   return immutableCopy({
     locks: [...locks.values()],
-    facts: { player: [...facts.player.values()].sort(disclosureOrder), ai: [...facts.ai.values()].sort(disclosureOrder) },
+    facts: {
+      player: [...facts.player.values()].sort(disclosureOrder), ai: [...facts.ai.values()].sort(disclosureOrder),
+      monsters: [...facts.monsters.values()].sort(disclosureOrder),
+    },
   });
 };
 
@@ -169,7 +173,8 @@ export const projectForFaction: ProjectForFaction = ({ faction, rules, initial, 
   const report: Disclosure | null = arrival && arrival.kind === 'move' ? {
     kind: 'arrival', id: factId('arrival',arrival.tick,arrival.unit.id), tick: arrival.tick, site: arrival.to, attacker: arrival.unit,
   } : null;
-  const facts = report ? [...ledger.facts[faction],report].sort(disclosureOrder) : ledger.facts[faction];
+  const factionFacts = ledger.facts[faction] ?? [];
+  const facts = report ? [...factionFacts,report].sort(disclosureOrder) : factionFacts;
   const chart = chartAt(rules, facts, Infinity);
   const visibleSites = new Set(chart.sites);
   const filterSites = (sites: readonly string[]) => sites.filter((site) => visibleSites.has(site));

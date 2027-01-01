@@ -36,7 +36,7 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset 
   const rules = level.publicRules;
   const listeners = new Set<() => void>();
   const select = (seed: AttemptSeed, compatibleIds: readonly VariantId[], ledger: HistoryLedger) => {
-    const variant = level.selectVariant({ seed, compatibleIds, priorAiFacts: ledger.facts.ai });
+    const variant = level.selectVariant({ seed, compatibleIds, priorAiFacts: ledger.facts.ai ?? [] });
     if (!variant) throw new Error('Hidden Strike has no compatible authored variant.');
     return variant;
   };

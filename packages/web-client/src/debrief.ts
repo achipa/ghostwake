@@ -2,11 +2,13 @@ import type { Disclosure, Outcome } from '@ghostwake/sim-core/client';
 
 export const missionBriefs = {
   1: { title: 'Stabilize the wormhole', report: "Our first experimental wormhole does not seem to seal safely. It will go critical at t5. Our long range scans indicate three nearby exoplanets might contain crystals that could close the wormhole." },
-  2: { title: 'Signals at the frontier', report: 'Two routes lead out from Proxima b: Barnard b and Ross 128 b. Send the Scanner to survey one branch. Keep the Destroyer at Earth to defend it.' },
+  2: { title: 'We Are Not Alone', report: 'Earth currently has no combat vessels capable of engaging the creatures. Transmitted scans of all 3 distinct entities are required before weapons and combat hulls can be designed.' },
+  3: { title: 'Welcome to the Neighborhood', report: "Mission 2's scans unlocked our first combat hulls: the Cruiser and Destroyer, plus colonization Tenders. Establish 2 colonies with a Habitat and Extractor while using scouts and predictions to keep monsters away from your colonies and Earth." },
+  4: { title: 'Signals at the frontier', report: 'Two routes lead out from Proxima b: Barnard b and Ross 128 b. Send the Scanner to survey one branch. Keep the Destroyer at Earth to defend it.' },
 };
 
 export const firstContactRetryBrief = {
-  title: missionBriefs[2].title,
+  title: missionBriefs[4].title,
   report: 'Earth Command still needs a survey of Barnard b or Ross 128 b. After scanning, return the Scanner to Earth to transmit the report.',
 };
 
@@ -56,8 +58,14 @@ interface MissionReport {
   next?: string;
 }
 
-export function missionDebrief(facts: readonly Disclosure[], settledOutcome?: Outcome['kind'], stage: 1 | 2 = 2): MissionReport | null {
+export function missionDebrief(facts: readonly Disclosure[], settledOutcome?: Outcome['kind'], stage: 1 | 2 | 3 | 4 = 4): MissionReport | null {
   if (stage === 1) return settledOutcome === 'survey-complete' ? surveyReport : null;
+  if (stage === 2) return settledOutcome === 'mission-complete'
+    ? { title: 'Contact classified', report: 'All 3 distinct creatures were scanned and transmitted. Their signatures and behavior are now available to the design teams.' }
+    : settledOutcome === 'mission-failed' ? { title: 'The survey failed', report: 'Earth fell or the deadline passed before all 3 distinct creature scans were transmitted.' } : null;
+  if (stage === 3) return settledOutcome === 'mission-complete'
+    ? { title: 'The neighborhood is ours', report: 'Two colonies and Earth survived operational through the deadline.' }
+    : settledOutcome === 'mission-failed' ? { title: 'Colonization failed', report: 'An irreplaceable Tender, colony building, or Earth was lost, or time expired before 2 colonies became operational.' } : null;
   if (settledOutcome === 'strike-stopped') {
     const yardDestroyed = facts.some((fact) => fact.kind === 'kill' && fact.victim.id === 'strike-yard');
     return {

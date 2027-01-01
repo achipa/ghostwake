@@ -5,11 +5,13 @@ export type EntityId = string;
 export type SiteId = string;
 const siteNames: Readonly<Record<string, string>> = {
   earth: 'Earth', 'proxima-b': 'Proxima b', 'barnard-b': 'Barnard b', 'ross-128-b': 'Ross 128 b',
+  'luyten-b': 'Luyten b', 'teegarden-b': 'Teegarden b', 'wolf-1061-c': 'Wolf 1061 c',
+  'gliese-887-b': 'Gliese 887 b', 'tau-ceti-e': 'Tau Ceti e', 'kapteyn-b': 'Kapteyn b',
 };
 export const siteName = (site: SiteId) => Object.hasOwn(siteNames, site) ? siteNames[site]! : site;
 export type VariantId = string;
 export type AttemptSeed = number;
-export type Faction = 'player' | 'ai';
+export type Faction = 'player' | 'ai' | 'monsters';
 export type Signature = 1 | 2 | 3 | 4;
 export type HullClass =
   | 'Scout' | 'Scanner' | 'Interceptor' | 'Destroyer' | 'Dreadnought'
@@ -23,14 +25,16 @@ export type BuildClass = HullClass | StructureClass;
 export const isHull = (asset: { assetClass: AssetClass }): asset is { assetClass: HullClass } =>
   !['Shipyard','AnsibleHub','Habitat','EXTRACTOR','HABITAT','SHIPYARD','LAB','ANSIBLE_HUB','BASTION'].includes(asset.assetClass);
 export type Stance = 'Passive' | 'Engage';
-export type TerminalReason = 'earth-lost' | 'strike-stopped' | 'survey-complete' | 'lockout';
-export type Outcome = { readonly kind: 'plan'; readonly tick: Tick }
-  | { readonly kind: TerminalReason; readonly tick: Tick };
+export type TerminalReason = 'earth-lost' | 'strike-stopped' | 'survey-complete' | 'lockout'
+  | 'mission-complete' | 'mission-failed';
+export type Outcome = { readonly kind: 'plan'; readonly tick: Tick; readonly cause?: string }
+  | { readonly kind: TerminalReason; readonly tick: Tick; readonly cause?: string };
 
 export type Move = { readonly kind: 'Move'; readonly site: SiteId; readonly route?: readonly SiteId[] };
 export type Transmit = { readonly kind: 'Transmit'; readonly receiverId: EntityId };
 export type StationaryAction = { readonly kind: 'Wait' | 'Scan' | 'Raid' };
-export type Action = Move | Transmit | StationaryAction;
+export type DeployColony = { readonly kind: 'DeployColony' };
+export type Action = Move | Transmit | DeployColony | StationaryAction;
 export type ActionOrder = Action & { readonly tick: Tick; readonly unitId: EntityId };
 export interface StanceOrder {
   readonly kind: 'Stance';
@@ -70,6 +74,7 @@ export interface AssetStats {
   readonly peopleCost?: number;
   readonly rawMaterialsCost?: number;
   readonly domain?: 'IN_SPACE' | 'ON_WORLD';
+  readonly receptionRadius?: number;
 }
 export interface AssetIdentity {
   readonly id: EntityId;
@@ -81,6 +86,7 @@ export interface AssetIdentity {
 export interface Asset extends AssetIdentity {
   readonly site: SiteId;
   readonly domain?: 'IN_SPACE' | 'ON_WORLD';
+  readonly workforce?: number;
 }
 export type Edge = readonly [SiteId, SiteId];
 export interface EconomyRules {
@@ -98,7 +104,11 @@ export interface JobTerms {
   readonly startTicks: readonly Tick[];
 }
 export type YardJobRule = JobTerms & { readonly yard: EntityId };
-export type IndependentJobRule = JobTerms & { readonly independent: true; readonly sites: readonly SiteId[] };
+export type IndependentJobRule = JobTerms & {
+  readonly independent: true;
+  readonly sites: readonly SiteId[];
+  readonly requiresAsset?: { readonly assetClass: AssetClass; readonly domain?: 'IN_SPACE' | 'ON_WORLD' };
+};
 export type JobRules = Readonly<Partial<Record<HullClass, YardJobRule> & Record<StructureClass, IndependentJobRule>>>;
 export interface EconomyFrame {
   readonly materials: number;
@@ -120,9 +130,12 @@ export interface SensorRules {
   readonly routeChartOnTransmit?: boolean;
   readonly scanSites?: readonly SiteId[];
   readonly transmitDisabledFor?: readonly EntityId[];
+  readonly convergenceTick?: Tick;
+  readonly persistentCombatDamage?: boolean;
 }
 export const scanThresholds = (rules: SensorRules, assetClass: AssetClass) =>
-  rules.scanMinimumByDwell[assetClass === 'Scout' || assetClass === 'Scanner' ? 'Scanner' : 'standard'];
+  rules.scanMinimumByDwell[assetClass === 'Scout' || assetClass === 'SCOUT'
+    || assetClass === 'Scanner' || assetClass === 'SCANNER' ? 'Scanner' : 'standard'];
 
 export const isAnsible = ({ assetClass }: AssetIdentity) => assetClass === 'AnsibleHub' || assetClass === 'ANSIBLE_HUB';
 
@@ -145,7 +158,7 @@ export interface EpochSetup extends SensorRules {
   readonly edges: readonly Edge[];
   readonly classes: Readonly<Partial<Record<AssetClass, AssetStats>>>;
   readonly jobs: JobRules;
-  readonly resources: Readonly<Record<Faction, EconomyRules>>;
+  readonly resources: Readonly<Record<'player' | 'ai', EconomyRules> & Partial<Record<'monsters', EconomyRules>>>;
   readonly initialAssets: readonly Asset[];
 }
 export interface PathStep {
@@ -202,6 +215,7 @@ export type EngineEvent =
   | ({ readonly kind: 'capture' } & Capture)
   | { readonly kind: 'combat'; readonly tick: Tick; readonly site: SiteId; readonly pools: readonly CombatPool[] }
   | { readonly kind: 'move'; readonly tick: Tick; readonly unit: AssetIdentity; readonly from: SiteId; readonly to: SiteId }
+  | { readonly kind: 'deploy'; readonly tick: Tick; readonly tender: AssetIdentity; readonly habitat: Asset }
   | { readonly kind: 'job-started' | 'job-completed' | 'job-cancelled'; readonly tick: Tick; readonly faction: Faction; readonly job: JobState };
 export interface Snapshot {
   readonly tick: Tick;
@@ -229,7 +243,7 @@ export type UnitTuple = readonly [EntityId, AssetClass, SiteId];
 export type BuildTuple = readonly [Tick, BuildClass, EntityId, EntityId | SiteId];
 export type ActionTuple = readonly [Tick, EntityId, 'Move' | 'Transmit', string]
   | readonly [Tick, EntityId, 'Stance', Stance]
-  | readonly [Tick, EntityId, 'Wait' | 'Scan' | 'Raid'];
+  | readonly [Tick, EntityId, 'Wait' | 'Scan' | 'Raid' | 'DeployColony'];
 export type OrderTuple = ActionTuple | BuildTuple;
 export type StrikeSite = 'barnard-b' | 'ross-128-b';
 export type ReconOrderSet = 'opening' | 'short-recon' | 'unescorted';
@@ -344,6 +358,6 @@ export interface ReplayFixtures {
 export const workforceCapacity = (base: number, assets: Iterable<Asset>, faction: Faction) => {
   let total = base;
   for (const asset of assets) if (asset.faction === faction
-    && (asset.assetClass === 'Habitat' || asset.assetClass === 'HABITAT')) total++;
+    && (asset.assetClass === 'Habitat' || asset.assetClass === 'HABITAT')) total += asset.workforce ?? 1;
   return total;
 };

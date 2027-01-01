@@ -15,7 +15,7 @@ export async function start(page: Page,initial = 0,retry = initial,destroyerCool
   await page.route(/\/src\/main\.tsx(?:\?|$)/,(route) => route.fulfill({
     contentType:'text/javascript',body:`import ${JSON.stringify(`/@fs/${compose}?${options}`)};`,
   }));
-  await page.goto('/?mission=2');
+  await page.goto('/?mission=first-contact');
   await expect(page.getByRole('heading',{name:'First Contact'})).toBeVisible();
 }
 

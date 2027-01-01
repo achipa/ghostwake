@@ -55,10 +55,66 @@ test('the SVG map stays interactive when WebGL is unavailable at startup', async
     });
   });
   const fallback = page.waitForEvent('console', { predicate: (message) => message.text().includes('using SVG') });
-  await page.goto('/?mission=2');
+  await page.goto('/?mission=first-contact');
   await fallback;
   const map = page.getByRole('group', { name: 'Star map' });
   await expect(map.locator('.ge-planet-body .ge-svg-art').first()).toHaveCSS('opacity', '1');
   await page.locator('.ge-map [data-asset]').first().press('Enter');
   await expect(map.getByRole('button', { pressed: true, name: / at Earth/ })).toHaveCount(1);
+});
+
+test('wheel zooms the map, right drag pans it, and wheel advances timeline ticks', async ({ page }) => {
+  await page.goto('/?mission=first-contact');
+  const map = page.getByRole('group', { name: 'Star map' });
+  const initialViewBox = await map.getAttribute('viewBox');
+  const chrome = page.locator('.ge-map-chrome .ge-map-code');
+  const chromeBox = await chrome.boundingBox();
+  const box = (await map.boundingBox())!;
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.wheel(0, -240);
+  await expect(map).not.toHaveAttribute('viewBox', initialViewBox!);
+  await expect(chrome).toBeVisible();
+  expect(await chrome.boundingBox()).toEqual(chromeBox);
+  const zoomedViewBox = await map.getAttribute('viewBox');
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(center.x + 120, center.y + 60, { steps: 4 });
+  await page.mouse.up({ button: 'right' });
+  await expect(map).not.toHaveAttribute('viewBox', zoomedViewBox!);
+
+  const ruler = page.getByRole('slider', { name: 'Timeline position' });
+  await expect(ruler).toHaveValue('1');
+  await page.locator('.time-scroll').hover();
+  await page.mouse.wheel(0, 100);
+  await expect(ruler).toHaveValue('2');
+});
+
+test('timeline wheel exploration contracts when returning to an uncommanded tick', async ({ page }) => {
+  await page.goto('/?mission=first-contact');
+  const ruler = page.getByRole('slider', { name: 'Timeline position' });
+  const rows = page.locator('.time-row');
+  const timeline = page.locator('.time-scroll');
+  await timeline.hover();
+  await page.mouse.wheel(0, 100);
+  await expect(ruler).toHaveValue('2');
+  await page.mouse.wheel(0, 100);
+  await expect(ruler).toHaveValue('3');
+  await expect(rows).toHaveCount(4);
+  await page.mouse.wheel(0, -100);
+  await expect(ruler).toHaveValue('2');
+  await expect(rows).toHaveCount(3);
+});
+
+test('Mission 2 outer planets use distinct renderer assets', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply(target, canvas, args) {
+        return /^webgl/.test(String(args[0])) ? null : Reflect.apply(target, canvas, args);
+      },
+    });
+  });
+  await page.goto('/?mission=we-are-not-alone');
+  const assets = page.locator('.ge-site image');
+  await expect(assets).toHaveCount(6);
+  expect(new Set(await assets.evaluateAll((images) => images.map((image) => image.getAttribute('href')))).size).toBe(6);
 });
