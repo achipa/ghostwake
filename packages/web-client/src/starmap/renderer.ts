@@ -1,0 +1,326 @@
+import { Application, Container, Graphics, ImageSource, Matrix, Sprite, Spritesheet, Texture } from 'pixi.js';
+import atlasData from '../assets/starmap/starmap-atlas.json';
+import atlasUrl from '../assets/starmap/starmap-atlas.webp';
+import nebulaUrl from '../assets/starmap/starmap-nebula.webp';
+import { pieceFrame, planetFrame } from './art';
+import type { MapArtPiece, MapArtScene, MapPoint, Presence } from './scene';
+
+const GOLD = 0xffdf99;
+const OWN = 0xa5e4da;
+const ENEMY = 0xff9887;
+const NEUTRAL = 0x66bfff;
+const CHART_FADE = 250;
+const MOVE_TIME = 380;
+const LOCK_TIME = 950;
+const PLANET_SIZE = 60;
+const ANGLE = Math.PI * 2;
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+const progress = (now: number, start: number, duration: number) => Math.max(0, Math.min(1, (now - start) / duration));
+
+async function loadImage(url: string) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  return image;
+}
+
+function stroke(g: Graphics, x: number, y: number, u: number, v: number, color: number, width: number, alpha = 1) {
+  g.moveTo(x, y).lineTo(u, v).stroke({ color, width, alpha, cap: 'round' });
+}
+
+function drawPaths(g: Graphics, paths: MapArtScene['routes'], color: number, dash: number, gap: number, width: number) {
+  g.clear();
+  for (const { points } of paths) {
+    let phase = 0;
+    for (let i = 1; i < points.length; i++) {
+      const [x, y] = points[i - 1]!, [u, v] = points[i]!;
+      const length = Math.hypot(u - x, v - y);
+      if (!length) continue;
+      for (let step = -phase; step < length; step += dash + gap) {
+        const from = Math.max(0, step) / length, to = Math.min(length, step + dash) / length;
+        if (to > from) stroke(g, x + (u - x) * from, y + (v - y) * from, x + (u - x) * to, y + (v - y) * to, color, width);
+      }
+      phase = (phase + length) % (dash + gap);
+    }
+  }
+}
+
+function laneGeometry([x, y]: MapPoint, [u, v]: MapPoint) {
+  const length = Math.hypot(u - x, v - y);
+  if (!length) return null;
+  const trim = Math.min(34 / length, .45);
+  return [x + (u - x) * trim, y + (v - y) * trim, u - (u - x) * trim, v - (v - y) * trim] as const;
+}
+
+function drawLane(g: Graphics, path: ReturnType<typeof laneGeometry>) {
+  g.clear();
+  if (!path) return;
+  const [x, y, u, v] = path;
+  for (const [width, alpha] of [[16, .04], [13, .06], [10, .09], [7, .14], [5, .25], [3.4, .58]] as const) {
+    stroke(g, x, y, u, v, NEUTRAL, width, alpha);
+  }
+  stroke(g, x, y, u, v, 0xbbebff, 1.15);
+  for (const [px, py] of [[x, y], [u, v]] as const) {
+    g.circle(px, py, 7).fill({ color: NEUTRAL, alpha: .2 });
+    g.circle(px, py, 4.5).fill({ color: NEUTRAL, alpha: .55 });
+    g.circle(px, py, 2.45).fill(0xe4f8ff);
+  }
+}
+
+function drawCrescent(g: Graphics, presence: Presence) {
+  g.clear();
+  const colors = presence === 'contested' ? [OWN, ENEMY] : [presence === 'own' ? OWN : presence === 'enemy' ? ENEMY : NEUTRAL];
+  colors.forEach((color, i) => {
+    const from = i * Math.PI / colors.length;
+    const to = (i + 1) * Math.PI / colors.length;
+    const angles = Array.from({ length: 41 }, (_, index) => from + (to - from) * index / 40);
+    for (const [width, alpha] of [[11, .07], [8, .11], [5.5, .23], [3, .81]] as const) {
+      const arc = (at: readonly number[], side: number) => at.flatMap((angle) => {
+        const radius = 30 + Math.sin(angle) * (2 + side * width / 2);
+        return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+      });
+      g.poly([...arc(angles, 1), ...arc([...angles].reverse(), -1)]).fill({ color, alpha });
+    }
+  });
+}
+
+type ChartEntry<T extends Container> = { node: T; entered: number; exited: number | null };
+function reconcile<T extends Container, D extends { id: string }>(
+  entries: Map<string, ChartEntry<T>>, data: readonly D[], now: number,
+  create: (item: D) => T, update: (node: T, item: D) => void,
+) {
+  const ids = new Set(data.map(({ id }) => id));
+  for (const [id, entry] of entries) if (!ids.has(id)) entry.exited ??= now;
+  for (const item of data) {
+    let entry = entries.get(item.id);
+    if (!entry) {
+      entry = { node: create(item), entered: now, exited: null };
+      entries.set(item.id, entry);
+    } else if (entry.exited !== null) {
+      entry.entered = now;
+      entry.exited = null;
+    }
+    update(entry.node, item);
+  }
+}
+
+function fadeEntries<T extends Container>(entries: Map<string, ChartEntry<T>>, now: number, still: boolean) {
+  let busy = false;
+  for (const [id, entry] of entries) {
+    const t = still ? 1 : progress(now, entry.exited ?? entry.entered, CHART_FADE);
+    if (entry.exited !== null && t === 1) {
+      entry.node.destroy({ children: true });
+      entries.delete(id);
+    } else {
+      entry.node.alpha = entry.exited === null ? easeOut(t) : (1 - t) ** 2;
+      busy ||= t < 1;
+    }
+  }
+  return busy;
+}
+
+function sprite(texture: Texture, size: number) {
+  const node = new Sprite(texture);
+  node.anchor.set(.5);
+  node.setSize(size);
+  return node;
+}
+
+interface PieceNode {
+  data: MapArtPiece;
+  root: Container;
+  body: Container;
+  icon: Sprite;
+  ghosts: readonly Sprite[];
+  border: Graphics;
+  from: MapPoint;
+  moved: number;
+  lockIn: number;
+}
+
+function makePiece(data: MapArtPiece, texture: Texture): PieceNode {
+  const root = new Container(), body = root.addChild(new Container());
+  const border = body.addChild(new Graphics());
+  const ghosts = [body.addChild(sprite(texture, 32)), body.addChild(sprite(texture, 32))];
+  const icon = body.addChild(sprite(texture, 32));
+  root.position.set(data.x, data.y);
+  return { data, root, body, icon, ghosts, border, from: [data.x, data.y], moved: -Infinity, lockIn: -Infinity };
+}
+
+function updatePiece(piece: PieceNode, data: MapArtPiece, texture: Texture) {
+  const { root, icon, ghosts, border } = piece;
+  const tint = data.enemy || data.locked ? ENEMY : data.selected || data.highlight ? GOLD : OWN;
+  icon.texture = texture;
+  icon.tint = tint;
+  for (const ghost of ghosts) {
+    ghost.texture = texture;
+    ghost.tint = tint;
+    ghost.alpha = .33;
+    ghost.visible = !data.locked;
+  }
+  root.alpha = data.lastKnown ? .45 : 1;
+  root.visible = !data.hidden;
+  border.clear();
+  if (data.locked || data.selected || data.highlight) {
+    if (pieceFrame(data.assetClass).startsWith('hull/')) border.circle(0, 0, 16);
+    else border.roundRect(-14, -14, 28, 28, 2);
+    if (data.locked) border.fill({ color: 0x62353c, alpha: .52 });
+    border.stroke({ color: data.selected || data.highlight ? GOLD : tint, width: data.selected || data.highlight ? 1.8 : 1 });
+  }
+  piece.data = data;
+}
+
+function animatePiece(piece: PieceNode, now: number, still: boolean) {
+  const { data, root, body, icon, ghosts, from } = piece;
+  const move = still ? 1 : progress(now, piece.moved, MOVE_TIME);
+  const lock = still ? 1 : easeOut(progress(now, piece.lockIn, LOCK_TIME));
+  const t = easeOut(move);
+  root.position.set(from[0] + (data.x - from[0]) * t, from[1] + (data.y - from[1]) * t);
+  body.scale.set((data.drag ? 1.3 : 1) * (!still && data.highlight ? 1 + .14 * (1 - Math.cos(now * ANGLE / 850)) : 1));
+  icon.alpha = lock;
+  icon.setSize(32 * (1 + 4 * (1 - lock)));
+  if (!data.locked) ghosts.forEach((ghost, i) => {
+    const angle = (still ? 0 : now * ANGLE / 2400) + i * Math.PI;
+    ghost.position.set(Math.cos(angle) * 4, Math.sin(angle) * 4);
+  });
+  return move < 1 || lock < 1 || !data.locked || !!data.highlight;
+}
+
+export async function createMapRenderer(canvas: HTMLCanvasElement, isCancelled: () => boolean) {
+  const app = new Application();
+  let sheet: Spritesheet | undefined;
+  let nebula: Texture | undefined;
+  const destroy = () => {
+    if (app.renderer) app.destroy(false, { children: true });
+    else app.stage.destroy({ children: true });
+    sheet?.destroy(true);
+    nebula?.destroy(true);
+  };
+  try {
+    await app.init({ canvas, preference: ['webgl'], autoStart: false, antialias: true, background: 0x080e21 });
+    if (isCancelled()) { destroy(); return null; }
+    // Load the bundled URLs directly, without a fetch or worker that would fail on file://.
+    const [atlasImage, nebulaImage] = await Promise.all([loadImage(atlasUrl), loadImage(nebulaUrl)]);
+    if (isCancelled()) { destroy(); return null; }
+    sheet = new Spritesheet(new Texture({ source: new ImageSource({ resource: atlasImage, autoGenerateMipmaps: true }) }), atlasData);
+    sheet.parseSync();
+    nebula = new Texture({ source: new ImageSource({ resource: nebulaImage }) });
+  } catch (error) {
+    destroy();
+    throw error;
+  }
+  const textures = sheet.textures;
+  const background = app.stage.addChild(new Sprite(nebula));
+  const viewport = app.stage.addChild(new Container());
+  const mask = app.stage.addChild(new Graphics());
+  viewport.mask = mask;
+  const world = viewport.addChild(new Container());
+  const laneLayer = world.addChild(new Container());
+  const traffic = world.addChild(new Graphics());
+  const paths = world.addChild(new Graphics());
+  const wakes = world.addChild(new Graphics());
+  const planets = world.addChild(new Container());
+  const pieces = world.addChild(new Container());
+  const lanes = new Map<string, ChartEntry<Graphics>>();
+  const lanePaths = new Map<string, ReturnType<typeof laneGeometry>>();
+  type PlanetNode = Container<Graphics | Sprite>;
+  const sites = new Map<string, ChartEntry<PlanetNode>>();
+  const siteData = new Map<string, MapArtScene['sites'][number]>();
+  const units = new Map<string, PieceNode>();
+  const seenLocks = new Set<string>();
+
+  return {
+    update(scene: MapArtScene) {
+      const now = performance.now();
+      reconcile(lanes, scene.lanes, now, () => laneLayer.addChild(new Graphics()), (node, { id, start, end }) => {
+        const path = laneGeometry(start, end);
+        lanePaths.set(id, path);
+        drawLane(node, path);
+      });
+      reconcile(sites, scene.sites, now, ({ id }) => {
+        const node = planets.addChild(new Container<Graphics | Sprite>());
+        node.addChild(new Graphics(), sprite(textures[planetFrame(id)]!, PLANET_SIZE), new Graphics());
+        return node;
+      }, (node, data) => {
+        siteData.set(data.id, data);
+        node.position.set(...data.point);
+        const [crescent, planet, ring] = node.children as [Graphics, Sprite, Graphics];
+        drawCrescent(crescent, data.presence);
+        planet.tint = data.explored ? 0xffffff : 0x70849c;
+        ring.clear();
+        if (data.selected || data.target || data.highlight) {
+          if (data.selected && !data.target && !data.highlight) {
+            for (let i = 0; i < 32; i++) {
+              const start = i * ANGLE / 32;
+              ring.moveTo(34 * Math.cos(start), 34 * Math.sin(start)).arc(0, 0, 34, start, start + .095).stroke({ color: GOLD, width: 1.8 });
+            }
+          } else ring.circle(0, 0, 34).stroke({ color: GOLD, width: 2.5 });
+        }
+      });
+      drawPaths(paths, scene.routes, 0x8cdec1, 9, 6, 3);
+      drawPaths(wakes, scene.wakes, 0xffdc95, 1, 7, 3);
+      const ids = new Set(scene.pieces.map(({ id }) => id));
+      for (const [id, piece] of units) if (!ids.has(id)) {
+        piece.root.destroy({ children: true });
+        units.delete(id);
+      }
+      scene.pieces.forEach((data, index) => {
+        const texture = textures[pieceFrame(data.assetClass)];
+        if (!texture) throw new Error(`Missing starmap frame for ${data.assetClass}`);
+        let piece = units.get(data.id);
+        if (!piece) {
+          piece = makePiece(data, texture);
+          units.set(data.id, piece);
+          pieces.addChild(piece.root);
+        } else if (data.x !== piece.data.x || data.y !== piece.data.y) {
+          piece.from = [piece.root.x, piece.root.y];
+          piece.moved = data.enemy || data.drag ? -Infinity : now;
+        }
+        if (data.enemy && data.locked && pieceFrame(data.assetClass).startsWith('hull/') && !seenLocks.has(data.id)) {
+          piece.lockIn = now;
+          seenLocks.add(data.id);
+        }
+        updatePiece(piece, data, texture);
+        pieces.setChildIndex(piece.root, index);
+      });
+    },
+    layout(width: number, height: number, resolution: number, matrix: DOMMatrix, x: number, y: number, w: number, h: number) {
+      if (app.screen.width !== width || app.screen.height !== height || app.renderer.resolution !== resolution) {
+        app.renderer.resize(width, height, resolution);
+      }
+      const scale = Math.max(width / background.texture.width, height / background.texture.height);
+      background.scale.set(scale);
+      background.position.set((width - background.width) / 2, (height - background.height) / 2);
+      mask.clear().rect(x, y, w, h).fill(0xffffff);
+      world.setFromMatrix(new Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+    },
+    draw(now: number, still: boolean) {
+      let busy = fadeEntries(lanes, now, still);
+      busy = fadeEntries(sites, now, still) || busy;
+      traffic.clear();
+      for (const [id, path] of lanePaths) {
+        const lane = lanes.get(id);
+        if (!lane) { lanePaths.delete(id); continue; }
+        if (still || !path || lane.exited !== null) continue;
+        const [x, y, u, v] = path;
+        const t = (now % 4200) / 4200;
+        const alpha = .6 * Math.sin(t * Math.PI);
+        traffic.circle(x + (u - x) * t, y + (v - y) * t, 3).fill({ color: 0xccf5ff, alpha });
+        busy = true;
+      }
+      for (const [id, data] of siteData) {
+        const site = sites.get(id);
+        if (!site) { siteData.delete(id); continue; }
+        site.node.scale.set((data.target ? 1.16 : 1) * (!still && data.highlight ? 1 + .07 * (1 - Math.cos(now * ANGLE / 850)) : 1));
+        site.node.alpha *= (data.dimmed ? .52 : 1) * (data.explored ? 1 : .65);
+        busy ||= data.highlight;
+      }
+      for (const piece of units.values()) busy = animatePiece(piece, now, still) || busy;
+      app.render();
+      return !still && busy;
+    },
+    destroy,
+  };
+}
+
+export type MapRenderer = NonNullable<Awaited<ReturnType<typeof createMapRenderer>>>;

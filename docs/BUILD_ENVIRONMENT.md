@@ -55,7 +55,9 @@ npm run build:offline
 
 `npm run build:offline` emits
 `packages/web-client/dist-offline/index.html`, a self-contained HTML file with
-the JavaScript and CSS inlined.
+the JavaScript, CSS, and PixiJS star map art inlined. The hosted build emits the
+map's WebP textures with the other Vite assets. Both builds retain the SVG map
+as a fallback if WebGL is unavailable.
 
 There is no dedicated release-packaging script. The workspace `npm pack`
 tarballs contain package source, not the ignored `dist` build products, and
