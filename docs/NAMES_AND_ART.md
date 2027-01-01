@@ -31,17 +31,17 @@ Individual ship names are not in the game yet. Ships currently show a class and 
 - Draw from several nations, not just one.
 - Names must be easy for an English speaker to read and say.
 - Every name must be unique. Compare names without the prefix and ignore capitalization.
+- Reuse a name only after the current pool is exhausted, then add a sequence number after the name: `ESS Enterprise 2`. Destruction does not make a name available again in the same batch.
 - Avoid names with negative connotations. Do not use ships of the Central Powers navies of World War I or the Axis navies of World War II.
 - Replace any historic prefix, such as USS or HMS, with `ESS` (Earth starship).
+- Alien ships and creatures do not have names; keep class-and-mark labels.
+- The historic ship type must match the game class: destroyers/fast patrol types for small combat, scout/survey/sloop types for small utility, cruisers for class 3 combat, tenders/repair auxiliaries for class 3 utility, battleships for class 4 combat, and carriers for class 4 utility.
 - Show the name with its class and mark: `ESS <Name> (<Class> Mk <n>)`.
 - For each proposed name, give the user the historic ship, its navy, its period of service and a source.
 
-Open questions. Ask when one comes up:
+Any name is disallowed if it is tied to a Central Powers or Axis ship; ask before using another ship that carries the same name.
 
-- Whether enemy ships get names, and whether they use the `ESS` prefix.
-- Whether a destroyed ship's name can be used again.
-- Whether the historic ship's type should match the hull class.
-- Whether an otherwise acceptable name is ruled out because an excluded ship also carried it.
+The pregenerated 140-name stash is in `art/names/ship-names.json`. It has 40 small-combat, 40 small-utility, 20 class-3-combat, 20 class-3-utility, 10 class-4-combat and 10 class-4-utility entries. Small pools are shared by INTERCEPTOR/DESTROYER or SCOUT/SCANNER.
 
 ## How the map art works
 
@@ -56,7 +56,7 @@ Open questions. Ask when one comes up:
 - A planet without a frame uses `planet/default`. A ship or building without a frame breaks the map.
 - Art belongs to a hull class, not an individual ship. A new ship name or mark needs no new art.
 
-Six planets do not follow this method: `luyten-b`, `teegarden-b`, `wolf-1061-c`, `gliese-887-b`, `tau-ceti-e` and `kapteyn-b`. They use hand-written SVGs that need replacing with atlas art. Do not copy their approach. Replace them only when asked; see [Replacing an SVG planet](#replacing-an-svg-planet).
+The pregenerated planet manifest is `art/starmap/planet-stash.json`. It contains 15 names and atlas images: six active replacements for the former SVG planets and nine reserved frames. A future planet can use a reserved frame and its model name without regenerating art.
 
 ## Making new art
 
@@ -181,9 +181,7 @@ The script writes `starmap-atlas.webp`, `starmap-atlas.json` and `starmap-nebula
 - Check that `displayClass` in `packages/web-client/src/presentation.ts` shows the right class name.
 - Follow "Shared unit mechanics" in `AGENTS.md`.
 
-#### Replacing an SVG planet
-
-Add its atlas frame, then remove its import and its `additionalPlanetAssets` entry from `art.ts`, and delete the SVG file. If the entry stays, the game keeps showing the SVG. Add the fallback `case` in `StarMap.tsx`. The "Mission 2 outer planets use distinct renderer assets" test in `tests/playtest/starmap.spec.ts` expects six SVG images, so update it to match.
+The former six SVG planets are now atlas frames. Do not reintroduce `additionalPlanetAssets`, rasterized SVG textures, or mission-specific planet imports. Keep their simple shared SVG fallback cases in `StarMap.tsx` for WebGL fallback only.
 
 ### 6. Verify
 

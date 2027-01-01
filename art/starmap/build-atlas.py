@@ -10,6 +10,9 @@ SHEETS = [
     ('planets', 3, ['planet/earth','planet/proxima-b','planet/barnard-b','planet/ross-128-b','planet/default','planet/moon'], 256),
     ('ships', 4, ['hull/INTERCEPTOR','hull/SCOUT','hull/DESTROYER','hull/SCANNER','hull/CRUISER','hull/TENDER','hull/DREADNOUGHT','hull/CARRIER'], 128),
     ('structures', 3, ['structure/EXTRACTOR','structure/HABITAT','structure/SHIPYARD','structure/LAB','structure/ANSIBLE_HUB','structure/BASTION'], 128),
+    ('planets-2', 3, ['planet/luyten-b','planet/teegarden-b','planet/wolf-1061-c','planet/gliese-887-b','planet/tau-ceti-e','planet/kapteyn-b'], 256),
+    ('planets-3', 3, ['planet/gj-357-d','planet/l-98-59-d','planet/toi-700-d','planet/gj-486-b','planet/lhs-1140-b','planet/trappist-1-e'], 256),
+    ('planets-4', 3, ['planet/k2-18-b','planet/gj-1214-b','planet/gj-1132-b'], 256),
 ]
 SCALE = {'hull/INTERCEPTOR': .78, 'hull/SCOUT': .8, 'hull/DESTROYER': .9, 'hull/SCANNER': .88}
 
@@ -35,8 +38,10 @@ def slices(sheet, cols, names):
         print(name, box, 'pieces', sum(cell == index for cell in owner.values()))
         yield name, Image.fromarray(art).crop(box)
 
-atlas = Image.new('RGBA', (1024, 640))
-slots = {256: [(c * 256, 0) for c in range(4)] + [(0, 256), (256, 256)],
+atlas = Image.new('RGBA', (1024, 1664))
+slots = {256: [(c * 256, 0) for c in range(4)] + [(0, 256), (256, 256)]
+              + [(c * 256, 640 + r * 256) for r in range(3) for c in range(4)]
+              + [(c * 256, 1408) for c in range(3)],
          128: [(512 + c * 128, 256 + r * 128) for r in range(2) for c in range(4)] + [(c * 128, 512) for c in range(8)]}
 frames = {}
 for sheet, cols, names, size in SHEETS:
@@ -52,5 +57,5 @@ for sheet, cols, names, size in SHEETS:
                         'anchor': {'x': .5, 'y': .5}}
 atlas.save(root / 'starmap-atlas.webp', quality=88, alpha_quality=95, method=6)
 (root / 'starmap-atlas.json').write_text(json.dumps({'frames': frames, 'meta': {
-    'image': 'starmap-atlas.webp', 'format': 'RGBA8888', 'size': {'w': 1024, 'h': 640}, 'scale': '1'}}, indent=2) + '\n')
+    'image': 'starmap-atlas.webp', 'format': 'RGBA8888', 'size': {'w': 1024, 'h': 1664}, 'scale': '1'}}, indent=2) + '\n')
 Image.open(root / 'source' / 'nebula.png').convert('RGB').save(root / 'starmap-nebula.webp', quality=82, method=6)

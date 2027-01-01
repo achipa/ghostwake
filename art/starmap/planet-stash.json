@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "source": "NASA Exoplanet Archive, pscomppars table; https://exoplanetarchive.ipac.caltech.edu/",
+  "frames": [
+    {
+      "id": "luyten-b",
+      "name": "Luyten b",
+      "catalogName": "GJ 273 b",
+      "status": "active",
+      "frame": "planet/luyten-b",
+      "sheet": "source/planets-2.png",
+      "cell": 1
+    },
+    {
+      "id": "teegarden-b",
+      "name": "Teegarden b",
+      "catalogName": "Teegarden's Star b",
+      "status": "active",
+      "frame": "planet/teegarden-b",
+      "sheet": "source/planets-2.png",
+      "cell": 2
+    },
+    {
+      "id": "wolf-1061-c",
+      "name": "Wolf 1061 c",
+      "catalogName": "Wolf 1061 c",
+      "status": "active",
+      "frame": "planet/wolf-1061-c",
+      "sheet": "source/planets-2.png",
+      "cell": 3
+    },
+    {
+      "id": "gliese-887-b",
+      "name": "Gliese 887 b",
+      "catalogName": "GJ 887 b",
+      "status": "active",
+      "frame": "planet/gliese-887-b",
+      "sheet": "source/planets-2.png",
+      "cell": 4
+    },
+    {
+      "id": "tau-ceti-e",
+      "name": "Tau Ceti e",
+      "catalogName": "tau Cet e",
+      "status": "active",
+      "frame": "planet/tau-ceti-e",
+      "sheet": "source/planets-2.png",
+      "cell": 5
+    },
+    {
+      "id": "kapteyn-b",
+      "name": "Kapteyn b",
+      "catalogName": "Kapteyn b",
+      "status": "active",
+      "frame": "planet/kapteyn-b",
+      "sheet": "source/planets-2.png",
+      "cell": 6,
+      "note": "Candidate retained for the existing game planet."
+    },
+    {
+      "id": "gj-357-d",
+      "name": "GJ 357 d",
+      "catalogName": "GJ 357 d",
+      "status": "stash",
+      "frame": "planet/gj-357-d",
+      "sheet": "source/planets-3.png",
+      "cell": 1
+    },
+    {
+      "id": "l-98-59-d",
+      "name": "L 98-59 d",
+      "catalogName": "L 98-59 d",
+      "status": "stash",
+      "frame": "planet/l-98-59-d",
+      "sheet": "source/planets-3.png",
+      "cell": 2
+    },
+    {
+      "id": "toi-700-d",
+      "name": "TOI-700 d",
+      "catalogName": "TOI-700 d",
+      "status": "stash",
+      "frame": "planet/toi-700-d",
+      "sheet": "source/planets-3.png",
+      "cell": 3
+    },
+    {
+      "id": "gj-486-b",
+      "name": "GJ 486 b",
+      "catalogName": "GJ 486 b",
+      "status": "stash",
+      "frame": "planet/gj-486-b",
+      "sheet": "source/planets-3.png",
+      "cell": 4
+    },
+    {
+      "id": "lhs-1140-b",
+      "name": "LHS 1140 b",
+      "catalogName": "LHS 1140 b",
+      "status": "stash",
+      "frame": "planet/lhs-1140-b",
+      "sheet": "source/planets-3.png",
+      "cell": 5
+    },
+    {
+      "id": "trappist-1-e",
+      "name": "TRAPPIST-1 e",
+      "catalogName": "TRAPPIST-1 e",
+      "status": "stash",
+      "frame": "planet/trappist-1-e",
+      "sheet": "source/planets-3.png",
+      "cell": 6
+    },
+    {
+      "id": "k2-18-b",
+      "name": "K2-18 b",
+      "catalogName": "K2-18 b",
+      "status": "stash",
+      "frame": "planet/k2-18-b",
+      "sheet": "source/planets-4.png",
+      "cell": 1
+    },
+    {
+      "id": "gj-1214-b",
+      "name": "GJ 1214 b",
+      "catalogName": "GJ 1214 b",
+      "status": "stash",
+      "frame": "planet/gj-1214-b",
+      "sheet": "source/planets-4.png",
+      "cell": 2
+    },
+    {
+      "id": "gj-1132-b",
+      "name": "GJ 1132 b",
+      "catalogName": "GJ 1132 b",
+      "status": "stash",
+      "frame": "planet/gj-1132-b",
+      "sheet": "source/planets-4.png",
+      "cell": 3
+    }
+  ]
+}

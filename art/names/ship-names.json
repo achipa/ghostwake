@@ -1,0 +1,1179 @@
+{
+    "schemaVersion":  1,
+    "gamePrefix":  "ESS",
+    "displayPattern":  "ESS <Name> (<Class> Mk <n>)",
+    "reuse":  "Cycle through all entries before repeating a name; repeat with an increasing numeric suffix.",
+    "aliensNamed":  false,
+    "pools":  [
+                  {
+                      "id":  "small-combat",
+                      "hulls":  [
+                                    "INTERCEPTOR",
+                                    "DESTROYER"
+                                ],
+                      "entries":  [
+                                      {
+                                          "name":  "Jervis",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1938,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Jackal",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1938,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Jaguar",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1938,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Juno",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1938,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Janus",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1938,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Javelin",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1938,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Jersey",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1938,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Jupiter",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1938,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Kelly",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1938,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Kandahar",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Kashmir",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Kelvin",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Khartoum",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Kimberley",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Kingston",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Kipling",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/J,_K_and_N-class_destroyer"
+                                      },
+                                      {
+                                          "name":  "Llewellyn",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1913,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Lennox",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1914,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Loyal",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1913,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Legion",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1914,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Laforey",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1913,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Lawford",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1913,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Lydiard",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1914,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Leonidas",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1913,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Laertes",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1913,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Lysander",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1913,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Lance",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1914,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Lookout",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1914,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Laurel",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1913,
+                                          "source":  "https://en.wikipedia.org/wiki/L-class_destroyer_(1913)"
+                                      },
+                                      {
+                                          "name":  "Ashanti",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1937,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Cossack",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1937,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Mohawk",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1937,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Nubian",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1937,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Punjabi",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1937,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Zulu",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "destroyer",
+                                          "year":  1937,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Iroquois",
+                                          "prefix":  "HMCS",
+                                          "navy":  "Royal Canadian Navy",
+                                          "type":  "destroyer",
+                                          "year":  1941,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Huron",
+                                          "prefix":  "HMCS",
+                                          "navy":  "Royal Canadian Navy",
+                                          "type":  "destroyer",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Haida",
+                                          "prefix":  "HMCS",
+                                          "navy":  "Royal Canadian Navy",
+                                          "type":  "destroyer",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Arunta",
+                                          "prefix":  "HMAS",
+                                          "navy":  "Royal Australian Navy",
+                                          "type":  "destroyer",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      },
+                                      {
+                                          "name":  "Bataan",
+                                          "prefix":  "HMAS",
+                                          "navy":  "Royal Australian Navy",
+                                          "type":  "destroyer",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Tribal-class_destroyer_(1936)"
+                                      }
+                                  ]
+                  },
+                  {
+                      "id":  "small-utility",
+                      "hulls":  [
+                                    "SCOUT",
+                                    "SCANNER"
+                                ],
+                      "entries":  [
+                                      {
+                                          "name":  "Flamingo",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Black Swan",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Erne",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Ibis",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Whimbrel",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Wild Goose",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Woodpecker",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Wren",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Chanticleer",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Crane",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Cygnet",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Kite",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Lapwing",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Lark",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Magpie",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Peacock",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Pheasant",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Redpole",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Snipe",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1945,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Sparrow",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1946,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Starling",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Woodcock",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Actaeon",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1945,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Amethyst",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Hart",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Hind",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Mermaid",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Alacrity",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Opossum",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Modeste",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Nereide",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Black_Swan-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Enchantress",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1934,
+                                          "source":  "https://en.wikipedia.org/wiki/Bittern-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Stork",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1935,
+                                          "source":  "https://en.wikipedia.org/wiki/Bittern-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Bittern",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1936,
+                                          "source":  "https://en.wikipedia.org/wiki/Bittern-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Yarra",
+                                          "prefix":  "HMAS",
+                                          "navy":  "Royal Australian Navy",
+                                          "type":  "sloop",
+                                          "year":  1935,
+                                          "source":  "https://en.wikipedia.org/wiki/Grimsby-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Swan",
+                                          "prefix":  "HMAS",
+                                          "navy":  "Royal Australian Navy",
+                                          "type":  "sloop",
+                                          "year":  1936,
+                                          "source":  "https://en.wikipedia.org/wiki/Grimsby-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Parramatta",
+                                          "prefix":  "HMAS",
+                                          "navy":  "Royal Australian Navy",
+                                          "type":  "sloop",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/Grimsby-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Warrego",
+                                          "prefix":  "HMAS",
+                                          "navy":  "Royal Australian Navy",
+                                          "type":  "sloop",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/Grimsby-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Leith",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1933,
+                                          "source":  "https://en.wikipedia.org/wiki/Grimsby-class_sloop"
+                                      },
+                                      {
+                                          "name":  "Fleetwood",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "sloop",
+                                          "year":  1936,
+                                          "source":  "https://en.wikipedia.org/wiki/Grimsby-class_sloop"
+                                      }
+                                  ]
+                  },
+                  {
+                      "id":  "class-3-combat",
+                      "hulls":  [
+                                    "CRUISER"
+                                ],
+                      "entries":  [
+                                      {
+                                          "name":  "Cleveland",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1941,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Columbia",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1941,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Montpelier",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Denver",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Santa Fe",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Birmingham",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Mobile",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Pasadena",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Springfield",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Topeka",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Cleveland-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Dido",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Argonaut",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1941,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Phoebe",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Hermione",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Bonaventure",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Scylla",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Naiad",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Cleopatra",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Sirius",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      },
+                                      {
+                                          "name":  "Bellona",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "light cruiser",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Dido-class_cruiser"
+                                      }
+                                  ]
+                  },
+                  {
+                      "id":  "class-3-utility",
+                      "hulls":  [
+                                    "TENDER"
+                                ],
+                      "entries":  [
+                                      {
+                                          "name":  "Prairie",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "destroyer tender",
+                                          "year":  1939,
+                                          "source":  "https://en.wikipedia.org/wiki/Dixie-class_destroyer_tender"
+                                      },
+                                      {
+                                          "name":  "Piedmont",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "destroyer tender",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Dixie-class_destroyer_tender"
+                                      },
+                                      {
+                                          "name":  "Sierra",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "destroyer tender",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Dixie-class_destroyer_tender"
+                                      },
+                                      {
+                                          "name":  "Yosemite",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "destroyer tender",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Dixie-class_destroyer_tender"
+                                      },
+                                      {
+                                          "name":  "Yellowstone",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "destroyer tender",
+                                          "year":  1979,
+                                          "source":  "https://en.wikipedia.org/wiki/Yellowstone-class_destroyer_tender"
+                                      },
+                                      {
+                                          "name":  "Acadia",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "destroyer tender",
+                                          "year":  1979,
+                                          "source":  "https://en.wikipedia.org/wiki/Yellowstone-class_destroyer_tender"
+                                      },
+                                      {
+                                          "name":  "Cape Cod",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "destroyer tender",
+                                          "year":  1980,
+                                          "source":  "https://en.wikipedia.org/wiki/Yellowstone-class_destroyer_tender"
+                                      },
+                                      {
+                                          "name":  "Shenandoah",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "destroyer tender",
+                                          "year":  1982,
+                                          "source":  "https://en.wikipedia.org/wiki/Yellowstone-class_destroyer_tender"
+                                      },
+                                      {
+                                          "name":  "Fulton",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "submarine tender",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/Fulton-class_submarine_tender"
+                                      },
+                                      {
+                                          "name":  "Sperry",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "submarine tender",
+                                          "year":  1941,
+                                          "source":  "https://en.wikipedia.org/wiki/Fulton-class_submarine_tender"
+                                      },
+                                      {
+                                          "name":  "Bushnell",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "submarine tender",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Fulton-class_submarine_tender"
+                                      },
+                                      {
+                                          "name":  "Howard W. Gilmore",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "submarine tender",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Fulton-class_submarine_tender"
+                                      },
+                                      {
+                                          "name":  "Nereus",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "submarine tender",
+                                          "year":  1945,
+                                          "source":  "https://en.wikipedia.org/wiki/Fulton-class_submarine_tender"
+                                      },
+                                      {
+                                          "name":  "Orion",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "submarine tender",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Fulton-class_submarine_tender"
+                                      },
+                                      {
+                                          "name":  "Proteus",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "submarine tender",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Fulton-class_submarine_tender"
+                                      },
+                                      {
+                                          "name":  "Aristaeus",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battle-damage repair ship",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Aristaeus-class_repair_ship"
+                                      },
+                                      {
+                                          "name":  "Oceanus",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battle-damage repair ship",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Aristaeus-class_repair_ship"
+                                      },
+                                      {
+                                          "name":  "Zeus",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battle-damage repair ship",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Aristaeus-class_repair_ship"
+                                      },
+                                      {
+                                          "name":  "Midas",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battle-damage repair ship",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Aristaeus-class_repair_ship"
+                                      },
+                                      {
+                                          "name":  "Helios",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battle-damage repair ship",
+                                          "year":  1945,
+                                          "source":  "https://en.wikipedia.org/wiki/Aristaeus-class_repair_ship"
+                                      }
+                                  ]
+                  },
+                  {
+                      "id":  "class-4-combat",
+                      "hulls":  [
+                                    "DREADNOUGHT"
+                                ],
+                      "entries":  [
+                                      {
+                                          "name":  "Iowa",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battleship",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Iowa-class_battleship"
+                                      },
+                                      {
+                                          "name":  "New Jersey",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battleship",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Iowa-class_battleship"
+                                      },
+                                      {
+                                          "name":  "Missouri",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battleship",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Iowa-class_battleship"
+                                      },
+                                      {
+                                          "name":  "Wisconsin",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battleship",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Iowa-class_battleship"
+                                      },
+                                      {
+                                          "name":  "South Dakota",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battleship",
+                                          "year":  1941,
+                                          "source":  "https://en.wikipedia.org/wiki/South_Dakota-class_battleship_(1939)"
+                                      },
+                                      {
+                                          "name":  "Indiana",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battleship",
+                                          "year":  1941,
+                                          "source":  "https://en.wikipedia.org/wiki/South_Dakota-class_battleship_(1939)"
+                                      },
+                                      {
+                                          "name":  "Massachusetts",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battleship",
+                                          "year":  1941,
+                                          "source":  "https://en.wikipedia.org/wiki/South_Dakota-class_battleship_(1939)"
+                                      },
+                                      {
+                                          "name":  "Alabama",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "battleship",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/South_Dakota-class_battleship_(1939)"
+                                      },
+                                      {
+                                          "name":  "Anson",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "battleship",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/King_George_V-class_battleship_(1939)"
+                                      },
+                                      {
+                                          "name":  "Howe",
+                                          "prefix":  "HMS",
+                                          "navy":  "Royal Navy",
+                                          "type":  "battleship",
+                                          "year":  1940,
+                                          "source":  "https://en.wikipedia.org/wiki/King_George_V-class_battleship_(1939)"
+                                      }
+                                  ]
+                  },
+                  {
+                      "id":  "class-4-utility",
+                      "hulls":  [
+                                    "CARRIER"
+                                ],
+                      "entries":  [
+                                      {
+                                          "name":  "Essex",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      },
+                                      {
+                                          "name":  "Yorktown",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      },
+                                      {
+                                          "name":  "Intrepid",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      },
+                                      {
+                                          "name":  "Hornet",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      },
+                                      {
+                                          "name":  "Franklin",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      },
+                                      {
+                                          "name":  "Ticonderoga",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      },
+                                      {
+                                          "name":  "Randolph",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      },
+                                      {
+                                          "name":  "Lexington",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1942,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      },
+                                      {
+                                          "name":  "Wasp",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1943,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      },
+                                      {
+                                          "name":  "Boxer",
+                                          "prefix":  "USS",
+                                          "navy":  "U.S. Navy",
+                                          "type":  "aircraft carrier",
+                                          "year":  1944,
+                                          "source":  "https://en.wikipedia.org/wiki/Essex-class_aircraft_carrier"
+                                      }
+                                  ]
+                  }
+              ]
+}
