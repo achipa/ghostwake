@@ -105,6 +105,8 @@ test('the translucent timeline sits on the left and the bottom legend opens base
   ]);
   await expect(shipDialog.getByRole('row').filter({has: page.getByRole('rowheader',{name:'Dreadnought'})}).getByRole('cell'))
     .toHaveText(['XL','Combat','4','15','4','18','10','28','4','2','1','3','0','Heavy siege hull; cracks On-World bastions']);
+  await expect(shipDialog.getByRole('row').filter({has: page.getByRole('rowheader',{name:'Tender'})}))
+    .toContainText('consumed to found a colony or restore its Habitat');
   await expect(shipDialog).not.toContainText('Mk ');
   await page.keyboard.press('Escape');
   await expect(shipDialog).toBeHidden();
@@ -113,7 +115,7 @@ test('the translucent timeline sits on the left and the bottom legend opens base
   await buildings.click();
   const buildingDialog = page.getByRole('dialog',{name:'Building classes'});
   await expect(buildingDialog.getByRole('rowheader')).toHaveText(['Extractor','Habitat','Shipyard','Lab','Ansible Hub','Bastion']);
-  await expect(buildingDialog.getByRole('cell',{name:'Adds one tick to hull construction.'})).toBeVisible();
+  await expect(buildingDialog.getByRole('cell',{name:'Capped at Mk3. Adds one tick to hull construction.'})).toBeVisible();
   await buildingDialog.getByRole('button',{name:'Close'}).click();
   await expect(buildingDialog).toBeHidden();
   await expect(buildings).toBeFocused();

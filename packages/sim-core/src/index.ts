@@ -13,3 +13,4 @@ export { EXOPLANET_MESH_10, EXOPLANET_SITES, MONSTER_SPAWN_SITES, monsterSpawns 
 export { MONSTER_IDS, mission02Variant, transmittedMonsters, weAreNotAlone } from './scenarios/mission-02-we-are-not-alone.js';
 export { EXTRACTOR_COST, mission03Variant, welcomeToTheNeighborhood } from './scenarios/mission-03-welcome-to-the-neighborhood.js';
 export * from './rules.js';
+export * from './colonies.js';

@@ -14,7 +14,7 @@ This is the rules reference for [Stop the Hidden Strike](PLAYTEST_PLAN.md). The 
 - The star-chart edge frame and timeline label are fixed overlay chrome, unaffected by map zoom or pan.
 - Map wheel input zooms the viewport and right-button drag pans it. Wheel input over the mission brief scrolls its content, while wheel input over the timeline changes the displayed time tick.
 - Every Mk1 Ansible Hub has `receptionRadius: 0`. `Transmit` requires the carrier and Hub to occupy the same system during planning and resolution.
-- `DEPLOY_COLONY` is a shared command available only to a Size-3 Utility Tender at an uncolonized non-Home system. It consumes the Tender and creates an On-World Mk1 Habitat carrying the Tender's exact Workforce, defaulting to 3.
+- Existing missions use `DEPLOY_COLONY`, a shared command available only to a Size-3 Utility Tender at an uncolonized non-Home system. It consumes the Tender and creates an On-World Mk1 Habitat carrying the Tender's exact Workforce, defaulting to 3. Future colony scenarios use the [shared colony ruleset](ghostwake_ruleset_buildings.md), including orbital founding and Habitat restoration.
 - A Ghost deployment remains editable on scrub. Once a scan delivery, collision, destruction, or downstream locked action causally observes it, normal history-lock rules apply.
 
 ## Monster timing

@@ -67,7 +67,7 @@ export const HULL_BASELINES: Readonly<Record<HullId, HullBaseline>> = {
     specialTrait:'Frontline brawler and planetary raider' },
   TENDER: { id:'TENDER', size:3, role:'UTILITY', buildTicks:3, rawMaterials:8, people:3,
     spaceAttack:3, planetaryAttack:0, hp:10, armor:1, cooldown:1, initiative:2, fuelRange:4, scanEfficiencyBonus:0,
-    specialTrait:'Mobile refuel node for a fleet in the same system' },
+    specialTrait:'Mobile refuel node for a fleet in the same system; consumed to found a colony or restore its Habitat' },
   DREADNOUGHT: { id:'DREADNOUGHT', size:4, role:'COMBAT', buildTicks:4, rawMaterials:15, people:4,
     spaceAttack:18, planetaryAttack:10, hp:28, armor:4, cooldown:2, initiative:1, fuelRange:3, scanEfficiencyBonus:0,
     specialTrait:'Heavy siege hull; cracks On-World bastions' },
