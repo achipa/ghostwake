@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
-import type { Asset, AssetClass, AssetIdentity, Disclosure, FactionView, KnownFrame, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
+import type { Asset, AssetClass, AssetIdentity, DebugMap, Disclosure, FactionView, KnownFrame, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
 import { HULL_BASELINES, hullIdOf, hullStats, isHull, makeShipBlueprint, siteName } from '@ghostwake/sim-core/client';
 import { assetName, classNameOf, entityName, factName, mapLabel, orderAssetIds, sizeLabel } from './presentation';
 import { pinned } from './Timeline';
@@ -76,6 +76,7 @@ function activate(event: KeyboardEvent<SVGGElement>, callback: () => void) {
 
 interface MapProps {
   readonly view: FactionView;
+  readonly debugMap?: DebugMap | undefined;
   readonly tick: Tick;
   readonly ownAssets: readonly Asset[];
   readonly scanCeilings: KnownFrame['scanCeilings'];
@@ -115,7 +116,7 @@ const bounds = (start: Point, end: Point) => ({
   x:Math.min(start.x,end.x), y:Math.min(start.y,end.y), width:Math.abs(end.x-start.x), height:Math.abs(end.y-start.y),
 });
 
-export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onAssetHover, onAssetFocus, onSelectShips, onMove, editable, engaged, producing, callout, tutorial, anchorRef, suppressStats }: MapProps) {
+export function StarMap({ view, debugMap, tick, ownAssets, scanCeilings, draft, selectedSite, selectedUnits, selectedFact, highlightedOrder, onSite, onFact, onAsset, onAssetHover, onAssetFocus, onSelectShips, onMove, editable, engaged, producing, callout, tutorial, anchorRef, suppressStats }: MapProps) {
   const svg = useRef<SVGSVGElement>(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT });
   const pan = useRef<{ id: number; x: number; y: number; camera: typeof camera } | null>(null);
@@ -129,11 +130,11 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
   const [pixiReady, setPixiReady] = useState(false);
   const selectedShips = ownAssets.filter(({id}) => selectedUnits.includes(id)).filter(isHull);
   const {
-    sites, edges, explored, point: rawPoint, lanePath: rawLanePath, neighbors,
+    sites, edges, explored, playableSites, planets, point: rawPoint, lanePath: rawLanePath, neighbors,
     routes: rawRoutes, wakes: rawWakes, contacts: rawContacts, ownPieces: rawOwnPieces,
     assetPosition: rawAssetPosition, presence,
   } =
-    buildMapScene(view, tick, ownAssets, draft, selectedShips, selectedFact);
+    buildMapScene(view, tick, ownAssets, draft, selectedShips, selectedFact, debugMap);
   const perspective = perspectiveForCamera(camera);
   const point = (site: SiteId, chartSites?: readonly SiteId[]) => projectMapPoint(rawPoint(site, chartSites), perspective);
   const lanePath = (edge: readonly [SiteId, SiteId], chartSites?: readonly SiteId[]) => {
@@ -157,15 +158,17 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
     y: projectMapPoint([piece.x, piece.y], perspective)[1],
   }));
   const assetPosition = (asset: Asset) => projectMapPoint(rawAssetPosition(asset), perspective);
-  const previousChart = useRef({ sites, edges });
-  const [leaving, setLeaving] = useState<(typeof previousChart.current & { chartSites: readonly SiteId[] }) | null>(null);
+  const debug = !!debugMap;
+  const previousChart = useRef({ sites, edges, planets, debug });
+  const [leaving, setLeaving] = useState<{ sites: readonly SiteId[]; edges: typeof edges; planets: typeof planets; chartSites: readonly SiteId[] } | null>(null);
   useLayoutEffect(() => {
     const previous = previousChart.current;
+    previousChart.current = { sites, edges, planets, debug };
+    if (previous.debug !== debug) { setLeaving(null); return; }
     const currentEdges = new Set(edges.map(edgeKey));
     if (previous.sites.length === sites.length && previous.sites.every((site) => sites.includes(site)) &&
       previous.edges.length === edges.length && previous.edges.every((edge) => currentEdges.has(edgeKey(edge)))) return;
-    previousChart.current = { sites, edges };
-    const exits = { sites: previous.sites.filter((site) => !sites.includes(site)), edges: previous.edges.filter((edge) => !currentEdges.has(edgeKey(edge))), chartSites: previous.sites };
+    const exits = { sites: previous.sites.filter((site) => !sites.includes(site)), edges: previous.edges.filter((edge) => !currentEdges.has(edgeKey(edge))), planets: previous.planets, chartSites: previous.sites };
     if ((exits.sites.length || exits.edges.length) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setLeaving(exits);
   });
   useEffect(() => {
@@ -267,7 +270,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       camera.y + camera.height / 2 - MAP_CENTER[1],
     ],
     routes, wakes,
-    sites: sites.map((id) => ({ id, point: point(id), presence: presence(id), explored: explored.has(id),
+    sites: sites.filter((id) => planets.has(id)).map((id) => ({ id, point: point(id), presence: presence(id), explored: debug || explored.has(id),
       selected: selectedSite === id, target: destinations.has(id), dimmed: destinations.size > 0 && !destinations.has(id),
       highlight: highlightSite === id, scale: planetPerspectiveScale(rawPoint(id), perspective) })),
     lanes: edges.map((edge) => ({ id: edgeKey(edge), path: lanePath(edge) })),
@@ -344,7 +347,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       if (end && Math.hypot(event.clientX-start.x,event.clientY-start.y) >= 4) {
         const {x,y,width,height} = bounds(start.origin,end);
         onSelectShips?.(ownAssets.filter((asset) => {
-          if (!isHull(asset) || !sites.includes(asset.site)) return false;
+          if (!isHull(asset) || !playableSites.has(asset.site)) return false;
           const [px,py] = assetPosition(asset);
           return px >= x && px <= x+width && py >= y && py <= y+height;
         }).map(({id}) => id),start.additive);
@@ -359,7 +362,7 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
       <g className="ge-svg-art">{leaving.edges.filter((edge) => !edges.some((current) => edgeKey(current) === edgeKey(edge))).map((edge) => lane(edge,true))}</g>
       {leaving.sites.filter((site) => !sites.includes(site)).map((site) => {
         const [x,y] = point(site, leaving.chartSites);
-        return <g key={site} transform={`translate(${x} ${y})`}><g className="ge-svg-art" transform="scale(.7)"><circle r="30" className="ge-orbit"/>{planet(site)}</g>
+        return <g key={site} transform={`translate(${x} ${y})`}>{leaving.planets.has(site) && <g className="ge-svg-art" transform="scale(.7)"><circle r="30" className="ge-orbit"/>{planet(site)}</g>}
           <text textAnchor="middle" y="48" className="ge-site-name">{siteName(site)}</text></g>;
       })}
     </g>}
@@ -376,10 +379,19 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
         : `The badge shows the smallest object size detectable at ${siteName(site)} on this map. Size ${scanSize} and larger can be detected.`;
       const echoes = view.echo?.yardSightings.filter((sighting) => sighting.asset.site === site) ?? [];
       const capture = view.echo?.capture?.site === site ? view.echo.capture : null;
+      const playable = playableSites.has(site);
+      const uncharted = !debug && !explored.has(site);
       return <g key={site} transform={`translate(${x} ${y})`}>
-        <g role="button" tabIndex={0} aria-label={`Select ${siteName(site)}`} aria-pressed={selectedSite === site} data-move-target={destinations.has(site)} onClick={() => onSite(site)} onKeyDown={(event) => activate(event, () => onSite(site))} className="ge-site ge-chart-enter">
-          <circle r="35" className="ge-site-hit"/><g className="ge-planet-body" data-uncharted={!explored.has(site)}><g className="ge-svg-art" data-command-highlight={highlightSite === site} transform={`scale(${.7 * perspectiveScale})`}><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
-          {!explored.has(site) && <text className="ge-uncharted" textAnchor="middle" y="6" aria-label="System uncharted"><title>System uncharted</title>?</text>}
+        <g {...(playable ? {
+          role: 'button', tabIndex: 0, 'aria-label': `Select ${siteName(site)}`, 'aria-pressed': selectedSite === site,
+          'data-move-target': destinations.has(site), onClick: () => onSite(site),
+          onKeyDown: (event: KeyboardEvent<SVGGElement>) => activate(event, () => onSite(site)),
+        } : { role: 'img', 'aria-label': `${siteName(site)} (debug)`, pointerEvents: 'none' })}
+          className={playable ? 'ge-site ge-chart-enter' : 'ge-chart-enter'}>
+          {playable && <circle r="35" className="ge-site-hit"/>}
+          {planets.has(site) ? <g className="ge-planet-body" data-uncharted={uncharted}><g className="ge-svg-art" data-command-highlight={highlightSite === site} transform={`scale(${.7 * perspectiveScale})`}><circle r="30" className="ge-orbit"/>{planet(site)}</g></g>
+            : <circle r="13" className="ge-orbit"/>}
+          {uncharted && <text className="ge-uncharted" textAnchor="middle" y="6" aria-label="System uncharted"><title>System uncharted</title>?</text>}
           <text x={scanSize ? -4 : 0} y={siteNameY} className="ge-site-name" textAnchor={scanSize ? 'end' : 'middle'}>{siteName(site)}</text>
         </g>
         {scanSize && <g transform={`translate(${scanBadge.x} ${scanBadge.y})`} className="ge-scan-ceiling" role="img" aria-label={scanComplete ? `${siteName(site)} scan complete` : `${siteName(site)} detection ceiling: ${scanSize}`} data-scan-ceiling={ceiling} aria-description={scanDescription}>
@@ -424,11 +436,12 @@ export function StarMap({ view, tick, ownAssets, scanCeilings, draft, selectedSi
         {producing?.has(asset.id) && <Navigation x={5} y={-16} width={14} height={14} className="piece-badge" aria-label="Building a ship"/>}
       </g>;
     })}
-    {contacts.map(({asset,site,seenAt,x,y,lastKnown,locked,arrivalOnly}) => {
+    {contacts.map(({asset,site,seenAt,x,y,lastKnown,locked,arrivalOnly,debugOnly}) => {
         const name = classNameOf(asset.assetClass,asset.mark);
-        const label = lastKnown ? `Last known ${name} at ${siteName(site)}, ${mapLabel(seenAt)}` : `${arrivalOnly ? '' : 'Locked '}${name} at ${siteName(site)}`;
+        const label = debugOnly ? `${locked ? 'Locked ' : ''}${name} at ${siteName(site)} (debug)`
+          : lastKnown ? `Last known ${name} at ${siteName(site)}, ${mapLabel(seenAt)}` : `${arrivalOnly ? '' : 'Locked '}${name} at ${siteName(site)}`;
         return <g key={asset.id} role="img" aria-label={label} data-last-known={lastKnown} className="ge-glyph enemy-piece" transform={`translate(${x} ${y})`}
-          data-locked={locked} tabIndex={isHull(asset) ? 0 : undefined} {...statTarget(asset,lastKnown ? `Last known ${name}` : name,x,y)}>
+          data-locked={locked} tabIndex={!debugOnly && isHull(asset) ? 0 : undefined} {...(!debugOnly && statTarget(asset,lastKnown ? `Last known ${name}` : name,x,y))}>
           <title>{label}</title>
           <circle r="13" fill="transparent" stroke="none"/>
           <g className="ge-svg-art"><MapAssetGlyph assetClass={asset.assetClass} locked={locked} monster={asset.faction === 'monsters'}

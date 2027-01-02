@@ -54,10 +54,15 @@ export type Disclosure =
   | ({ readonly kind: 'capture'; readonly id: FactId } & Capture);
 
 export function chartAt(rules: PlanningRules, facts: readonly Disclosure[], tick: Tick) {
-  if (!rules.explorationEarth) return { sites: rules.sites, edges: rules.edges, explored: new Set(rules.sites) };
-  const explored = new Set([rules.explorationEarth]);
+  if (!rules.explorationEarth && !rules.chartedSites) return { sites: rules.sites, edges: rules.edges, explored: new Set(rules.sites) };
+  const explored = new Set<SiteId>(rules.explorationEarth ? [rules.explorationEarth] : []);
   for (const [site, since] of Object.entries(rules.chartedSites ?? {})) if (since <= tick) explored.add(site);
-  for (const fact of facts) if (fact.kind === 'chart' && fact.tick <= tick) explored.add(fact.visit.site);
+  for (const fact of facts) {
+    if (fact.kind === 'chart' && fact.tick <= tick) explored.add(fact.visit.site);
+    if (fact.kind === 'delivery' && fact.delivery.tick <= tick) {
+      for (const { site } of fact.delivery.samples) explored.add(site);
+    }
+  }
   const edges = rules.edges.filter(([left, right]) => explored.has(left) || explored.has(right));
   const visible = new Set([...explored, ...edges.flat()]);
   return { sites: rules.sites.filter((site) => visible.has(site)), edges, explored };
@@ -139,8 +144,12 @@ export interface SessionState {
 }
 export type SessionResult = { readonly ok: true; readonly state: SessionState }
   | { readonly ok: false; readonly state: SessionState; readonly issues: readonly PlanIssue[] };
+export interface DebugMap extends Pick<PlanningRules, 'sites' | 'edges'> {
+  readonly assets: readonly Asset[];
+}
 export interface SessionPort {
   readonly getState: () => SessionState;
   readonly subscribe: (listener: () => void) => () => void;
   readonly dispatch: (command: SessionCommand) => SessionResult;
+  readonly getDebugMap?: (tick: Tick, resolvedView?: FactionView) => DebugMap;
 }

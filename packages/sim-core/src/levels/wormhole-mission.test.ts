@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Mission1DiagnosticCode, SessionPort } from '../client.js';
+import { chartAt } from '../client.js';
 import type { Draft } from '../model.js';
 import { createSession } from '../session/index.js';
 import { dawnOfWormholeTravel, scannerId, scoutId } from './wormhole-mission.js';
@@ -47,6 +48,8 @@ describe('Dawn of Wormhole Travel', () => {
     expect(first.view.facts).toMatchObject([{ kind: 'delivery', delivery: {
       carrier: { id: scannerId }, tick: 4, endpoint: 'earth', samples: [{ tick: 2, site: 'proxima-b' }],
     } }]);
+    expect(chartAt(first.view.rules, first.view.facts, 3).explored).toEqual(new Set(['earth']));
+    expect(chartAt(first.view.rules, first.view.facts, 4).explored).toEqual(new Set(['earth', 'proxima-b']));
     expect(first.preview.frames.slice(2, 5).map((frame) => frame.scanDwell[scoutId])).toEqual([1, 2, 3]);
     const back = session.dispatch({ kind: 'scrub', tick: 0 }).state;
     expect(back.mission1).toEqual(first.mission1);

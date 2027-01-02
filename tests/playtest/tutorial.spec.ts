@@ -107,6 +107,8 @@ test('rewind the Ghost Scout without losing the Scanner report, then start the n
     .evaluate((planet) => planet.parentElement?.getAttribute('transform'));
   const dawnEarth = await earthPosition();
   const badge = (name: string) => map.getByRole('img',{name,exact:true});
+  const uncharted = (name: string) => map.getByRole('button', { name: `Select ${name}`, exact: true })
+    .getByLabel('System uncharted', { exact: true });
   await expect(page.getByRole('heading',{name:'Dawn of Wormhole Travel'})).toBeVisible();
   await expect(missionProgress.getByText('Wormhole Critical: Tick 0 / 5')).toBeVisible();
   await expect(page.locator('.time-number')).toHaveText(['0','1','2','3','4','5']);
@@ -147,6 +149,8 @@ test('rewind the Ghost Scout without losing the Scanner report, then start the n
   await expect(piece(page,'scanner-1')).toHaveAttribute('data-site','proxima-b');
   await expect(piece(page,'scout-1')).toHaveAttribute('data-site','barnard-b');
   await expect(piece(page,'scanner-1')).toHaveAttribute('data-locked','false');
+  await expect(piece(page,'scanner-1').locator('.ghost-glyph')).toHaveCSS('color','rgb(165, 228, 218)');
+  await expect(uncharted('Proxima b')).toBeVisible();
   await expect(report).toHaveCount(0);
   const discovery = page.getByRole('dialog',{name:'Scanner report'});
   await expect(discovery).toHaveAccessibleDescription('Crystals in Proxima b are sadly not resonating with the wormhole... But with the crystals in Barnard b! This means Ross 128 b is our only hope!');
@@ -157,6 +161,11 @@ test('rewind the Ghost Scout without losing the Scanner report, then start the n
   await expect(piece(page,'scanner-1')).toHaveAttribute('data-site','earth');
   await expect(ruler(page)).toHaveValue('4');
   await expect(piece(page,'scanner-1')).toHaveAttribute('data-locked','true');
+  await expect(piece(page,'scanner-1').locator('circle.piece-base')).toHaveCSS('stroke','rgb(165, 228, 218)');
+  await expect(piece(page,'scanner-1').locator('.ghost-echo')).toHaveCount(0);
+  await expect(piece(page,'earth-hub').locator('rect.piece-base')).toHaveCSS('stroke','rgb(165, 228, 218)');
+  await expect(uncharted('Proxima b')).toHaveCount(0);
+  await expect(uncharted('Barnard b')).toBeVisible();
   await continueFlight(page);
   await expect(page.locator('[data-diagnostic="VOLATILE_SCAN_BREACH"]')).toContainText("Don't Reset! Scrub the timeline back to Tick 0");
   const rewindHint = page.locator('.time-number[data-rewind="true"]');
@@ -202,7 +211,9 @@ test('rewind the Ghost Scout without losing the Scanner report, then start the n
   await button(page,'Next mission').click();
   await expect(page.getByRole('heading',{name:'We Are Not Alone',level:1})).toBeVisible();
   await expect(ruler(page)).toHaveValue('1');
-  await expect(sites(page)).toHaveCount(10);
+  await expect(sites(page)).toHaveCount(8);
+  await expect(map.locator('.ge-planet-body')).toHaveCount(4);
+  await expect(button(page,'Show all')).toHaveAttribute('aria-pressed','false');
   await expect(piece(page,'scout-1')).toBeVisible();
   await expect(piece(page,'scanner-1')).toBeVisible();
   await expect(piece(page,'earth-destroyer')).toHaveCount(0);

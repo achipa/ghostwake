@@ -178,13 +178,15 @@ export const projectForFaction: ProjectForFaction = ({ faction, rules, initial, 
   const chart = chartAt(rules, facts, Infinity);
   const visibleSites = new Set(chart.sites);
   const filterSites = (sites: readonly string[]) => sites.filter((site) => visibleSites.has(site));
-  const visibleRules = rules.explorationEarth ? { ...rules, ...chart,
+  const visibleRules = rules.explorationEarth || rules.chartedSites ? { ...rules, sites: chart.sites, edges: chart.edges,
     templates: rules.templates.map((template) => ({ ...template, sites: filterSites(template.sites) })),
     jobs: { ...rules.jobs,
       ...(rules.jobs.AnsibleHub && 'sites' in rules.jobs.AnsibleHub
         ? { AnsibleHub: { ...rules.jobs.AnsibleHub, sites: filterSites(rules.jobs.AnsibleHub.sites) } } : {}),
       ...(rules.jobs.Habitat && 'sites' in rules.jobs.Habitat
         ? { Habitat: { ...rules.jobs.Habitat, sites: filterSites(rules.jobs.Habitat.sites) } } : {}),
+      ...(rules.jobs.EXTRACTOR
+        ? { EXTRACTOR: { ...rules.jobs.EXTRACTOR, sites: filterSites(rules.jobs.EXTRACTOR.sites) } } : {}),
     },
   } : rules;
   const scans = new Map<Tick, Sample[]>();

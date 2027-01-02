@@ -1,4 +1,4 @@
-import type { PlanIssue, SessionResult, SessionState } from '../client.js';
+import type { FactionView, PlanIssue, SessionResult, SessionState } from '../client.js';
 import { isPlayerBuildClass } from '../client.js';
 import type { CreateSession, DecisionInput, HistoryLedger, VariantPlan } from '../contracts.js';
 import type { AttemptSeed, Draft, Order, OrderSlot, VariantId } from '../model.js';
@@ -35,6 +35,7 @@ function replayConflictIssues(view: SessionState['view'], missingLockIds: readon
 export const createSession: CreateSession = ({ level, initialSeed, seedForReset }) => {
   const rules = level.publicRules;
   const listeners = new Set<() => void>();
+  const resolvedDebugFrames = new WeakMap<FactionView, ReturnType<typeof replay>['snapshots']>();
   const select = (seed: AttemptSeed, compatibleIds: readonly VariantId[], ledger: HistoryLedger) => {
     const variant = level.selectVariant({ seed, compatibleIds, priorAiFacts: ledger.facts.ai ?? [] });
     if (!variant) throw new Error('Hidden Strike has no compatible authored variant.');
@@ -53,7 +54,7 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset 
     const view = project(initial, emptyLedger, echo);
     const state: SessionState = Object.freeze({ attempt, tick: initial.tick, view, draft, preview: previewKnown(view,draft),
       ...(level.missionId === 'dawn-of-wormhole-travel' && { mission1: immutableCopy(newWormholeAttempt(previous)) }) });
-    return { seed, ids, ledger: emptyLedger, initial, state };
+    return { seed, ids, ledger: emptyLedger, initial, variant, state };
   };
   let cycle = start(1, initialSeed, null);
   const commit = (next: typeof cycle): SessionResult => {
@@ -108,6 +109,19 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset 
 
   const port: ReturnType<CreateSession> = {
     getState: () => cycle.state,
+    getDebugMap(tick, resolvedView) {
+      let frames;
+      if (resolvedView) {
+        frames = resolvedDebugFrames.get(resolvedView);
+        if (!frames) throw new Error('Debug playback requires a resolved view from this session.');
+      } else if (tick === cycle.initial.tick) {
+        frames = [cycle.initial];
+      } else {
+        frames = replay(cycle.variant, cycle.state.draft, tick, cycle.ledger).snapshots;
+      }
+      return immutableCopy({ sites: rules.sites, edges: rules.edges,
+        assets: frames.find((frame) => frame.tick === tick)?.assets ?? [] });
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
@@ -160,7 +174,7 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset 
             const pin = wormhole?.status;
             const shown = pin?.transmitTick !== undefined && view.facts.some((fact) => fact.kind === 'delivery'
               && fact.delivery.carrier.id === scannerId && fact.delivery.tick === pin.transmitTick + 1);
-            return commit({ ...cycle, ids: nextIds, ledger: nextLedger, state: Object.freeze({
+            return commit({ ...cycle, variant, ids: nextIds, ledger: nextLedger, state: Object.freeze({
               ...state, view, preview: previewKnown(view, state.draft),
               ...(shown && { mission1: immutableCopy({
                 volatileSystem: pin.volatileSystem, safeSystem: pin.safeSystem, transmitTick: pin.transmitTick,
@@ -190,8 +204,9 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset 
             ...state, tick: epoch.outcome.tick, view: nextView, preview: previewKnown(nextView, state.draft),
             ...(wormhole && { mission1: immutableCopy(wormhole.status) }),
           });
+          resolvedDebugFrames.set(nextView, epoch.snapshots);
           return command.previewOnly ? { ok: true, state: nextState }
-            : commit({ ...cycle, ids: nextIds, ledger: nextLedger, state: nextState });
+            : commit({ ...cycle, variant, ids: nextIds, ledger: nextLedger, state: nextState });
         }
       }
     },

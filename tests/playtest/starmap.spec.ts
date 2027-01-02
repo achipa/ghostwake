@@ -5,15 +5,15 @@ test.use({ launchOptions: { args: ['--enable-unsafe-swiftshader'] }, reducedMoti
 test('Pixi stays aligned with the SVG through tutorial and play, and falls back on context loss', async ({ page }) => {
   await page.goto('/');
   const map = page.getByRole('group', { name: 'Star map' });
-  const proxima = map.getByRole('button', { name: 'Select Proxima b', exact: true });
+  const earth = map.getByRole('button', { name: 'Select Earth', exact: true });
   const canvas = page.locator('.ge-pixi-map canvas');
   await expect(map).toHaveAttribute('data-pixi', 'true');
   await expect(canvas).toBeVisible();
-  await expect(proxima.locator('.ge-svg-art')).toHaveCSS('opacity', '0');
-  const expectArtAtProxima = async () => {
+  await expect(earth.locator('.ge-svg-art')).toHaveCSS('opacity', '0');
+  const expectArtAtEarth = async () => {
     const capture = await page.screenshot({ scale: 'css' });
-    const warmth = await proxima.locator('.ge-site-hit').evaluate(async (hit, png) => {
-      if (!(hit instanceof SVGCircleElement)) throw new Error('Expected the Proxima b hit circle');
+    const green = await earth.locator('.ge-site-hit').evaluate(async (hit, png) => {
+      if (!(hit instanceof SVGCircleElement)) throw new Error('Expected the Earth hit circle');
       const image = new Image();
       image.src = `data:image/png;base64,${png}`;
       await image.decode();
@@ -22,27 +22,41 @@ test('Pixi stays aligned with the SVG through tutorial and play, and falls back 
       canvas.height = image.height;
       const context = canvas.getContext('2d')!;
       context.drawImage(image, 0, 0);
-      const center = new DOMPoint().matrixTransform(hit.getScreenCTM()!);
-      const { data } = context.getImageData(Math.round(center.x) - 2, Math.round(center.y) - 2, 5, 5);
-      let total = 0;
-      for (let i = 0; i < data.length; i += 4) total += data[i]! - data[i + 2]!;
-      return total / 25;
+      const matrix = hit.getScreenCTM()!;
+      return Math.max(...[-8, 0, 8].flatMap((x) => [-8, 0, 8].map((y) => {
+        const point = new DOMPoint(x, y).matrixTransform(matrix);
+        const { data } = context.getImageData(Math.round(point.x) - 2, Math.round(point.y) - 2, 5, 5);
+        let total = 0;
+        for (let i = 0; i < data.length; i += 4) total += data[i + 1]! - data[i]!;
+        return total / 25;
+      })));
     }, capture.toString('base64'));
-    // Proxima's warm terrain, not the indigo nebula behind it.
-    expect(warmth).toBeGreaterThan(20);
+    expect(green).toBeGreaterThan(10);
   };
-  await expectArtAtProxima();
+  await expectArtAtEarth();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Earth at a glance' })).toBeVisible();
-  await expectArtAtProxima();
+  await expectArtAtEarth();
   await page.getByRole('button', { name: 'Skip tutorial', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Earth at a glance' })).toHaveCount(0);
-  await expectArtAtProxima();
+  await expectArtAtEarth();
+  const showAll = page.getByRole('button', { name: 'Show all' });
+  const uncharted = map.getByLabel('System uncharted', { exact: true });
+  await expect(showAll).toHaveAttribute('aria-pressed', 'false');
+  await expect(map.locator('.ge-planet-body')).toHaveCount(1);
+  await expect(uncharted).toHaveCount(3);
+  await expect(map.getByRole('button', { name: 'Select Proxima b' })).toBeVisible();
+  await showAll.click();
+  await expect(map.locator('.ge-planet-body')).toHaveCount(4);
+  await expect(uncharted).toHaveCount(0);
+  await showAll.click();
+  await expect(map.locator('.ge-planet-body')).toHaveCount(1);
+  await expect(uncharted).toHaveCount(3);
   const scan = map.locator('[data-scan-ceiling]');
   await expect(scan).toBeVisible();
   await canvas.evaluate((element) => element.dispatchEvent(new Event('webglcontextlost')));
   await expect(canvas).toHaveCount(0);
-  await expect(proxima.locator('.ge-svg-art')).toHaveCSS('opacity', '1');
+  await expect(earth.locator('.ge-svg-art')).toHaveCSS('opacity', '1');
   await expect(scan).toBeVisible();
 });
 
@@ -105,7 +119,7 @@ test('timeline wheel exploration contracts when returning to an uncommanded tick
   await expect(rows).toHaveCount(3);
 });
 
-test('Mission 2 outer planets have distinct shared SVG fallbacks', async ({ page }) => {
+test('Show all reveals distinct outer planets and unlocked enemies without adding controls', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
       apply(target, canvas, args) {
@@ -114,8 +128,27 @@ test('Mission 2 outer planets have distinct shared SVG fallbacks', async ({ page
     });
   });
   await page.goto('/?mission=we-are-not-alone');
+  const map = page.getByRole('group', { name: 'Star map' });
+  const showAll = page.getByRole('button', { name: 'Show all' });
+  await expect(showAll).toHaveAttribute('aria-pressed', 'false');
+  await expect(map.locator('.ge-planet-body')).toHaveCount(4);
+  await expect(map.locator('.enemy-piece')).toHaveCount(0);
+  const sites = map.getByRole('button', { name: /^Select / });
+  const playableCount = await sites.count();
+  await showAll.click();
+  await expect(showAll).toHaveAttribute('aria-pressed', 'true');
+  await expect(map.locator('.ge-planet-body')).toHaveCount(10);
+  await expect(map.getByLabel('System uncharted', { exact: true })).toHaveCount(0);
+  await expect(map.locator('.enemy-piece[data-locked=false]')).toHaveCount(3);
+  await expect(map.locator('.enemy-piece .ghost-glyph').first()).toHaveCSS('color', 'rgb(255, 152, 135)');
+  await expect(sites).toHaveCount(playableCount);
+  await expect(map.getByRole('img', { name: 'Tau Ceti e (debug)' })).toBeVisible();
   const fallbacks = await Promise.all([
     'Luyten b', 'Teegarden b', 'Wolf 1061 c', 'Gliese 887 b', 'Tau Ceti e', 'Kapteyn b',
-  ].map(async (name) => page.getByRole('button', { name: `Select ${name}` }).locator('.ge-svg-art').innerHTML()));
+  ].map(async (name) => map.getByRole('button', { name: `Select ${name}`, exact: true })
+    .or(map.getByRole('img', { name: `${name} (debug)`, exact: true })).locator('.ge-svg-art').innerHTML()));
   expect(new Set(fallbacks).size).toBe(6);
+  await showAll.click();
+  await expect(map.locator('.ge-planet-body')).toHaveCount(4);
+  await expect(map.locator('.enemy-piece')).toHaveCount(0);
 });

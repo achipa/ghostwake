@@ -1,4 +1,4 @@
-import type { Asset, AssetClass, AssetIdentity, Disclosure, Edge, FactionView, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
+import type { Asset, AssetClass, AssetIdentity, DebugMap, Disclosure, Edge, FactionView, Order, SiteId, Tick } from '@ghostwake/sim-core/client';
 import { chartAt, isHull } from '@ghostwake/sim-core/client';
 import { pinned } from '../Timeline';
 import { layoutGraph, routeWormholeLane } from './layout';
@@ -8,16 +8,21 @@ type Contact = { asset: AssetIdentity; site: SiteId; seenAt: Tick };
 export type Presence = 'neutral' | 'own' | 'enemy' | 'contested';
 
 export function buildMapScene(view: FactionView, tick: Tick, ownAssets: readonly Asset[], draft: readonly Order[],
-  selectedShips: readonly Asset[], selectedFact: string | undefined) {
-  const { sites, edges, explored } = chartAt(view.rules, view.facts, tick);
-  const layout = layoutGraph(view.rules.sites, view.rules.edges);
+  selectedShips: readonly Asset[], selectedFact: string | undefined, debugMap?: DebugMap) {
+  const chart = chartAt(view.rules, view.facts, tick);
+  const { explored } = chart;
+  const { sites, edges } = debugMap ?? chart;
+  const graph = debugMap ?? view.rules;
+  const layout = layoutGraph(graph.sites, graph.edges);
+  const playableSites = new Set(chart.sites);
+  const planets = new Set(debugMap ? sites : [...explored, ...ownAssets.map(({ site }) => site)]);
   const point = (site: SiteId, _chartSites?: readonly SiteId[]): MapPoint => layout.get(site) ?? [0, 0];
   const lanePath = ([start, end]: Edge, chartSites = sites) => routeWormholeLane(
     point(start, chartSites), point(end, chartSites),
     chartSites.map((id) => ({ id, point: point(id, chartSites) })), new Set([start, end]),
   );
-  const neighbors = (origin: SiteId) => edges.flatMap(([left,right]) => left === origin ? [right] : right === origin ? [left] : []);
-  const chartedPath = (path: readonly { readonly site: SiteId }[]) => path.every(({ site }, index) => sites.includes(site)
+  const neighbors = (origin: SiteId) => chart.edges.flatMap(([left,right]) => left === origin ? [right] : right === origin ? [left] : []);
+  const chartedPath = (path: readonly { readonly site: SiteId }[]) => path.every(({ site }, index) => playableSites.has(site)
     && (index === 0 || path[index - 1]!.site === site || neighbors(path[index - 1]!.site).includes(site)));
   const routes = selectedShips.flatMap(({ id, site }) => {
     const path = [{ site }, ...draft.flatMap((order) => order.kind === 'Move' && order.unitId === id && order.tick > tick ? [order] : [])
@@ -33,7 +38,7 @@ export function buildMapScene(view: FactionView, tick: Tick, ownAssets: readonly
 
   const known = new Map<string, Contact>();
   const record = (asset: AssetIdentity, site: SiteId, seenAt: Tick) => {
-    if (!sites.includes(site) || asset.faction === view.faction || (known.get(asset.id)?.seenAt ?? -Infinity) > seenAt) return;
+    if (!playableSites.has(site) || asset.faction === view.faction || (known.get(asset.id)?.seenAt ?? -Infinity) > seenAt) return;
     known.set(asset.id, { asset, site, seenAt });
   };
   const destroyed = new Set<string>();
@@ -53,13 +58,17 @@ export function buildMapScene(view: FactionView, tick: Tick, ownAssets: readonly
     } else if (fact.kind !== 'chart' && fact.tick === tick) record(fact.attacker, fact.site, tick);
   }
   for (const victim of destroyed) known.delete(victim);
-  const contacts = [...known.values()].map(({ asset, site, seenAt }, index, entries) => {
+  const displayedContacts: Contact[] = debugMap
+    ? debugMap.assets.filter(({ faction }) => faction !== view.faction).map((asset) => ({ asset, site: asset.site, seenAt: tick }))
+    : [...known.values()];
+  const contacts = displayedContacts.map(({ asset, site, seenAt }, index, entries) => {
     const inRow = entries.slice(0, index).filter((other) => other.site === site && isHull(other.asset) === isHull(asset)).length;
     const [x, y] = point(site);
     const lastKnown = seenAt < tick;
     const locked = !lastKnown && pinned(asset.id, tick, view.facts);
     const arrivalOnly = !locked && view.facts.some((fact) => fact.kind === 'arrival' && fact.tick === tick && fact.attacker.id === asset.id);
-    return { asset, site, seenAt, lastKnown, locked, arrivalOnly,
+    const debugOnly = !!debugMap && (known.get(asset.id)?.site !== site || known.get(asset.id)?.seenAt !== tick);
+    return { asset, site, seenAt, lastKnown, locked, arrivalOnly, debugOnly,
       x: x + 35 + (inRow % 2) * 29, y: y + (isHull(asset) ? -44 : 70) - Math.floor(inRow / 2) * 29 };
   });
   const assetPosition = (asset: Asset): MapPoint => {
@@ -68,7 +77,7 @@ export function buildMapScene(view: FactionView, tick: Tick, ownAssets: readonly
     const [x, y] = point(asset.site);
     return [x + (siblings.findIndex((other) => other.id === asset.id) - (siblings.length - 1) / 2) * 32, y + (hull ? -44 : 70)];
   };
-  const ownPieces = ownAssets.filter((asset) => sites.includes(asset.site)).map((asset) => {
+  const ownPieces = ownAssets.filter((asset) => playableSites.has(asset.site)).map((asset) => {
     const [x, y] = assetPosition(asset);
     return { asset, x, y, locked: pinned(asset.id, tick, view.facts) };
   });
@@ -77,7 +86,7 @@ export function buildMapScene(view: FactionView, tick: Tick, ownAssets: readonly
     const enemy = contacts.some((contact) => contact.site === site && !contact.lastKnown);
     return own ? (enemy ? 'contested' : 'own') : (enemy ? 'enemy' : 'neutral');
   };
-  return { sites, edges, explored, point, lanePath, neighbors, routes, wakes, contacts, ownPieces, assetPosition, presence };
+  return { sites, edges, explored, playableSites, planets, point, lanePath, neighbors, routes, wakes, contacts, ownPieces, assetPosition, presence };
 }
 
 export const edgeKey = (edge: readonly SiteId[]) => JSON.stringify(edge);

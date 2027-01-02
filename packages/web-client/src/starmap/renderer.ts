@@ -202,7 +202,7 @@ function drawOrganic(g: Graphics, color: number, alpha: number) {
 
 function updatePiece(piece: PieceNode, data: MapArtPiece, texture: Texture) {
   const { root, icon, ghosts, organic, organicGhosts, border } = piece;
-  const tint = data.enemy || data.locked ? ENEMY : data.selected || data.highlight ? GOLD : OWN;
+  const tint = data.enemy ? ENEMY : data.selected || data.highlight ? GOLD : OWN;
   icon.visible = !data.monster;
   organic.visible = !!data.monster;
   drawOrganic(organic, tint, 1);
@@ -224,7 +224,7 @@ function updatePiece(piece: PieceNode, data: MapArtPiece, texture: Texture) {
   if (data.locked || data.selected || data.highlight) {
     if (pieceFrame(data.assetClass).startsWith('hull/')) border.circle(0, 0, 16);
     else border.roundRect(-14, -14, 28, 28, 2);
-    if (data.locked) border.fill({ color: 0x62353c, alpha: .52 });
+    if (data.locked) border.fill({ color: data.enemy ? 0x62353c : 0x234952, alpha: .52 });
     border.stroke({ color: data.selected || data.highlight ? GOLD : tint, width: data.selected || data.highlight ? 1.8 : 1 });
   }
   piece.data = data;
