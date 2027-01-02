@@ -20,7 +20,7 @@ Base build time at an **In-Space Shipyard** equals the hull's Signature Size (`1
 | **2** | `DESTROYER` | Combat | 2 | 5 | 2 | 5 | 1 | 6 | 1 | 0 | 3 | 2 | Border picket & hunter-killer |
 | **2** | `SCANNER` | Utility | 2 | 4 | 2 | 1 | 0 | 4 | 0 | 0 | 3 | 3 | Passive scan efficiency: `-1` dwell tick (min 1) |
 | **3** | `CRUISER` | Combat | 3 | 9 | 3 | 10 | 4 | 14 | 2 | 1 | 2 | 3 | Frontline brawler & planetary raider |
-| **3** | `TENDER` | Utility | 3 | 8 | 3 | 3 | 0 | 10 | 1 | 1 | 2 | 4 | Mobile Refuel Node for friendly fleet in same system |
+| **3** | `TENDER` | Utility | 3 | 8 | 3 | 3 | 0 | 10 | 1 | 1 | 2 | 4 | Mobile Refuel Node; consumed to found a colony or restore its Habitat |
 | **4** | `DREADNOUGHT` | Combat | 4 | 15 | 4 | 18 | 10 | 28 | 4 | 2 | 1 | 3 | Heavy siege hammer; cracks On-World Bastions |
 | **4** | `CARRIER` | Utility | 4 | 14 | 4 | 6 | 0 | 20 | 2 | 2 | 1 | 4 | Bay: holds up to 3 Size 1–2 hulls; 1-hop Ansible |
 
@@ -51,6 +51,10 @@ Base build time at an **In-Space Shipyard** equals the hull's Signature Size (`1
 - Integer max hops (`Fuel Range`) a ship can travel away from a friendly **Refuel Node** (Homeworld, Extractor, or `TENDER` hull) before it must return or be stranded.
 - Each `Range` Lab upgrade adds `+1` max hop.
 
+### Tender colony operations
+
+The Tender is a Size-3 Utility hull with three Workforce. [Founding or restoring a colony](ghostwake_ruleset_buildings.md) takes one tick, consumes the Tender, and transfers that crew to the colony.
+
 ---
 
 ## 3. Passive Scanning & Explicit `Transmit`
@@ -69,7 +73,7 @@ Base build time at an **In-Space Shipyard** equals the hull's Signature Size (`1
 - **Blind-Buffer Rule:** All passive detections are stored in the ship's onboard buffer and remain **hidden from the player** until a `Transmit` action succeeds.
 
 ### Explicit `Transmit` Action
-- Queued manually during Plan mode when a ship is within a friendly **Ansible Hub** (or `CARRIER`) reception radius.
+- Queued manually during Plan mode when a ship shares a system with a friendly **Ansible Hub**, or is within the reception radius of a friendly `CARRIER`.
 - **Cost:** Consumes the ship's action for `1` tick (cannot jump) and spikes the ship's Signature by `+1` during that tick.
 - **Effect on Resolve:**
   1. Crystallizes all buffered sightings (enemy units, buildings, blueprints).

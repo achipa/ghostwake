@@ -7,12 +7,12 @@ export type ClassReferenceKind = 'ship' | 'building';
 const classLabel = (id: string) => id.toLowerCase().split('_').map((part) => part[0]!.toUpperCase() + part.slice(1)).join(' ');
 
 const buildings: Record<(typeof BUILDING_TYPES)[number], readonly [string, string, string, string]> = {
-  EXTRACTOR: ['None', 'Produces raw materials and refuels ships.', 'Forward fuel and mining station.', 'Higher material yield and durability.'],
-  HABITAT: ['None', 'Grows population and expands local stockpile capacity.', 'Forward crew buffer.', 'Bulk workforce and higher durability.'],
-  SHIPYARD: ['Raw materials and people (consumed)', 'Builds one hull at a time.', 'Builds S/M/L/XL hulls in 1/2/3/4 ticks.', 'Adds one tick to hull construction.'],
-  LAB: ['Raw materials and people (borrowed)', 'Researches one ship blueprint at a time.', 'One fewer research tick (minimum one); destruction during research kills borrowed people.', 'Lower material cost and harder to detect.'],
-  ANSIBLE_HUB: ['No upkeep; use spikes signature', 'Receives transmissions within its reception radius.', 'Forward relay.', 'Durable local relay.'],
-  BASTION: ['None specified', 'Defends its system.', 'Orbital picket against scouts and raiders.', 'Protects surface buildings from bombardment.'],
+  EXTRACTOR: ['None', 'Produces raw materials and refuels ships.', 'Forward fuel and mining station.', 'One effective Mk higher for output and storage.'],
+  HABITAT: ['None', 'Founded or restored by a Tender. Generates workforce up to its cap and builds Mk1 structures.', 'Standard durability.', 'Higher durability.'],
+  SHIPYARD: ['Raw materials and people (consumed)', 'Builds one hull at a time, up to its Mk in size.', 'Builds S/M/L/XL hulls in 1/2/3/4 ticks.', 'Capped at Mk3. Adds one tick to hull construction.'],
+  LAB: ['Raw materials (consumed) and people (borrowed)', 'Researches one blueprint at a time; completed blueprints are shared across colonies.', 'One effective Mk higher for research and one fewer research tick (minimum one).', 'Higher durability and one extra scan dwell tick.'],
+  ANSIBLE_HUB: ['No upkeep; use spikes signature', 'Receives transmissions from the same system.', 'Forward relay.', 'Durable local relay.'],
+  BASTION: ['None', 'Defends its system.', 'Orbital picket against scouts and raiders.', 'One effective Mk higher before durability modifiers.'],
 };
 
 export function ClassReference({ kind, onClose }: { kind: ClassReferenceKind; onClose: () => void }) {
@@ -24,7 +24,7 @@ export function ClassReference({ kind, onClose }: { kind: ClassReferenceKind; on
       <div><p className="ge-kicker">Base specifications</p><h2 id="class-reference-title">{ships ? 'Ship classes' : 'Building classes'}</h2></div>
       <form method="dialog"><button autoFocus>Close</button></form>
     </header>
-    {!ships && <p className="reference-note">The ruleset does not specify numeric base costs, signatures, HP, or armor for every building. The table lists the defined functions and domain effects.</p>}
+    {!ships && <p className="reference-note">Shared colony rules. Existing missions retain their own deployment and construction rules.</p>}
     <p className="reference-scroll-hint">Scroll sideways to see more columns.</p>
     <div className="reference-scroll" role="region" aria-label={`${ships ? 'Ship' : 'Building'} specifications`} tabIndex={0}>
       {ships ? <table>
