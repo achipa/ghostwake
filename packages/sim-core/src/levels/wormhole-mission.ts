@@ -158,7 +158,7 @@ export function dawnOfWormholeTravel(): HiddenStrikeLevel {
   };
   return {
     missionId: id, baselineSeed: 0, variantIds: [id],
-    publicRules: { ...rules, sites: ['earth', ...outerSites], economy, templates: [],
+    publicRules: { ...rules, sites: ['earth', ...outerSites], chartedSites: { earth: 0 }, economy, templates: [],
       buildOutputIds: { Interceptor: [], Destroyer: [], Scanner: [], AnsibleHub: [], Habitat: [] } },
     getVariant: (key) => key === id ? variant : null,
     selectVariant: ({ compatibleIds }) => compatibleIds.includes(id) ? variant : null,

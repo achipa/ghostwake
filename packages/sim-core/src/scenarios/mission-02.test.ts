@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { chartAt } from '../client.js';
 import { createSession } from '../session/index.js';
 import { resolveEpoch } from '../engine/index.js';
-import type { EpochTrace } from '../model.js';
+import { crystallizeHistory, previewKnown, projectForFaction } from '../history/index.js';
+import type { Draft, EpochTrace } from '../model.js';
 import { EXOPLANET_MESH_10, MONSTER_SPAWN_SITES, monsterSpawns } from './exoplanet-mesh-10.js';
 import { mission02Variant, MONSTER_IDS, transmittedMonsters, weAreNotAlone } from './mission-02-we-are-not-alone.js';
 
@@ -42,6 +44,38 @@ describe('Mission 2: We Are Not Alone', () => {
     const reset = level.getVariant('we-are-not-alone')!.setup.initialAssets
       .filter((asset) => asset.faction === 'monsters').map((asset) => [asset.id, asset.site]);
     expect(reset).not.toEqual(initial);
+  });
+
+  it('charts a surveyed system and opens its routes after a local transmission', () => {
+    const level = weAreNotAlone();
+    const { setup } = mission02Variant(0);
+    const earthHub = setup.initialAssets.find(({ id }) => id === 'earth-hub')!;
+    const draft: Draft = [
+      { kind: 'Move', unitId: 'scanner-1', tick: 1, site: 'proxima-b' },
+      { kind: 'Move', unitId: 'scanner-1', tick: 2, site: 'luyten-b' },
+      { kind: 'Transmit', unitId: 'scanner-1', tick: 4, receiverId: 'forward-hub' },
+      { kind: 'Move', unitId: 'scanner-1', tick: 5, site: 'tau-ceti-e' },
+    ];
+    const epoch = resolveEpoch({
+      setup: { ...setup, lastTick: 5, initialAssets: [
+        ...setup.initialAssets.filter(({ faction }) => faction === 'player'),
+        { ...earthHub, id: 'forward-hub', site: 'luyten-b' },
+      ] },
+      orders: { player: draft, ai: [] },
+    });
+    expect(epoch.orderIssues).toEqual([]);
+    const ledger = crystallizeHistory({ locks: [], facts: { player: [], ai: [] } }, epoch);
+    const view = projectForFaction({ faction: 'player', rules: { ...level.publicRules, lastTick: 5 },
+      initial: epoch.snapshots[0]!, epoch, ledger, echo: null });
+    expect(view.facts.map(({ kind }) => kind)).toEqual(['delivery']);
+    const before = chartAt(view.rules, view.facts, 3);
+    expect(before.explored.has('luyten-b')).toBe(false);
+    expect(before.sites).not.toContain('tau-ceti-e');
+    const after = chartAt(view.rules, view.facts, 4);
+    expect(after.explored.has('luyten-b')).toBe(true);
+    expect(after.explored.has('tau-ceti-e')).toBe(false);
+    expect(after.edges).toContainEqual(['luyten-b', 'tau-ceti-e']);
+    expect(previewKnown(view, draft).issues).toEqual([]);
   });
 
   it('counts one transmitted ID only once and wins at 3 distinct IDs', () => {

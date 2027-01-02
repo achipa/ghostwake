@@ -305,18 +305,16 @@ body { margin: 0; }
 .ge-fleet-box { fill:#76d8c52b; stroke:#76d8c5; }
 .ge-piece { transition:transform .38s cubic-bezier(.3,.1,.2,1); touch-action:none; cursor:grab; outline:none; }
 .ge-piece:active { cursor:grabbing; }
-.piece-base { fill:#234952; stroke:#729a97; stroke-width:1; }
+.piece-base { fill:inherit; fill-opacity:.65; stroke:currentColor; stroke-width:1; }
 .ge-piece:focus-visible .piece-base,.ge-glyph-selected .piece-base { stroke:#ffdf99; stroke-width:2; }
-.ge-piece[data-locked=true],.enemy-piece:not([data-locked=false]),.ge-map .ge-contact { color:#ff9887; fill:#6c353a; }
+.enemy-piece,.ge-map .ge-contact { color:#ff9887; fill:#6c353a; }
 .enemy-piece[data-last-known=true] { opacity:.45; }
-.ge-glyph[data-locked=true] .piece-base { stroke:#ff9887; fill:#62353c; }
-.ghost-echoes,.ghost-glyph { color:#a5e4da; fill:#28545e; }
 .ghost-echo { opacity:.38; filter:blur(1.5px); transform:translateX(4px); animation:ghost-orbit 2.4s linear infinite; }
 .ghost-echo:last-child { transform:translateX(-4px); animation-delay:-1.2s; }
 .ge-piece .ghost-echo { animation:ghost-fade 2.4s ease-in-out infinite; }
 .ge-piece .ghost-echo:last-child { animation-delay:-1.2s; }
 .ghost-border { fill:none; }
-.ge-piece:focus-visible .ghost-glyph,.ge-glyph-selected .ghost-glyph,.ghost-piece[data-command-highlight=true] .ghost-glyph { color:#d5fff2; stroke-width:2.5; }
+.ge-piece:focus-visible .ghost-glyph,.ge-glyph-selected .ghost-glyph,.ghost-piece[data-command-highlight=true] .ghost-glyph { stroke-width:2.5; }
 @keyframes ghost-orbit {
 	from { transform:rotate(0deg) translateX(4px) rotate(0deg); }
 	to { transform:rotate(360deg) translateX(4px) rotate(-360deg); }

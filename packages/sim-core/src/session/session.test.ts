@@ -4,7 +4,8 @@ import replayJson from '../../../../fixtures/hidden-strike/replays.json';
 import type { Draft, ReplayDraft, ReplayFixtures, ScenarioFixture, StrikeSite } from '../model.js';
 import { siteName } from '../model.js';
 import type { SessionCommand, SessionPort } from '../client.js';
-import { createHiddenStrike, createSession, firstContact } from '../index.js';
+import { chartAt } from '../client.js';
+import { createHiddenStrike, createSession, dawnOfWormholeTravel, firstContact, resolveEpoch, weAreNotAlone, welcomeToTheNeighborhood } from '../index.js';
 
 const scenario = scenarioJson as unknown as ScenarioFixture;
 const replays = replayJson as unknown as ReplayFixtures;
@@ -32,6 +33,48 @@ const sampleTuples = (session: SessionPort) => session.getState().view.facts.fla
 const expand = (draft: ReplayDraft, site: StrikeSite = 'barnard-b') => level.expandReplayDraft(draft,site);
 const expectOutcome = (session: SessionPort, [kind,tick]: readonly [string,number]) =>
   expect(session.getState().view.outcome).toEqual({kind,tick});
+
+describe('Mission chart setup', () => {
+  it.each([
+    [dawnOfWormholeTravel, ['earth']],
+    [weAreNotAlone, ['earth', 'proxima-b', 'barnard-b', 'ross-128-b']],
+    [welcomeToTheNeighborhood, ['earth', 'proxima-b', 'barnard-b', 'ross-128-b']],
+  ] as const)('starts with the authored known planets', (makeLevel, expected) => {
+    const level = makeLevel();
+    const session = createSession({ level, initialSeed: level.baselineSeed, seedForReset: () => 1 });
+    const { view } = session.getState();
+    expect(chartAt(view.rules, view.facts, 0).explored).toEqual(new Set(expected));
+  });
+
+  it('reads authoritative enemy positions without publishing intel or changing the session', () => {
+    const level = weAreNotAlone();
+    const session = createSession({ level, initialSeed: 0, seedForReset: () => 1 });
+    const listener = vi.fn();
+    session.subscribe(listener);
+    const initial = session.getState();
+    const variant = level.getVariant(level.variantIds[0]!)!;
+    const epoch = resolveEpoch({ setup: variant.setup, orders: { player: [], ai: variant.orders }, evaluateTerminal: variant.evaluateTerminal });
+    const candidate = session.dispatch({ kind: 'resolve', previewOnly: true });
+    expect(candidate.ok).toBe(true);
+    expect(initial.view.rules.sites).not.toContain('tau-ceti-e');
+    for (const tick of [0, 10, epoch.outcome.tick]) {
+      expect(session.getDebugMap!(tick, candidate.state.view)).toEqual({
+        sites: level.publicRules.sites, edges: variant.setup.edges, assets: epoch.snapshots.find((frame) => frame.tick === tick)?.assets,
+      });
+    }
+    expect(session.getDebugMap!(0).assets.filter(({ faction }) => faction === 'monsters')).toHaveLength(3);
+    const unchartedJump = session.dispatch({ kind: 'edit-draft', requireLegal: true,
+      edits: ['proxima-b', 'luyten-b', 'tau-ceti-e'].map((site, index) => ({
+        kind: 'upsert', order: { kind: 'Move', unitId: 'scout-1', site, tick: index + 1 },
+      })),
+    });
+    expect(unchartedJump.ok).toBe(false);
+    if (!unchartedJump.ok) expect(unchartedJump.issues).toContainEqual(expect.objectContaining({ code: 'invalid-order', tick: 3 }));
+    expect(session.getState()).toBe(initial);
+    expect(listener).not.toHaveBeenCalled();
+    expect(initial.view.facts).toEqual([]);
+  });
+});
 
 describe('First Contact session', () => {
   it.each(replays.mainRuns)('replays opening, upload and same-attempt raid for $variant', ({seed,reconSite,recon}) => {

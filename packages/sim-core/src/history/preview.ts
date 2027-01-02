@@ -351,7 +351,8 @@ const neighborsOf = ({ sites, edges }: ReturnType<typeof chartAt>) => new Map(si
   left === site ? [right] : right === site ? [left] : []))].sort(ordinal)]));
 const chartsFor = (view: FactionView) => {
   const charts = new Map<Tick, ReturnType<typeof neighborsOf>>();
-  const changedAt = new Set(view.facts.flatMap((fact) => fact.kind === 'chart' ? [fact.tick] : []));
+  const changedAt = new Set(view.facts.flatMap((fact) =>
+    fact.kind === 'chart' ? [fact.tick] : fact.kind === 'delivery' ? [fact.delivery.tick] : []));
   let neighbors = neighborsOf(chartAt(view.rules, view.facts, view.initial.tick));
   for (let tick = view.initial.tick + 1; tick <= view.rules.lastTick; tick++) {
     if (changedAt.has(tick - 1) && tick - 1 !== view.initial.tick) neighbors = neighborsOf(chartAt(view.rules, view.facts, tick - 1));

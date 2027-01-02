@@ -1,5 +1,8 @@
 import type { Edge, SiteId } from '../model.js';
 
+export const EARTH_NEIGHBORHOOD_CHART = { explorationEarth: 'earth',
+  chartedSites: { 'proxima-b': 0, 'barnard-b': 0, 'ross-128-b': 0 } } as const;
+
 export const EXOPLANET_SITES = [
   'earth', 'proxima-b', 'barnard-b', 'ross-128-b', 'luyten-b', 'teegarden-b',
   'wolf-1061-c', 'gliese-887-b', 'tau-ceti-e', 'kapteyn-b',

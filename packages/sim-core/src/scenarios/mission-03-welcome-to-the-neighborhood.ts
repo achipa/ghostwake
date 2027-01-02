@@ -2,7 +2,7 @@ import type { HiddenStrikeLevel, VariantPlan } from '../contracts.js';
 import type { Asset, EconomyRules, SiteId } from '../model.js';
 import { hullStats } from '../rules.js';
 import { mission1ScannerName, mission1ScoutName } from '../levels/wormhole-mission.js';
-import { EXOPLANET_MESH_10, EXOPLANET_SITES, monsterSpawns } from './exoplanet-mesh-10.js';
+import { EARTH_NEIGHBORHOOD_CHART, EXOPLANET_MESH_10, EXOPLANET_SITES, monsterSpawns } from './exoplanet-mesh-10.js';
 import { MONSTER_IDS } from './mission-02-we-are-not-alone.js';
 
 const economy: EconomyRules = { initialMaterials: 12, incomeByTick: {}, workforcePerTick: 0 };
@@ -33,7 +33,7 @@ export function mission03Variant(seed: number): VariantPlan {
     EXTRACTOR: { signature: 3 as const, attack: 0, armor: 0, defense: 5, domain: 'ON_WORLD' as const },
   };
   const setup = {
-    setupTick: 0, lastTick: 25, edges: EXOPLANET_MESH_10, classes,
+    setupTick: 0, lastTick: 25, edges: EXOPLANET_MESH_10, classes, explorationEarth: EARTH_NEIGHBORHOOD_CHART.explorationEarth,
     jobs: {
       EXTRACTOR: {
         independent: true, sites: EXOPLANET_SITES.filter((site) => site !== 'earth'),
@@ -100,6 +100,7 @@ export function welcomeToTheNeighborhood(): HiddenStrikeLevel {
   return {
     missionId: MISSION_03_ID, baselineSeed: 0, variantIds: [MISSION_03_ID],
     publicRules: {
+      ...EARTH_NEIGHBORHOOD_CHART,
       setupTick: 0, lastTick: 25, sites: EXOPLANET_SITES, edges: EXOPLANET_MESH_10,
       classes: variant.setup.classes, jobs: variant.setup.jobs, economy, hubRangeHops: 0,
       scanMinimumByDwell: variant.setup.scanMinimumByDwell, passiveScanning: true,

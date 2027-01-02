@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Box, Check, Crosshair, Eye, Factory, Flag, History, Home, LockKeyhole, Navigation, Orbit, Radar, Radio, RotateCcw, Satellite, Shield, Users, X } from 'lucide-react';
 import type { Action, Asset, Disclosure, DraftEdit, Order, SessionPort, SessionState } from '@ghostwake/sim-core/client';
 import { HULL_BASELINES, MONSTER_IDS, chartAt, crystalSignature, hullIdOf, hullStats, isAnsible, isHull, isPlayerBuildClass, makeShipBlueprint, passiveScanThresholds, scanReading, scanThresholds, scannerId, scoutId, siteName, wormholeDeadline } from '@ghostwake/sim-core/client';
@@ -114,6 +114,7 @@ function Board({ session, state, stage = 4, onNextMission, onResetCampaign, onCh
     tourNext.current?.focus({preventScroll:true});
   }, [tourStep]);
   const [play, setPlay] = useState<Playback | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [missionOpen, setMissionOpen] = useState(true);
   const [timelineOpen, setTimelineOpen] = useState(true);
   const [reference, setReference] = useState<ClassReferenceKind | null>(null);
@@ -164,6 +165,9 @@ function Board({ session, state, stage = 4, onNextMission, onResetCampaign, onCh
   const playbackView = play?.view ?? view;
   const chart = chartAt(playbackView.rules, facts, tick);
   const terminal = !play && view.outcome.kind !== 'plan';
+  const resolvedDebugView = play || terminal ? playbackView : undefined;
+  const debugMap = useMemo(() => showAll ? session.getDebugMap?.(tick, resolvedDebugView) : undefined,
+    [showAll, session, tick, resolvedDebugView, draft, view]);
   const complete = terminal && (view.outcome.kind === 'survey-complete' || view.outcome.kind === 'strike-stopped'
     || view.outcome.kind === 'mission-complete');
   const missionPicker = onChooseMission && <select aria-label="Mission picker" value={stage} onChange={(event) => onChooseMission(Number(event.target.value) as 1 | 2 | 3 | 4)}>
@@ -425,6 +429,7 @@ function Board({ session, state, stage = 4, onNextMission, onResetCampaign, onCh
       <div className="ge-command"><span className="ge-attempt">Cycle {String(attempt).padStart(2,'0')}</span>{failed
         ? <button className="ge-outcome failure-action" onClick={requestRetry}>{lostHome ? 'Earth lost' : outcomeText[view.outcome.kind]}</button>
         : <span role="status" className="ge-outcome">{mission1 && complete ? 'Victory' : play ? (play.running ? 'Resolving' : 'Playback paused') : outcomeText[view.outcome.kind]}</span>}
+      {session.getDebugMap && <button aria-pressed={showAll} title="Show all planets and ships (debug view)" onClick={() => setShowAll(!showAll)}>Show all</button>}
       <button className={failed ? 'failure-action' : undefined} disabled={(!!play && !failed) || !!confirm} aria-label="Reset attempt" title="Reset current mission attempt" onClick={failed ? requestRetry : () => session.dispatch({kind:'reset'})}><RotateCcw size={16}/></button>
       {onResetCampaign && <button aria-label="Reset campaign" title="Reset campaign" onClick={() => setConfirm('campaign')}><History size={16}/></button>}</div></header>
     <div className="operations" inert={!!tourStep}><section className="flight-board" aria-label="Flight desk">
@@ -449,6 +454,7 @@ function Board({ session, state, stage = 4, onNextMission, onResetCampaign, onCh
         <span><LockKeyhole size={14} color="#ff937e"/>Locked history</span>
       </div>
       <div className="map-wrap" ref={mapWrap}><StarMap view={{...playbackView,facts}} tick={tick} ownAssets={known.ownAssets} scanCeilings={known.scanCeilings} draft={draft} selectedSite={site} selectedUnits={selection} selectedFact={selectedFact}
+        debugMap={debugMap}
         anchorRef={anchoredShip ? shipAnchor : undefined} suppressStats={(mapEditable && selectedAssets.length > 0) || (siteMenu && editable && siteBuilds.length > 0)}
         tutorial={tourStep?.id === 'chart' ? { kind:'chart' } : tourStep?.id === 'anatomy' ? { kind:'anatomy', site:'earth' } : undefined}
         highlightedOrder={highlight} editable={mapEditable} engaged={modes} producing={producing} onSite={selectSite} onFact={inspect} onAssetHover={setMapHover} onAssetFocus={setMapFocus}
