@@ -4,7 +4,9 @@ import type { Draft } from '../model.js';
 import { createSession } from '../session/index.js';
 import { dawnOfWormholeTravel, scannerId, scoutId } from './wormhole-mission.js';
 
-const start = () => createSession({ level: dawnOfWormholeTravel(), initialSeed: 0, seedForReset: () => 1 });
+const start = (initialSeed = 0, retrySeed = initialSeed) => createSession({
+  level: dawnOfWormholeTravel(), initialSeed, seedForReset: () => retrySeed,
+});
 // Order ticks identify the arrival frame (one more than the displayed action tick).
 const move = (unitId: string, tick: number, site: string) => ({ kind: 'Move' as const, unitId, tick, site });
 const launch = (site: string, tick = 1) => move(scoutId, tick, site);
@@ -33,9 +35,8 @@ describe('Dawn of Wormhole Travel', () => {
 
   it.each([
     ['barnard-b','ross-128-b','BARNARD B','ROSS 128 B'],
-    ['proxima-b','barnard-b','PROXIMA B','BARNARD B'],
     ['ross-128-b','barnard-b','ROSS 128 B','BARNARD B'],
-  ])('pins %s and lets only the Ghost reroute to %s', (volatile, safe, volatileName, safeName) => {
+  ])('pins Scout destination %s and lets only the Ghost reroute to %s', (volatile, safe, volatileName, safeName) => {
     const session = start();
     const first = resolve(session, [...scanner, launch(volatile)]);
     expect(first.mission1).toMatchObject({
@@ -110,8 +111,8 @@ describe('Dawn of Wormhole Travel', () => {
       expect(reset.view.facts).toEqual([]);
       expect(reset.draft).toEqual([]);
     }
-    diagnostic(session, [...scanner, launch('proxima-b')], 'RESET_TRAP');
-    expect(session.getState().mission1?.volatileSystem).toBe('proxima-b');
+    diagnostic(session, [...scanner, launch('barnard-b')], 'RESET_TRAP');
+    expect(session.getState().mission1?.volatileSystem).toBe('barnard-b');
   });
 
   it('coaches an early recall but keeps the original pin and clears interrupted dwell', () => {
@@ -132,15 +133,44 @@ describe('Dawn of Wormhole Travel', () => {
     diagnostic(session, [...scanner, launch('barnard-b')], 'MISSING_RETURN_TRIP');
   });
 
-  it('uses the default resonance when the Scout arrives but has not scanned by the report', () => {
+  it('keeps the seeded roles when the Scout arrives but has not scanned by the report', () => {
     expect(resolve(start(), [...scanner, launch('barnard-b',4)]).mission1)
-      .toMatchObject({ volatileSystem: 'ross-128-b', safeSystem: 'barnard-b' });
+      .toMatchObject({ volatileSystem: 'barnard-b', safeSystem: 'ross-128-b' });
   });
 
   it('uses Barnard b as the default resonance when the Scanner surveyed Ross 128 b', () => {
     const scannerAtRoss: Draft = [move(scannerId, 1, 'ross-128-b'), ...scanner.slice(1)];
     expect(resolve(start(), scannerAtRoss).mission1)
       .toMatchObject({ volatileSystem: 'barnard-b', safeSystem: 'proxima-b' });
+  });
+
+  it('uses the attempt seed to shift the crystal site when the Scout has no destination', () => {
+    const session = start(0, 1);
+    expect(resolve(session, scanner).mission1)
+      .toMatchObject({ volatileSystem: 'ross-128-b', safeSystem: 'barnard-b' });
+
+    session.dispatch({ kind: 'reset' });
+    expect(resolve(session, scanner).mission1)
+      .toMatchObject({ volatileSystem: 'barnard-b', safeSystem: 'ross-128-b' });
+  });
+
+  it('uses the attempt seed when the Scout targets the Scanner destination', () => {
+    const session = start(0, 1);
+    expect(resolve(session, [...scanner, launch('proxima-b')]).mission1)
+      .toMatchObject({ volatileSystem: 'ross-128-b', safeSystem: 'barnard-b' });
+
+    session.dispatch({ kind: 'reset' });
+    expect(resolve(session, [...scanner, launch('proxima-b')]).mission1)
+      .toMatchObject({ volatileSystem: 'barnard-b', safeSystem: 'ross-128-b' });
+  });
+
+  it('does not randomize a distinct Scout destination across seeds', () => {
+    for (const seed of [0, 1, 2, 3]) {
+      const first = resolve(start(seed), [...scanner, launch('barnard-b')]).mission1;
+      const second = resolve(start(seed), [...scanner, launch('ross-128-b')]).mission1;
+      expect(first).toMatchObject({ volatileSystem: 'barnard-b', safeSystem: 'ross-128-b' });
+      expect(second).toMatchObject({ volatileSystem: 'ross-128-b', safeSystem: 'barnard-b' });
+    }
   });
 
   it('fails blind at scan completion or the cutoff and does not pin a report sent after the breach', () => {
@@ -192,7 +222,7 @@ describe('Dawn of Wormhole Travel', () => {
     session.dispatch({ kind: 'plan', draft: [...scanner, launch('barnard-b')] });
     expect(session.dispatch({ kind: 'resolve', previewOnly: true }).state.mission1?.volatileSystem).toBe('barnard-b');
     expect(session.getState().mission1?.volatileSystem).toBe('uncollapsed');
-    diagnostic(session, [...scanner, launch('proxima-b')], 'VOLATILE_SCAN_BREACH');
-    expect(session.getState().mission1?.volatileSystem).toBe('proxima-b');
+    diagnostic(session, [...scanner, launch('barnard-b')], 'VOLATILE_SCAN_BREACH');
+    expect(session.getState().mission1?.volatileSystem).toBe('barnard-b');
   });
 });

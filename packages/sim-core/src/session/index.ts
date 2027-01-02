@@ -147,7 +147,7 @@ export const createSession: CreateSession = ({ level, initialSeed, seedForReset 
           const variant = select(seed, ids, ledger);
           const last = Math.max(replayEnd(variant, state.draft), ...state.view.facts.map((fact) => fact.kind === 'delivery' ? fact.delivery.tick : fact.tick));
           const raw = replay(variant, state.draft, last, ledger);
-          const wormhole = state.mission1 && evaluateWormholeResolve(raw, state.mission1);
+          const wormhole = state.mission1 && evaluateWormholeResolve(raw, state.mission1, seed);
           const epoch = wormhole?.epoch ?? raw;
           const locked = replaySatisfiesLocks(ledger, epoch);
           if (!locked.ok) return reject(replayConflictIssues(state.view, locked.missingLockIds));
