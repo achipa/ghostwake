@@ -50,7 +50,7 @@ function coaching(code: Exclude<Mission1DiagnosticCode, 'LOCKED_SCANNER_EDIT' | 
   }
 }
 
-export function evaluateWormholeResolve(epoch: EpochResult, previous: Mission1Status): { epoch: EpochResult; status: Mission1Status } {
+export function evaluateWormholeResolve(epoch: EpochResult, previous: Mission1Status, seed: number): { epoch: EpochResult; status: Mission1Status } {
   const moves = epoch.events.flatMap((event) => event.kind === 'move' && event.unit.id === scoutId ? [event] : []);
   const launch = moves.find((move) => isOuter(move.to));
   const report = epoch.events.find((event) => event.kind === 'delivery' && event.carrier.id === scannerId
@@ -78,9 +78,16 @@ export function evaluateWormholeResolve(epoch: EpochResult, previous: Mission1St
     // A report transmitted from Earth takes effect before the Scout's scan completes on the same tick.
     if (report?.kind === 'delivery' && report.tick === tick && status.volatileSystem === 'uncollapsed') {
       const scannerTarget = report.samples.filter((sample) => isOuter(sample.site)).at(-1)?.site;
-      const defaultVolatile = scannerTarget === 'ross-128-b' ? 'barnard-b' : 'ross-128-b';
-      const volatile = scan?.kind === 'sample' && isOuter(scan.site) ? scan.site : defaultVolatile;
-      const safe = outerSites.find((site) => site !== volatile && site !== scannerTarget)!;
+      if (!scannerTarget) throw new Error('The Scanner report has no outer-system sample.');
+      const candidates = outerSites.filter((site) => site !== scannerTarget);
+      const scoutTarget = moves.filter((move) => move.tick <= tick)
+        .map((move) => move.to).filter(isOuter).at(-1);
+      const forcedVolatile = scoutTarget && scoutTarget !== scannerTarget ? scoutTarget : undefined;
+      const canonicalVolatile = scannerTarget === 'ross-128-b' ? 'barnard-b' : 'ross-128-b';
+      const volatile = forcedVolatile ?? ((seed >>> 0) % 2 === 0
+        ? canonicalVolatile
+        : candidates.find((site) => site !== canonicalVolatile)!);
+      const safe = candidates.find((site) => site !== volatile)!;
       status = { ...status, volatileSystem: volatile, safeSystem: safe, transmitTick: tick - 1,
         lockedIntel: `DO NOT SCAN ${siteName(volatile).toUpperCase()} \u2014 SAFE CRYSTALS AT ${siteName(safe).toUpperCase()}` };
       collapsedNow = true;
